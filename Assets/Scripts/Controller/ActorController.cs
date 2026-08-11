@@ -1,0 +1,330 @@
+using UnityEditor;
+using UnityEditor.Experimental.GraphView;
+using UnityEngine;
+
+/// <summary>
+/// 角色控制器脚本
+/// 负责将 PlayerInput（玩家输入）的数据传递给角色的动画和模型，控制最终的视觉表现
+/// </summary>
+public class ActorController : MonoBehaviour
+{
+    // 玩家的视觉模型（通常作为当前物体的子物体，只负责显示和播放动画）
+    public GameObject PlayerModel;
+    public CameraController cameraController;
+    public float MoveSpeed = 3.0f;
+    public float RunSpeedMultiplier = 2.0f;
+    public float JumpVelocity = 3.0f;
+    public float RollVelocity = 3.0f;
+    public float BackJumpVelocity = 3.0f;
+
+    [Header("摩擦力设置")]
+    public PhysicsMaterial FrictionZero;
+    public PhysicsMaterial FrictionOne;
+
+    // 负责处理玩家输入的脚本组件
+    public UserInput PI;
+
+    // 动画控制器，用于驱动角色走、跑、待机等动画
+    private Animator animator;
+    private Rigidbody playerRigidbody;
+    private new CapsuleCollider collider;
+    private Vector3 moveSpeedVector;
+    // 跳跃、翻滚时的推力向量（用于施加一个向上的力，模拟跳跃、翻滚效果）
+    private Vector3 thrustVector;
+    private Vector3 deltaPosition;
+
+    // 锁死角色在空中的水平移动方向和速度（禁止空中转向/禁止空中控制）
+    private bool isJumping = false;
+    // 使锁定时翻滚和跳跃能朝向正常的方向
+    private bool trackDirection = false;
+    // 禁止空中攻击
+    private bool canAttack;
+
+    public bool leftIsShield = true;
+
+    void Awake()
+    {
+        // 获取物体上所有继承自 UserInput 的组件（包含激活与失活的）
+        UserInput[] inputs = GetComponents<UserInput>();
+        // 遍历所有输入脚本，动态绑定当前处于激活状态的脚本
+        foreach (var input in inputs)
+        {
+            if (input.enabled == true)
+            {
+                PI = input;
+                break; // 优化：一旦找到第一个被激活的脚本，立即停止遍历
+            }
+        }
+        // 从子物体 PlayerModel 上获取 Animator 动画组件
+        animator = PlayerModel.GetComponent<Animator>();
+        playerRigidbody = GetComponent<Rigidbody>();
+        collider = GetComponent<CapsuleCollider>();
+    }
+
+    void Update()
+    {
+        // 动画状态控制 
+        // 传递给 Animator 的 "Forward" 参数，用于驱动 BlendTree 
+        // 计算目标速度值
+        float targetSpeed = PI.DirectionMagnitude * (PI.run ? RunSpeedMultiplier : 1.0f);
+
+        if (PI.lockOn)
+        {
+            cameraController.Lock();
+        }
+
+        if (cameraController.LockState == false)
+        {
+            animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime));
+            animator.SetFloat("Right", 0);
+            animator.SetBool("Lock", false);
+        }
+        else
+        {
+            // 1. 将世界坐标输入转换为本地相对方向
+            Vector3 localDirectionVector = transform.InverseTransformVector(PI.DirectionVector);
+
+            // 2. 计算出目标前后值和目标左右值
+            float targetForward = localDirectionVector.z * (PI.run ? RunSpeedMultiplier : 1.0f);
+            float targetRight = localDirectionVector.x * (PI.run ? RunSpeedMultiplier : 1.0f);
+
+            // 3. 使用 Mathf.Lerp 进行平滑过渡
+            animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
+            animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
+
+            animator.SetBool("Lock", true);
+        }
+
+        if (PI.roll && CheckState("Ground"))
+        {
+            animator.SetTrigger("Roll");
+            canAttack = false;
+        }
+
+        if (PI.jump)
+        {
+            animator.SetTrigger("Jump");
+            canAttack = false;
+        }
+
+        if ((PI.LB || PI.RB) && (CheckState("Ground") || CheckStateTag("AttackTag")) && canAttack)
+        {
+            // 判断左右手攻击
+            // 在 ABC 攻击的转换中也要设置一遍, 否则会导致按 L1 后按 R1, 仍然进行左手攻击
+            if (PI.LB)
+            {
+                if (leftIsShield == false)
+                {
+                    animator.SetBool("L1R0", true);
+                    animator.SetTrigger("Attack");
+                }
+            }
+            else
+            {
+                animator.SetBool("L1R0", false);
+                animator.SetTrigger("Attack");
+            }
+        }
+
+        if (CheckState("Ground") && leftIsShield == true)
+        {
+            // 不能写在 if 里面, 否则 Defense 将一直为 true, 导致下一次举盾时没有任何动画过渡
+            animator.SetBool("Defense", PI.defense);
+            if (PI.defense)
+            {
+                animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 1);
+            }
+            else
+            {
+                animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
+            }
+        }
+        else
+        {
+            animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
+        }
+
+
+        if (cameraController.LockState == false)
+        {
+            // 模型朝向控制 
+            // 防止输入为 0 时 Vector3.zero 导致 Unity 警告
+            if (PI.DirectionMagnitude > 0.01f)
+            {
+                // 在两个方向向量之间，沿着球面最短路径进行插值，使旋转过渡更自然
+                Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 2 * Time.deltaTime);
+                PlayerModel.transform.forward = targetForward;
+            }
+            // 只有当角色在地面（未跳跃）时，才允许玩家的摇杆/按键输入实时改变速度
+            // 如果没有 isJumping ，跳跃时速度会被赋值为0
+            if (isJumping == false)
+            {
+                // 实时计算最终的移动速度向量：
+                // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
+                moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
+            }
+        }
+        else
+        {
+            // 没有翻滚和跳跃时人物面向锁定的目标
+            if (trackDirection == false)
+            {
+                PlayerModel.transform.forward = transform.forward;
+            }
+            else
+            {
+                // 速度过小时向前滚
+                if (moveSpeedVector.sqrMagnitude > 0.01f)
+                {
+                    PlayerModel.transform.forward = moveSpeedVector;
+                }
+            }
+            if (isJumping == false)
+            {
+                // 实时计算最终的移动速度向量：
+                // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
+                moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
+            }
+        }
+
+    }
+
+    void FixedUpdate()
+    {
+        // 刚体（Rigidbody）在物理世界中瞬间移动到了新位置。
+        // 物理引擎自动把这个新位置“写入”了同物体的 Transform.position。
+        // Transform 位置变了，子物体也就跟着一起移动了。
+        playerRigidbody.position += deltaPosition;
+        // 直接设置刚体的速度，改变水平移动，同时加上跳跃时的推力向量
+        playerRigidbody.linearVelocity = new Vector3(moveSpeedVector.x, playerRigidbody.linearVelocity.y, moveSpeedVector.z) + thrustVector;
+        // 推力向量只在一帧内生效，下一帧就清零
+        thrustVector = Vector3.zero;
+        deltaPosition = Vector3.zero;
+    }
+
+    public bool CheckState(string stateName, string layerName = "Base Layer")
+    {
+        int layerIndex = animator.GetLayerIndex(layerName);
+        return animator.GetCurrentAnimatorStateInfo(layerIndex).IsName(stateName);
+    }
+
+    public bool CheckStateTag(string tagName, string layerName = "Base Layer")
+    {
+        int layerIndex = animator.GetLayerIndex(layerName);
+        return animator.GetCurrentAnimatorStateInfo(layerIndex).IsTag(tagName);
+    }
+
+    // Message 处理模块
+    public void OnJumpEnter()
+    {
+        PI.inputEnabled = false;
+        isJumping = true;
+        thrustVector = new Vector3(0, JumpVelocity, 0);
+        trackDirection = true;
+    }
+
+    public void OnRollEnter()
+    {
+        PI.inputEnabled = false;
+        isJumping = true;
+        thrustVector = new Vector3(0, RollVelocity, 0);
+        trackDirection = true;
+    }
+
+    public void OnJBackJumpEnter()
+    {
+        PI.inputEnabled = false;
+        isJumping = true;
+    }
+
+    public void OnJBackJumpUpdate()
+    {
+        // 这里在 BackJump 的 curves 中设置为最小值 -3 的曲线
+        thrustVector = PlayerModel.transform.forward * animator.GetFloat("BackJumpVelocity");
+    }
+
+    public void IsGround()
+    {
+        animator.SetBool("IsGround", true);
+    }
+
+    public void IsNotGround()
+    {
+        animator.SetBool("IsGround", false);
+    }
+
+    // 挂载在 Animator 的 Ground 状态的 FSMOnEnter 上
+    // 无论是从 Jump 直接落地，还是从 Fall 落地，只要脚踩实了地面就会触发
+    public void OnGroundEnter()
+    {
+        // 恢复玩家的摇杆/键盘输入，让 PlayerInput 重新开始计算方向进度
+        PI.inputEnabled = true;
+        // 解除空中移动锁（把 isJumping 当作“空中状态”的标志位）
+        isJumping = false;
+        canAttack = true;
+        // 设置刚体物理材质为正常摩擦力（FrictionOne），确保地面上移动稳定，不会随意滑动
+        collider.material = FrictionOne;
+        trackDirection = false;
+    }
+
+    public void OnGroundExit()
+    {
+        // 将物理材质设为无摩擦（FrictionZero），这样在空中与墙壁碰撞时不会被“粘”住
+        collider.material = FrictionZero;
+    }
+
+    // 挂载在 Animator 的 Fall 状态的 FSMOnEnter 上
+    // 触发场景：1. 跳跃达到最高点转为下落； 2. 没有按跳跃键，直接从悬崖/边缘跑出去（走下平台）
+    public void OnFallEnter()
+    {
+        // 1. 禁用玩家输入，切断空中变向
+        PI.inputEnabled = false;
+        // 2. 开启空中移动锁
+        // 核心作用：避免玩家跑下平台马上松开按键，因为离开了地面导致移动逻辑被切断而出现“垂直掉落”。
+        isJumping = true;
+    }
+
+    public void OnAttack1HandAEnter()
+    {
+        PI.inputEnabled = false;
+        // isJumping = true;
+    }
+
+    // 删除 Attack 层后需要在 Ground 的 ClearSignals 中增加清除 Attack 信号, 避免累计
+    public void OnAttack1HandAUpdate()
+    {
+        // 这里在 Attack1HandA 的 curves 中设置曲线
+        thrustVector = PlayerModel.transform.forward * animator.GetFloat("AttackVelocity");
+    }
+
+    public void OnHitEnter()
+    {
+        PI.inputEnabled = false;
+        isJumping = false;
+    }
+
+    // 接收由子物体通过 SendMessageUpwards 传上来的动画位移数据
+    public void OnUpdateRootMotion(object _deltaPosition)
+    {
+        // 检查条件的作用: 玩家推摇杆的日常移动（如跑步）会和 Root Motion 叠加，导致速度翻倍或失控。
+        // 所以这里只允许特定的攻击动作接管 Root Motion，保证跑步等日常移动的速度正常。
+        if (CheckState("Attack1HandC"))
+        {
+            // OnUpdateRootMotion基于动画渲染帧（Update）, 往往比物理运算帧（FixedUpdate）执行得更快、次数更多, 所以用+=
+            deltaPosition += (Vector3)_deltaPosition;
+        }
+    }
+
+    public void IssueTrigger(string triggerName)
+    {
+        animator.SetTrigger(triggerName);
+    }
+
+    // 旧的情况下 Jump -> Fall 会调用这个函数把水平速度清0，故删除，采用 OnGroundEnter 来判断
+    /*public void OnJumpExit()
+    {
+        PI.inputEnabled = true;
+        isJumping = false;
+    }*/
+}
+

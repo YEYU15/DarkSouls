@@ -214,6 +214,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 100138, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 99374999}
+    - targetCorrespondingSourceObject: {fileID: 100138, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 99375003}
   m_SourcePrefab: {fileID: 100100000, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
 --- !u!1 &99374995 stripped
 GameObject:
@@ -272,6 +275,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1821db26fc96c2b49a0954a33cff8bd8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!114 &99375003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 99374995}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb67b63185c050468bd367770ab9771, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponManager
+  weaponCollider: {fileID: 1573975155}
+  actorManager: {fileID: 0}
+  WeaponHandleLeft: {fileID: 435205742}
+  WeaponHandleRight: {fileID: 679432639}
 --- !u!1 &100473757
 GameObject:
   m_ObjectHideFlags: 0
@@ -375,6 +394,7 @@ GameObject:
   - component: {fileID: 108946580}
   - component: {fileID: 108946579}
   - component: {fileID: 108946583}
+  - component: {fileID: 108946584}
   m_Layer: 8
   m_Name: EnemyHandle
   m_TagString: Untagged
@@ -501,6 +521,21 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+--- !u!114 &108946584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 108946576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91c2245173d16944cb0ed171adecd141, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ActorManager
+  actorController: {fileID: 0}
+  battleManager: {fileID: 0}
+  weaponManager: {fileID: 0}
 --- !u!4 &297189391 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 400080, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
@@ -702,6 +737,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 404855669}
+  - component: {fileID: 404855670}
   m_Layer: 0
   m_Name: WeaponHandle
   m_TagString: Untagged
@@ -725,6 +761,18 @@ Transform:
   - {fileID: 1703836109}
   m_Father: {fileID: 297189391}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &404855670
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404855668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff82c73b508db334990f16b4e7efb75b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponController
 --- !u!1 &406144420
 GameObject:
   m_ObjectHideFlags: 0
@@ -1005,6 +1053,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 679432640}
+  - component: {fileID: 679432641}
   m_Layer: 0
   m_Name: WeaponHandle
   m_TagString: Untagged
@@ -1028,6 +1077,18 @@ Transform:
   - {fileID: 1573975154}
   m_Father: {fileID: 99374997}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &679432641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 679432639}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff82c73b508db334990f16b4e7efb75b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -1794,7 +1855,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 91c2245173d16944cb0ed171adecd141, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActorManager
+  actorController: {fileID: 0}
   battleManager: {fileID: 0}
+  weaponManager: {fileID: 0}
 --- !u!1 &1138338397
 GameObject:
   m_ObjectHideFlags: 0
@@ -1805,6 +1868,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1138338398}
   - component: {fileID: 1138338399}
+  - component: {fileID: 1138338401}
+  - component: {fileID: 1138338400}
   m_Layer: 10
   m_Name: Sensor
   m_TagString: Untagged
@@ -1841,6 +1906,42 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OnGroundSensor
   playerCollider: {fileID: 108946581}
   offset: 0.3
+--- !u!114 &1138338400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1138338397}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d56a03b40cab144182d2829dae36fcf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BattleManager
+  actorManager: {fileID: 0}
+--- !u!136 &1138338401
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1138338397}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.25
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!1 &1204276612
 GameObject:
   m_ObjectHideFlags: 0
@@ -2685,6 +2786,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 100138, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1862432006}
+    - targetCorrespondingSourceObject: {fileID: 100138, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1862432008}
   m_SourcePrefab: {fileID: 100100000, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
 --- !u!4 &1862432000 stripped
 Transform:
@@ -2728,6 +2832,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   angle: {x: -45, y: -45, z: -10}
+--- !u!114 &1862432008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825415114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb67b63185c050468bd367770ab9771, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponManager
+  weaponCollider: {fileID: 1703836110}
+  actorManager: {fileID: 0}
+  WeaponHandleLeft: {fileID: 1740848683}
+  WeaponHandleRight: {fileID: 404855668}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

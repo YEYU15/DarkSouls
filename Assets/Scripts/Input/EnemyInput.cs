@@ -4,7 +4,7 @@ public class EnemyInput : UserInput
 {
     void Start()
     {
-        RB = true;
+        // RB = true;
     }
 
     void Update()

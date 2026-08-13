@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public abstract class UserInput : MonoBehaviour
+public abstract class UserInputInterface : MonoBehaviour
 {
     [Header("角色运动输出信号")]
     // DirectionForward   : 当前平滑后的前后方向输入值

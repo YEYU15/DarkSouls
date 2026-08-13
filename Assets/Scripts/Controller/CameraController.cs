@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 public class CameraController : MonoBehaviour
 {
-    public UserInput PI;
+    public UserInputInterface PI;
     public float HorizontalSpeed = 100.0f;
     public float VerticalSpeed = 80.0f;
     public Image LockDot;

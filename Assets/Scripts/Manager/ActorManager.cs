@@ -3,8 +3,11 @@ using UnityEngine;
 public class ActorManager : MonoBehaviour
 {
     public ActorController actorController;
+
+    [Header("如果空则自动生成")]
     public BattleManager battleManager;
     public WeaponManager weaponManager;
+    public StateManager stateManager;
 
     void Awake()
     {
@@ -12,26 +15,32 @@ public class ActorManager : MonoBehaviour
 
         GameObject model = actorController.PlayerModel;
 
-        // ActorManager 和 BattleManager 双向连接
         GameObject sensor = transform.Find("Sensor").gameObject;
-        battleManager = sensor.GetComponent<BattleManager>();
-        if (battleManager == null)
-        {
-            battleManager = sensor.AddComponent<BattleManager>();
-        }
-        battleManager.actorManager = this;
+
+        // ActorManager 和 BattleManager 双向连接
+        battleManager = Bind<BattleManager>(sensor);
 
         // ActorManager 和 WeaponManager 双向连接
-        weaponManager = model.GetComponent<WeaponManager>();
-        if (weaponManager == null)
+        weaponManager = Bind<WeaponManager>(model);
+
+        // ActorManager 和 stateManager 双向连接
+        stateManager = Bind<StateManager>(gameObject);
+    }
+
+    private T Bind<T>(GameObject gameObject) where T : ActorManagerInterface
+    {
+        T temp = gameObject.GetComponent<T>();
+        if (temp == null)
         {
-            weaponManager = model.AddComponent<WeaponManager>();
+            temp = gameObject.AddComponent<T>();
         }
-        weaponManager.actorManager = this;
+        temp.actorManager = this;
+        return temp;
     }
 
     public void Damage()
     {
-        actorController.IssueTrigger("OnHit");
+        // actorController.IssueTrigger("OnHit");
+        actorController.IssueTrigger("Die");
     }
 }

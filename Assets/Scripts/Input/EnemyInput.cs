@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class EnemyInput : UserInput
+public class EnemyInput : UserInputInterface
 {
     void Start()
     {

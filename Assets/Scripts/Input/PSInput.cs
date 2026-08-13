@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class PSInput : UserInput
+public class PSInput : UserInputInterface
 {
     [Header("手柄设置")]
     public string AxisX = "PSLSHorizontal";

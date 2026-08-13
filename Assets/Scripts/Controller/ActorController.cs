@@ -22,7 +22,7 @@ public class ActorController : MonoBehaviour
     public PhysicsMaterial FrictionOne;
 
     // 负责处理玩家输入的脚本组件
-    public UserInput PI;
+    public UserInputInterface PI;
 
     // 动画控制器，用于驱动角色走、跑、待机等动画
     private Animator animator;
@@ -45,7 +45,7 @@ public class ActorController : MonoBehaviour
     void Awake()
     {
         // 获取物体上所有继承自 UserInput 的组件（包含激活与失活的）
-        UserInput[] inputs = GetComponents<UserInput>();
+        UserInputInterface[] inputs = GetComponents<UserInputInterface>();
         // 遍历所有输入脚本，动态绑定当前处于激活状态的脚本
         foreach (var input in inputs)
         {
@@ -107,7 +107,7 @@ public class ActorController : MonoBehaviour
             canAttack = false;
         }
 
-        if ((PI.LB || PI.RB) && (CheckState("Ground") || CheckStateTag("AttackTag")) && canAttack)
+        if ((PI.LB || PI.RB) && (CheckState("Ground") || CheckStateTag("AttackTagR") || CheckStateTag("AttackTagL")) && canAttack)
         {
             // 判断左右手攻击
             // 在 ABC 攻击的转换中也要设置一遍, 否则会导致按 L1 后按 R1, 仍然进行左手攻击
@@ -295,6 +295,12 @@ public class ActorController : MonoBehaviour
     {
         // 这里在 Attack1HandA 的 curves 中设置曲线
         thrustVector = PlayerModel.transform.forward * animator.GetFloat("AttackVelocity");
+    }
+
+    // 在攻击时受到攻击, 该次攻击是否生效
+    public void OnAttackExit()
+    {
+        PlayerModel.SendMessage("WeaponDisable");
     }
 
     public void OnHitEnter()

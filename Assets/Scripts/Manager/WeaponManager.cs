@@ -1,27 +1,37 @@
 using UnityEngine;
 
-public class WeaponManager : MonoBehaviour
+public class WeaponManager : ActorManagerInterface
 {
-    public ActorManager actorManager;
-
     public GameObject WeaponHandleLeft;
     public GameObject WeaponHandleRight;
 
-    private Collider weaponCollider;
+    private Collider weaponColliderLeft;
+    private Collider weaponColliderRight;
 
     void Start()
     {
-        weaponCollider = WeaponHandleRight.GetComponentInChildren<Collider>();
-        print(transform.DeepSeek("WeaponHandle"));
+        WeaponHandleLeft = transform.DeepSeek("WeaponHandleLeft").gameObject;
+        WeaponHandleRight = transform.DeepSeek("WeaponHandleRight").gameObject;
+
+        weaponColliderLeft = WeaponHandleLeft.GetComponentInChildren<Collider>();
+        weaponColliderRight = WeaponHandleRight.GetComponentInChildren<Collider>();
     }
 
     public void WeaponEnable()
     {
-        weaponCollider.enabled = true;
+        if (actorManager.actorController.CheckStateTag("AttackTagL"))
+        {
+            weaponColliderLeft.enabled = true;
+        }
+        else
+        {
+            weaponColliderRight.enabled = true;
+        }
     }
 
     public void WeaponDisable()
     {
-        weaponCollider.enabled = false;
+        weaponColliderLeft.enabled = false;
+        weaponColliderRight.enabled = false;
     }
 }

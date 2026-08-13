@@ -2,9 +2,8 @@ using UnityEngine;
 
 // 脚本挂载时如果没有会自动挂载一个 CapsuleCollider
 [RequireComponent(typeof(CapsuleCollider))]
-public class BattleManager : MonoBehaviour
+public class BattleManager : ActorManagerInterface
 {
-    public ActorManager actorManager;
     private CapsuleCollider defCollider;
 
     void Start()

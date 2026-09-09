@@ -41,6 +41,7 @@ public class ActorController : MonoBehaviour
     private bool canAttack;
 
     public bool leftIsShield = true;
+    public bool IsDead = false;
 
     void Awake()
     {
@@ -63,6 +64,10 @@ public class ActorController : MonoBehaviour
 
     void Update()
     {
+        if (IsDead)
+        {
+            return;
+        }
         // 动画状态控制 
         // 传递给 Animator 的 "Forward" 参数，用于驱动 BlendTree 
         // 计算目标速度值
@@ -126,7 +131,26 @@ public class ActorController : MonoBehaviour
             }
         }
 
-        if (CheckState("Ground") && leftIsShield == true)
+        if ((PI.LT || PI.RT) && CheckState("Ground") || CheckStateTag("AttackTagR") || CheckStateTag("AttackTagL") && canAttack)
+        {
+            if (PI.LT)
+            {
+                if (leftIsShield == false)
+                {
+
+                }
+                else
+                {
+                    animator.SetTrigger("CounterBack");
+                }
+            }
+            else
+            {
+
+            }
+        }
+
+        if ((CheckState("Ground") || CheckState("Block")) && leftIsShield == true)
         {
             // 不能写在 if 里面, 否则 Defense 将一直为 true, 导致下一次举盾时没有任何动画过渡
             animator.SetBool("Defense", PI.defense);
@@ -144,7 +168,6 @@ public class ActorController : MonoBehaviour
             animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
         }
 
-
         if (cameraController.LockState == false)
         {
             // 模型朝向控制 
@@ -152,7 +175,7 @@ public class ActorController : MonoBehaviour
             if (PI.DirectionMagnitude > 0.01f)
             {
                 // 在两个方向向量之间，沿着球面最短路径进行插值，使旋转过渡更自然
-                Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 2 * Time.deltaTime);
+                Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 10 * Time.deltaTime);
                 PlayerModel.transform.forward = targetForward;
             }
             // 只有当角色在地面（未跳跃）时，才允许玩家的摇杆/按键输入实时改变速度
@@ -202,6 +225,7 @@ public class ActorController : MonoBehaviour
         deltaPosition = Vector3.zero;
     }
 
+    // 检查 Animator 当前正在播放的动画状态，是否是指定的那个状态
     public bool CheckState(string stateName, string layerName = "Base Layer")
     {
         int layerIndex = animator.GetLayerIndex(layerName);
@@ -306,7 +330,34 @@ public class ActorController : MonoBehaviour
     public void OnHitEnter()
     {
         PI.inputEnabled = false;
-        isJumping = false;
+        moveSpeedVector = Vector3.zero;
+        PlayerModel.SendMessage("WeaponDisable");
+    }
+
+    public void OnBlockEnter()
+    {
+        PI.inputEnabled = false;
+        moveSpeedVector = Vector3.zero;
+    }
+
+    // 避免死亡时仍然有速度
+    public void OnDieEnter()
+    {
+        PI.inputEnabled = false;
+        moveSpeedVector = Vector3.zero;
+        PlayerModel.SendMessage("WeaponDisable");
+    }
+
+    public void OnStunnedEnter()
+    {
+        PI.inputEnabled = false;
+        moveSpeedVector = Vector3.zero;
+    }
+
+    public void OnCounterBackEnter()
+    {
+        PI.inputEnabled = false;
+        moveSpeedVector = Vector3.zero;
     }
 
     // 接收由子物体通过 SendMessageUpwards 传上来的动画位移数据

@@ -20,7 +20,7 @@ public class CameraController : MonoBehaviour
     private GameObject model;
     private new GameObject camera;
     [SerializeField]
-    private LockTarget lockTarget;
+    protected LockTarget lockTarget;
 
     // 这里要写成 Start 而不是 Awake, 否则会获取不到 PI, 因为会和 ActorController 同时执行
     void Start()
@@ -103,7 +103,14 @@ public class CameraController : MonoBehaviour
                 LockDot.rectTransform.position = Camera.main.WorldToScreenPoint(lockTarget.gameObject.transform.position + new Vector3(0, lockTarget.HalfHeight, 0));
             }
 
+            // 距离过远时取消锁定
             if (Vector3.Distance(model.transform.position, lockTarget.gameObject.transform.position) > 10.0f)
+            {
+                LockProcess(null, false, false, IsEnemy);
+            }
+
+            // 敌人死亡后取消锁定
+            if (lockTarget.actorManager != null && lockTarget.actorManager.stateManager.IsDie)
             {
                 LockProcess(null, false, false, IsEnemy);
             }
@@ -151,19 +158,21 @@ public class CameraController : MonoBehaviour
         }
     }
 
-    private class LockTarget
+    public class LockTarget
     {
         public GameObject gameObject;
         public float HalfHeight;
+        public ActorManager actorManager;
 
         public LockTarget(GameObject _gameObject, float _halfHeight)
         {
             gameObject = _gameObject;
             HalfHeight = _halfHeight;
+            actorManager = _gameObject.GetComponent<ActorManager>();
         }
     }
 
-    private void LockProcess(LockTarget _lockTarget, bool _lockDotEnabled, bool _lockState, bool _IsEnemy)
+    public void LockProcess(LockTarget _lockTarget, bool _lockDotEnabled, bool _lockState, bool _IsEnemy)
     {
         lockTarget = _lockTarget;
         if (_IsEnemy == false)

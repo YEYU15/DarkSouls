@@ -9,7 +9,6 @@ using UnityEngine;
 /// 导致模型与父物体的碰撞胶囊体产生空间分离。
 /// 此脚本的核心作用是充当“数据桥梁”：它拦截了本该作用于子物体的动画位移，
 /// 并将其向上转交给父物体的物理控制器统一处理，从而确保物理判定与视觉表现的绝对同步。
-/// 
 /// 注意：此脚本必须挂载于包含 Animator 组件的子物体（视觉模型）上。
 /// </summary>
 public class RootMotionController : MonoBehaviour

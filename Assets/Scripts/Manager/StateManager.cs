@@ -6,6 +6,7 @@ public class StateManager : ActorManagerInterface
     [Header("Health / 生命值设定")]
     public float MaxHP = 15.0f; // 最大生命值
     public float HP = 15.0f;    // 当前生命值
+    public float ATK = 10.0f;
 
     [Header("Basic States / 基础人物状态")]
     public bool IsGround;

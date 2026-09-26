@@ -9,9 +9,11 @@ public class WeaponManager : ActorManagerInterface
     public GameObject WeaponHandleRight;
 
     private Collider weaponColliderLeft;
+    [SerializeField]
     private Collider weaponColliderRight;
 
-    void Start()
+    // 这里得用 awake ,否则 GameManager 的 start 获取不到
+    void Awake()
     {
         WeaponHandleLeft = transform.DeepSeek("WeaponHandleLeft").gameObject;
         WeaponHandleRight = transform.DeepSeek("WeaponHandleRight").gameObject;
@@ -21,7 +23,44 @@ public class WeaponManager : ActorManagerInterface
 
         weaponControllerLeft = BindWeaponController(WeaponHandleLeft);
         weaponControllerRight = BindWeaponController(WeaponHandleRight);
+    }
 
+    public void UpdateWeaponCollider(string side, Collider collider)
+    {
+        if (side == "L")
+        {
+            weaponColliderLeft = collider;
+        }
+        else if (side == "R")
+        {
+            weaponColliderRight = collider;
+        }
+    }
+
+    public void UnloadWeapon(string side)
+    {
+        if (side == "L")
+        {
+            foreach (Transform tran in WeaponHandleLeft.transform)
+            {
+                weaponColliderLeft = null;
+                weaponControllerLeft.weaponData = null;
+                Destroy(tran.gameObject);
+            }
+        }
+        else if (side == "R")
+        {
+            foreach (Transform tran in WeaponHandleRight.transform)
+            {
+                weaponColliderRight = null;
+                weaponControllerRight.weaponData = null;
+                Destroy(tran.gameObject);
+            }
+        }
+    }
+
+    public void UpdateWeaponDisable()
+    {
         // 确保游戏一开始武器没有伤害判定
         // 这样的话盾也会取消, 后面需要改
         WeaponDisable();
@@ -67,5 +106,10 @@ public class WeaponManager : ActorManagerInterface
     public void CounterBackDisable()
     {
         actorManager.stateManager.SetIsCounterBack(false);
+    }
+
+    public void ChangeDualHands(bool DualOn)
+    {
+        actorManager.ChangeDualHands(DualOn);
     }
 }

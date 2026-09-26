@@ -107,6 +107,7 @@ public class CameraController : MonoBehaviour
             if (Vector3.Distance(model.transform.position, lockTarget.gameObject.transform.position) > 10.0f)
             {
                 LockProcess(null, false, false, IsEnemy);
+                return;
             }
 
             // 敌人死亡后取消锁定

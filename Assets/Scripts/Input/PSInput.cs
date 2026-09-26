@@ -58,6 +58,7 @@ public class PSInput : UserInputInterface
         // 这里得注释掉, 不然会影响跳跃的逻辑
         // jump = Input.GetButtonDown(Circle);
 
+        action = Input.GetButton(Triangle);
         RB = Input.GetButtonDown(R1);
         RT = Input.GetButton(R2);
         LB = Input.GetButtonDown(L1);

@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEditor.Experimental.GraphView;
 using UnityEngine;
@@ -25,7 +26,7 @@ public class ActorController : MonoBehaviour
     public UserInputInterface PI;
 
     // 动画控制器，用于驱动角色走、跑、待机等动画
-    private Animator animator;
+    public Animator animator;
     private Rigidbody playerRigidbody;
     private new CapsuleCollider collider;
     private Vector3 moveSpeedVector;
@@ -42,6 +43,10 @@ public class ActorController : MonoBehaviour
 
     public bool leftIsShield = true;
     public bool IsDead = false;
+    // 定义委托类型,能挂到它上面的方法，必须是无参、无返回的
+    public delegate void OnActionDelegate();
+    // 定义事件,事件的类型用委托 OnActionDelegate
+    public event OnActionDelegate OnAction;
 
     void Awake()
     {
@@ -64,7 +69,7 @@ public class ActorController : MonoBehaviour
 
     void Update()
     {
-        if (IsDead)
+        if (IsDead || gameObject.CompareTag("TreasureBox"))
         {
             return;
         }
@@ -82,7 +87,8 @@ public class ActorController : MonoBehaviour
         {
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime));
             animator.SetFloat("Right", 0);
-            animator.SetBool("Lock", false);
+            // 之前用于后跳的判断,已弃用
+            // animator.SetBool("Lock", false);
         }
         else
         {
@@ -97,7 +103,7 @@ public class ActorController : MonoBehaviour
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
             animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
 
-            animator.SetBool("Lock", true);
+            // animator.SetBool("Lock", true);
         }
 
         if (PI.roll && CheckState("Ground"))
@@ -170,14 +176,19 @@ public class ActorController : MonoBehaviour
 
         if (cameraController.LockState == false)
         {
-            // 模型朝向控制 
-            // 防止输入为 0 时 Vector3.zero 导致 Unity 警告
-            if (PI.DirectionMagnitude > 0.01f)
+            // 开箱子时不改变朝向
+            if (PI.inputEnabled == true)
             {
-                // 在两个方向向量之间，沿着球面最短路径进行插值，使旋转过渡更自然
-                Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 10 * Time.deltaTime);
-                PlayerModel.transform.forward = targetForward;
+                // 模型朝向控制 
+                // 防止输入为 0 时 Vector3.zero 导致 Unity 警告
+                if (PI.DirectionMagnitude > 0.01f)
+                {
+                    // 在两个方向向量之间，沿着球面最短路径进行插值，使旋转过渡更自然
+                    Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 10 * Time.deltaTime);
+                    PlayerModel.transform.forward = targetForward;
+                }
             }
+
             // 只有当角色在地面（未跳跃）时，才允许玩家的摇杆/按键输入实时改变速度
             // 如果没有 isJumping ，跳跃时速度会被赋值为0
             if (isJumping == false)
@@ -210,6 +221,10 @@ public class ActorController : MonoBehaviour
             }
         }
 
+        if (PI.action)
+        {
+            OnAction.Invoke();
+        }
     }
 
     void FixedUpdate()
@@ -360,6 +375,13 @@ public class ActorController : MonoBehaviour
         moveSpeedVector = Vector3.zero;
     }
 
+    public void OnExecuteEnter()
+    {
+        PI.inputEnabled = false;
+        moveSpeedVector = Vector3.zero;
+        PlayerModel.SendMessage("WeaponDisable");
+    }
+
     // 接收由子物体通过 SendMessageUpwards 传上来的动画位移数据
     public void OnUpdateRootMotion(object _deltaPosition)
     {
@@ -375,6 +397,11 @@ public class ActorController : MonoBehaviour
     public void IssueTrigger(string triggerName)
     {
         animator.SetTrigger(triggerName);
+    }
+
+    public void IssueBool(string boolName, bool value)
+    {
+        animator.SetBool(boolName, value);
     }
 
     // 旧的情况下 Jump -> Fall 会调用这个函数把水平速度清0，故删除，采用 OnGroundEnter 来判断

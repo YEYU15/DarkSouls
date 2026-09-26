@@ -3,7 +3,72 @@ guid: 1019b702e4fa90147b7f2f483963eba0
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_0
+    second: {fileID: 2100000, guid: e32a5606e2bbb56418a3c077ed809263, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_1
+    second: {fileID: 2100000, guid: 3eaba6b24f1c308459cfd34cf4803302, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_10
+    second: {fileID: 2100000, guid: 89e1972ed35896b4f99aa5cd82d51fb7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_11
+    second: {fileID: 2100000, guid: a372d9d9e3220c3469115a1ca60e0141, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_12
+    second: {fileID: 2100000, guid: d700d255a3047d74cb87d324ce5cb61e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_2
+    second: {fileID: 2100000, guid: ae89426ebb0916447812e34389e89024, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_3
+    second: {fileID: 2100000, guid: 1d8c7b28e8ca6d948b7f1ace82b80f98, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_4
+    second: {fileID: 2100000, guid: 08f60d47c10baa943a7dfd109b11d987, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_5
+    second: {fileID: 2100000, guid: ba299e0506ad8674aa79347c2ba13e30, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_6
+    second: {fileID: 2100000, guid: d3b2b3426418c9f45bd6103aaea48d5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_7
+    second: {fileID: 2100000, guid: f94ecec3cbc046b4b96ad217cf6fb1c3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_8
+    second: {fileID: 2100000, guid: e76afe5f5b8b7bc43b66c66262dd2ff4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: c2410_9
+    second: {fileID: 2100000, guid: e177f007ad102104d80b2e141e59a10e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

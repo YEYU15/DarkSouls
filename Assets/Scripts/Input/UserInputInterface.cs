@@ -29,6 +29,7 @@ public abstract class UserInputInterface : MonoBehaviour
     public bool jump;
     // public bool attack;
     public bool defense;
+    public bool action;
     public bool roll;
     public bool LB;
     public bool LT;

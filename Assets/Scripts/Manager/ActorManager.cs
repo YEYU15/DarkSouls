@@ -8,6 +8,12 @@ public class ActorManager : MonoBehaviour
     public BattleManager battleManager;
     public WeaponManager weaponManager;
     public StateManager stateManager;
+    public DirectorManager directorManager;
+    public InteractionManager interactionManager;
+
+    [Header("双持切换")]
+    public AnimatorOverrideController OneHand;
+    public AnimatorOverrideController TwoHands;
 
     void Awake()
     {
@@ -23,8 +29,60 @@ public class ActorManager : MonoBehaviour
         // ActorManager 和 WeaponManager 双向连接
         weaponManager = Bind<WeaponManager>(model);
 
-        // ActorManager 和 stateManager 双向连接
+        // ActorManager 和 StateManager 双向连接
         stateManager = Bind<StateManager>(gameObject);
+
+        // ActorManager 和 DirectorManager 双向连接
+        directorManager = Bind<DirectorManager>(gameObject);
+
+        // Sensor 和 InteractionManager 双向连接
+        interactionManager = Bind<InteractionManager>(sensor);
+
+        actorController.OnAction += DoAction;
+    }
+
+    public void DoAction()
+    {
+        if (interactionManager.overlapEvents.Count != 0)
+        {
+            var evt = interactionManager.overlapEvents[0];
+            if (evt.Active == true && directorManager.IsPlaying() == false)
+            {
+                if (evt.EventName == "StabFront")
+                {
+                    directorManager.PlayTimeline("StabTimeline", this, evt.actorManager);
+                }
+                else if (evt.EventName == "OpenBox")
+                {
+                    // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向, 需要重点注意!!!!!
+                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, evt.actorManager.gameObject, 90))
+                    {
+                        evt.Active = false;
+
+                        // 把玩家移动到箱子正前方
+                        transform.position = evt.actorManager.transform.position + evt.actorManager.transform.TransformVector(evt.offset);
+                        // 让玩家正面朝向箱子
+                        actorController.PlayerModel.transform.LookAt(evt.actorManager.transform, Vector3.up);
+
+                        directorManager.PlayTimeline("OpenBox", this, evt.actorManager);
+                    }
+                }
+                else if (evt.EventName == "LeverUp")
+                {
+                    // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向
+                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, evt.actorManager.gameObject, 90))
+                    {
+                        evt.Active = false;
+                        // 把玩家移动到拉杆正前方
+                        transform.position = evt.actorManager.transform.position + evt.actorManager.transform.TransformVector(evt.offset);
+                        // 让玩家正面朝向拉杆
+                        actorController.PlayerModel.transform.LookAt(evt.actorManager.transform, Vector3.up);
+
+                        directorManager.PlayTimeline("LeverUp", this, evt.actorManager);
+                    }
+                }
+            }
+        }
     }
 
     private T Bind<T>(GameObject gameObject) where T : ActorManagerInterface
@@ -55,7 +113,7 @@ public class ActorManager : MonoBehaviour
             if (attackValid)
             {
                 // 正常扣血，但不播放受击动画（保留弹反失败的动画破绽，也就是所谓的伪霸体）
-                HitOrDie(false);
+                HitOrDie(targetWeaponController, false);
             }
         }
         // 3. 无敌帧判定：在翻滚或后跳的无敌期间被击中
@@ -76,7 +134,7 @@ public class ActorManager : MonoBehaviour
             if (attackValid)
             {
                 // 扣血并播放正常的受击硬直动画
-                HitOrDie(true);
+                HitOrDie(targetWeaponController, true);
             }
         }
     }
@@ -91,7 +149,7 @@ public class ActorManager : MonoBehaviour
         actorController.IssueTrigger("Block");
     }
 
-    public void HitOrDie(bool doHitAnimation)
+    public void HitOrDie(WeaponController targetWeaponController, bool doHitAnimation)
     {
         if (stateManager.HP <= 0)
         {
@@ -99,7 +157,7 @@ public class ActorManager : MonoBehaviour
         }
         else
         {
-            stateManager.ChangeHP(-5);
+            stateManager.ChangeHP(-1 * targetWeaponController.GetAtk());
             if (stateManager.HP > 0)
             {
                 if (doHitAnimation)
@@ -130,5 +188,26 @@ public class ActorManager : MonoBehaviour
         actorController.cameraController.enabled = false;
         // 这里后续可以改进
         actorController.IsDead = true;
+    }
+
+    public void LockUnLockActorController(bool value)
+    {
+        // 双重判空：this 已被销毁、或控制器引用未就绪时直接返回，避免 NRE
+        if (this == null || actorController == null) return;
+
+        // 通过输入系统发出 Lock 信号：锁住角色的输入/移动等控制器逻辑
+        actorController.IssueBool("Lock", value);
+    }
+
+    public void ChangeDualHands(bool DualOn)
+    {
+        if (DualOn)
+        {
+            actorController.animator.runtimeAnimatorController = TwoHands;
+        }
+        else
+        {
+            actorController.animator.runtimeAnimatorController = OneHand;
+        }
     }
 }

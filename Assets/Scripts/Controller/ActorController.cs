@@ -34,8 +34,8 @@ public class ActorController : MonoBehaviour
     private Vector3 thrustVector;
     private Vector3 deltaPosition;
 
-    // 锁死角色在空中的水平移动方向和速度（禁止空中转向/禁止空中控制）
-    private bool isJumping = false;
+    // 锁定角色移动输入，禁止玩家方向/奔跑覆盖 moveSpeedVector（用于跳跃、翻滚、后跳、下落等动画接管移动的状态）
+    private bool isMovementLocked = false;
     // 使锁定时翻滚和跳跃能朝向正常的方向
     private bool trackDirection = false;
     // 禁止空中攻击
@@ -73,11 +73,24 @@ public class ActorController : MonoBehaviour
         {
             return;
         }
-        // 动画状态控制 
-        // 传递给 Animator 的 "Forward" 参数，用于驱动 BlendTree 
-        // 计算目标速度值
-        float targetSpeed = PI.DirectionMagnitude * (PI.run ? RunSpeedMultiplier : 1.0f);
 
+        UpdateLockOn();
+        UpdateAnimatorMovement();
+        UpdateCombatActions();
+        UpdateModelRotation();
+        UpdateMovementVelocity();
+
+        if (PI.action)
+        {
+            OnAction.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// 处理锁定输入：短按锁定/切换，长按取消锁定
+    /// </summary>
+    private void UpdateLockOn()
+    {
         // 短按 Q / R3：未锁定时锁定最佳敌人，已锁定时不做任何事
         if (PI.lockOn)
         {
@@ -89,30 +102,36 @@ public class ActorController : MonoBehaviour
         {
             cameraController.LockOff();
         }
+    }
 
+    /// <summary>
+    /// 更新动画的 Forward / Right 参数，区分锁定与非锁定状态
+    /// </summary>
+    private void UpdateAnimatorMovement()
+    {
         if (cameraController.LockState == false)
         {
+            // 非锁定状态：Forward 表示移动速度大小，Right 保持为 0
+            float targetSpeed = PI.DirectionMagnitude * (PI.run ? RunSpeedMultiplier : 1.0f);
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime));
             animator.SetFloat("Right", 0);
-            // 之前用于后跳的判断,已弃用
-            // animator.SetBool("Lock", false);
         }
         else
         {
-            // 1. 将世界坐标输入转换为本地相对方向
+            // 锁定状态：将世界坐标输入转换为本地相对方向，分别驱动 Forward / Right
             Vector3 localDirectionVector = transform.InverseTransformVector(PI.DirectionVector);
-
-            // 2. 计算出目标前后值和目标左右值
             float targetForward = localDirectionVector.z * (PI.run ? RunSpeedMultiplier : 1.0f);
             float targetRight = localDirectionVector.x * (PI.run ? RunSpeedMultiplier : 1.0f);
-
-            // 3. 使用 Mathf.Lerp 进行平滑过渡
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
             animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
-
-            // animator.SetBool("Lock", true);
         }
+    }
 
+    /// <summary>
+    /// 处理战斗动作输入：翻滚、跳跃、攻击、防御
+    /// </summary>
+    private void UpdateCombatActions()
+    {
         if (PI.roll && CheckState("Ground"))
         {
             animator.SetTrigger("Roll");
@@ -180,13 +199,19 @@ public class ActorController : MonoBehaviour
         {
             animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
         }
+    }
 
+    /// <summary>
+    /// 更新模型朝向：非锁定时跟随输入方向，锁定时面向锁定目标（翻滚/跳跃时面向移动方向）
+    /// </summary>
+    private void UpdateModelRotation()
+    {
         if (cameraController.LockState == false)
         {
-            // 开箱子时不改变朝向
+            // 当输入被禁用（比如正在开箱子）时，不执行下面的转向代码，模型朝向保持不变。
             if (PI.inputEnabled == true)
             {
-                // 模型朝向控制 
+                // 模型朝向控制
                 // 防止输入为 0 时 Vector3.zero 导致 Unity 警告
                 if (PI.DirectionMagnitude > 0.01f)
                 {
@@ -194,15 +219,6 @@ public class ActorController : MonoBehaviour
                     Vector3 targetForward = Vector3.Slerp(PlayerModel.transform.forward, PI.DirectionVector, 10 * Time.deltaTime);
                     PlayerModel.transform.forward = targetForward;
                 }
-            }
-
-            // 只有当角色在地面（未跳跃）时，才允许玩家的摇杆/按键输入实时改变速度
-            // 如果没有 isJumping ，跳跃时速度会被赋值为0
-            if (isJumping == false)
-            {
-                // 实时计算最终的移动速度向量：
-                // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
-                moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
             }
         }
         else
@@ -220,17 +236,20 @@ public class ActorController : MonoBehaviour
                     PlayerModel.transform.forward = moveSpeedVector;
                 }
             }
-            if (isJumping == false)
-            {
-                // 实时计算最终的移动速度向量：
-                // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
-                moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
-            }
         }
+    }
 
-        if (PI.action)
+    /// <summary>
+    /// 计算最终的移动速度向量；在 isMovementLocked 为 true 时保持现有速度，避免动画/物理接管期间被输入覆盖
+    /// </summary>
+    private void UpdateMovementVelocity()
+    {
+        // 只有当角色未被锁定时，才允许玩家输入实时改变速度
+        if (isMovementLocked == false)
         {
-            OnAction.Invoke();
+            // 实时计算最终的移动速度向量：
+            // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
+            moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
         }
     }
 
@@ -264,7 +283,7 @@ public class ActorController : MonoBehaviour
     public void OnJumpEnter()
     {
         PI.inputEnabled = false;
-        isJumping = true;
+        isMovementLocked = true;
         thrustVector = new Vector3(0, JumpVelocity, 0);
         trackDirection = true;
     }
@@ -272,7 +291,7 @@ public class ActorController : MonoBehaviour
     public void OnRollEnter()
     {
         PI.inputEnabled = false;
-        isJumping = true;
+        isMovementLocked = true;
         thrustVector = new Vector3(0, RollVelocity, 0);
         trackDirection = true;
     }
@@ -280,7 +299,7 @@ public class ActorController : MonoBehaviour
     public void OnJBackJumpEnter()
     {
         PI.inputEnabled = false;
-        isJumping = true;
+        isMovementLocked = true;
     }
 
     public void OnJBackJumpUpdate()
@@ -305,8 +324,8 @@ public class ActorController : MonoBehaviour
     {
         // 恢复玩家的摇杆/键盘输入，让 PlayerInput 重新开始计算方向进度
         PI.inputEnabled = true;
-        // 解除空中移动锁（把 isJumping 当作“空中状态”的标志位）
-        isJumping = false;
+        // 解除移动输入锁定
+        isMovementLocked = false;
         canAttack = true;
         // 设置刚体物理材质为正常摩擦力（FrictionOne），确保地面上移动稳定，不会随意滑动
         collider.material = FrictionOne;
@@ -327,13 +346,13 @@ public class ActorController : MonoBehaviour
         PI.inputEnabled = false;
         // 2. 开启空中移动锁
         // 核心作用：避免玩家跑下平台马上松开按键，因为离开了地面导致移动逻辑被切断而出现“垂直掉落”。
-        isJumping = true;
+        isMovementLocked = true;
     }
 
     public void OnAttack1HandAEnter()
     {
         PI.inputEnabled = false;
-        // isJumping = true;
+        // isMovementLocked = true;
     }
 
     // 删除 Attack 层后需要在 Ground 的 ClearSignals 中增加清除 Attack 信号, 避免累计
@@ -415,7 +434,7 @@ public class ActorController : MonoBehaviour
     /*public void OnJumpExit()
     {
         PI.inputEnabled = true;
-        isJumping = false;
+        isMovementLocked = false;
     }*/
 }
 

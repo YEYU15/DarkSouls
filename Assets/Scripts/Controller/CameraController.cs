@@ -52,7 +52,7 @@ public class CameraController : MonoBehaviour
             camera = Camera.main.gameObject;
             LockDot.enabled = false;
             // 鼠标光标隐藏并锁定在屏幕中心        
-            Cursor.lockState = CursorLockMode.Locked;
+            // Cursor.lockState = CursorLockMode.Locked;
         }
     }
 

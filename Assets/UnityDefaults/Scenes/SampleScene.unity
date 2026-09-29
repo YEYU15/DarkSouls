@@ -568,6 +568,8 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
 --- !u!114 &108946584
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -820,6 +822,11 @@ MonoBehaviour:
   LockDot: {fileID: 918062491}
   LockState: 0
   IsEnemy: 0
+  LockRange: 10
+  LockViewAngle: 180
+  LockRotateSpeed: 720
+  RStickSwitchThreshold: 0.7
+  RStickSwitchDeadZone: 0.3
 --- !u!4 &135408090
 Transform:
   m_ObjectHideFlags: 0
@@ -1209,6 +1216,11 @@ MonoBehaviour:
   LockDot: {fileID: 918062491}
   LockState: 0
   IsEnemy: 0
+  LockRange: 10
+  LockViewAngle: 180
+  LockRotateSpeed: 720
+  RStickSwitchThreshold: 0.7
+  RStickSwitchDeadZone: 0.3
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -1450,6 +1462,8 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
   AxisX: PSLSHorizontal
   AxisY: PSLSVertical
   AxisJX: PSRSHorizontal
@@ -1493,6 +1507,8 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
   KeyUp: w
   KeyDown: s
   KeyLeft: a
@@ -1504,8 +1520,6 @@ MonoBehaviour:
   MouseEnable: 1
   MouseSensitivityX: 1.5
   MouseSensitivityY: 1
-  KeyRT: o
-  KeyLT: p
   KeyLockOn: r
 --- !u!114 &391461719
 MonoBehaviour:
@@ -2704,6 +2718,11 @@ MonoBehaviour:
   LockDot: {fileID: 918062491}
   LockState: 0
   IsEnemy: 1
+  LockRange: 10
+  LockViewAngle: 180
+  LockRotateSpeed: 720
+  RStickSwitchThreshold: 0.7
+  RStickSwitchDeadZone: 0.3
 --- !u!4 &1021416321
 Transform:
   m_ObjectHideFlags: 0
@@ -2830,7 +2849,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118953628}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d2c23a87f88aae479ebbb4f9282ac7c, type: 3}
   m_Name: 
@@ -2852,20 +2871,20 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
   KeyUp: w
   KeyDown: s
   KeyLeft: a
   KeyRight: d
-  KeyA: left shift
-  KeyB: j
-  KeyC: k
-  KeyD: l
+  KeyA: space
+  KeyB: mouse 0
+  KeyC: e
+  KeyD: mouse 1
   MouseEnable: 1
-  MouseSensitivityX: 5
-  MouseSensitivityY: 5
-  KeyRT: o
-  KeyLT: p
-  KeyLockOn: r
+  MouseSensitivityX: 10
+  MouseSensitivityY: 10
+  KeyLockOn: q
 --- !u!136 &1118953630
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -2966,7 +2985,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118953628}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cda7a37c1c3abe948bfc93c9b83a3d3b, type: 3}
   m_Name: 
@@ -2988,6 +3007,8 @@ MonoBehaviour:
   RB: 0
   RT: 0
   lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
   AxisX: PSLSHorizontal
   AxisY: PSLSVertical
   AxisJX: PSRSHorizontal

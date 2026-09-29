@@ -12,32 +12,34 @@ public class KeyboardInput : UserInputInterface
     public string KeyLeft = "a";
     public string KeyRight = "d";
 
-    public string KeyA = "left shift";
-    public string KeyB = "j";
-    public string KeyC = "k";
-    public string KeyD = "l";
-
-    public string KeyJUp = "up";
-    public string KeyJDown = "down";
-    public string KeyJLeft = "left";
-    public string KeyJRight = "right";
+    public string KeyA = "space";
+    public string KeyB = "mouse 0";
+    public string KeyC = "e";
+    public string KeyD = "mouse 1";
 
     [Header("鼠标设置")]
-    public bool MouseEnable = false;
-    public float MouseSensitivityX = 1.5f;
-    public float MouseSensitivityY = 1.0f;
+    public bool MouseEnable = true;
+    public float MouseSensitivityX = 10.0f;
+    public float MouseSensitivityY = 10.0f;
+
+    [Header("黑魂键位")]
+    public string KeyLockOn = "q";
+
+    public ButtonClass buttonClassRun = new ButtonClass();
+    public ButtonClass buttonClassLockOn = new ButtonClass();
 
     void Update()
     {
-        if (MouseEnable == true)
+        if (MouseEnable)
         {
-            JForward = Input.GetAxis("Mouse Y") * MouseSensitivityY;
+            // 取反 Mouse Y，让鼠标上移时镜头向上看
+            JForward = -Input.GetAxis("Mouse Y") * MouseSensitivityY;
             JRight = Input.GetAxis("Mouse X") * MouseSensitivityX;
         }
         else
         {
-            JForward = (Input.GetKey(KeyJUp) ? 1.0f : 0) - (Input.GetKey(KeyJDown) ? 1.0f : 0);
-            JRight = (Input.GetKey(KeyJRight) ? 1.0f : 0) - (Input.GetKey(KeyJLeft) ? 1.0f : 0);
+            JForward = 0;
+            JRight = 0;
         }
 
         // 1. 获取原始按键输入
@@ -55,23 +57,34 @@ public class KeyboardInput : UserInputInterface
         DirectionForward = Mathf.SmoothDamp(DirectionForward, targetDirectionForward, ref velocityForward, 0.1f);
         DirectionRight = Mathf.SmoothDamp(DirectionRight, targetDirectionRight, ref velocityRight, 0.1f);
 
-        // 将方形输入区域映射成圆形，避免斜向移动时速度过快
-        // 采用新的变量，避免把映射的结果反写回插值变量中
-        Vector2 tempOutput = SquareToCircle(new Vector2(DirectionRight, DirectionForward));
-        float tempDirectionRight = tempOutput.x;
-        float tempDirectionForward = tempOutput.y;
+        CalculateDirectionMagVec();
 
-        // 4. 计算输入向量的长度
-        DirectionMagnitude = Mathf.Sqrt(tempDirectionForward * tempDirectionForward + tempDirectionRight * tempDirectionRight);
+        // KeyA 作为 Cross 键：长按跑 / 连按跳 / 短按滚（与手柄一致的黑魂操作逻辑）
+        buttonClassRun.Tick(Input.GetKey(KeyA));
+        // 按一会才会开始跑, 另外保留惯性, 避免松手马上就停止跑步
+        run = (buttonClassRun.IsPressing && !buttonClassRun.IsDelaying) || (run && buttonClassRun.IsExtending);
+        // 按两次 run 就跳跃(黑魂操作逻辑)
+        jump = buttonClassRun.OnPressed && buttonClassRun.IsExtending;
+        // 短按 run 为翻滚
+        roll = buttonClassRun.OnReleased && buttonClassRun.IsDelaying;
 
-        // 5. 计算最终的世界坐标方向
-        DirectionVector = tempDirectionForward * transform.forward + tempDirectionRight * transform.right;
+        action = Input.GetKey(KeyC);
 
-        // Input.GetKey(key)（持续按住）,只要手指没离开键盘，每一帧都会返回 true
-        run = Input.GetKey(KeyA);
-        // Input.GetKeyDown(key)（瞬间按下）,只在按键被按下去的那一帧返回 true
-        jump = Input.GetKeyDown(KeyB);
-        // attack = Input.GetKeyDown(KeyC);
-        defense = Input.GetKey(KeyD);
+        // 鼠标左键：右手轻击；Shift+鼠标左键：右手重击
+        RB = Input.GetKeyDown(KeyB) && !Input.GetKey("left shift");
+        RT = Input.GetKey(KeyB) && Input.GetKey("left shift");
+
+        // 鼠标右键：左手轻击/防御；Shift+鼠标右键：左手重击/战技架势
+        LB = Input.GetKeyDown(KeyD) && !Input.GetKey("left shift");
+        LT = Input.GetKey(KeyD) && Input.GetKey("left shift");
+        defense = Input.GetKey(KeyD) && !Input.GetKey("left shift");
+
+        // Q 键：短按切换锁定目标，长按取消锁定
+        buttonClassLockOn.Tick(Input.GetKey(KeyLockOn));
+        lockOn = buttonClassLockOn.OnPressed;
+        lockOnLongPress = buttonClassLockOn.OnLongPress;
+
+        // 鼠标滚轮：在锁定目标间切换
+        lockOnSwitch = Input.GetAxis("Mouse ScrollWheel");
     }
 }

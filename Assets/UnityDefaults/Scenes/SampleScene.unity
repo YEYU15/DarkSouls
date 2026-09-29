@@ -1501,13 +1501,12 @@ MonoBehaviour:
   KeyB: j
   KeyC: k
   KeyD: l
-  KeyJUp: up
-  KeyJDown: down
-  KeyJLeft: left
-  KeyJRight: right
   MouseEnable: 1
   MouseSensitivityX: 1.5
   MouseSensitivityY: 1
+  KeyRT: o
+  KeyLT: p
+  KeyLockOn: r
 --- !u!114 &391461719
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2831,11 +2830,11 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118953628}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d2c23a87f88aae479ebbb4f9282ac7c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInput
+  m_EditorClassIdentifier: Assembly-CSharp::KeyboardInput
   DirectionForward: 0
   DirectionRight: 0
   DirectionMagnitude: 0
@@ -2861,13 +2860,12 @@ MonoBehaviour:
   KeyB: j
   KeyC: k
   KeyD: l
-  KeyJUp: up
-  KeyJDown: down
-  KeyJLeft: left
-  KeyJRight: right
   MouseEnable: 1
-  MouseSensitivityX: 1.5
-  MouseSensitivityY: 1
+  MouseSensitivityX: 5
+  MouseSensitivityY: 5
+  KeyRT: o
+  KeyLT: p
+  KeyLockOn: r
 --- !u!136 &1118953630
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -2968,7 +2966,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118953628}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cda7a37c1c3abe948bfc93c9b83a3d3b, type: 3}
   m_Name: 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Mathematics;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -11,9 +12,24 @@ public class CameraController : MonoBehaviour
     public Image LockDot;
     public bool LockState = false;
     public bool IsEnemy = false;
+    [Header("锁定设置")]
+    public float LockRange = 10.0f;
+    [Range(0, 360)]
+    public float LockViewAngle = 180.0f;
+    // 锁定状态下玩家/镜头水平转向锁定目标的最大角速度（度/秒）
+    public float LockRotateSpeed = 720.0f;
+
+    [Header("右摇杆切换设置")]
+    [Range(0, 1)]
+    public float RStickSwitchThreshold = 0.7f;
+    [Range(0, 1)]
+    public float RStickSwitchDeadZone = 0.3f;
+    private bool rStickSwitchTriggered = false;
+
     private GameObject playerHandle;
     private GameObject cameraHandle;
     private new CapsuleCollider collider;
+    private List<LockTarget> lockCandidates = new List<LockTarget>();
 
     // 【新增】用来独立记录上下俯仰角的变量，避开 Unity 底层 0-360 度的转换陷阱
     private float tempEulerX = 0f;
@@ -36,7 +52,7 @@ public class CameraController : MonoBehaviour
             camera = Camera.main.gameObject;
             LockDot.enabled = false;
             // 鼠标光标隐藏并锁定在屏幕中心        
-            // Cursor.lockState = CursorLockMode.Locked;
+            Cursor.lockState = CursorLockMode.Locked;
         }
     }
 
@@ -72,8 +88,17 @@ public class CameraController : MonoBehaviour
             // 将 Y 轴（高度差）归零
             tempForward.y = 0;
 
-            // 强制将玩家控制柄的正前方对准计算好的水平方向
-            playerHandle.transform.forward = tempForward;
+            // 将玩家控制柄水平方向平滑转向锁定目标
+            // 使用 RotateTowards 保证以固定角速度旋转，避免瞬间跳变
+            if (tempForward.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(tempForward);
+                playerHandle.transform.rotation = Quaternion.RotateTowards(
+                    playerHandle.transform.rotation,
+                    targetRotation,
+                    LockRotateSpeed * Time.fixedDeltaTime
+                );
+            }
 
             // 黑魂锁定时人物会看向敌人的脚底
             // cameraHandle.transform.LookAt(lockTarget.gameObject.transform.position);
@@ -104,72 +129,228 @@ public class CameraController : MonoBehaviour
             }
 
             // 距离过远时取消锁定
-            if (Vector3.Distance(model.transform.position, lockTarget.gameObject.transform.position) > 10.0f)
+            if (Vector3.Distance(model.transform.position, lockTarget.gameObject.transform.position) > LockRange)
             {
-                LockProcess(null, false, false, IsEnemy);
+                LockOff();
                 return;
             }
 
             // 敌人死亡后取消锁定
             if (lockTarget.actorManager != null && lockTarget.actorManager.stateManager.IsDie)
             {
-                LockProcess(null, false, false, IsEnemy);
+                LockOff();
             }
         }
-    }
 
-    public void Lock()
-    {
-        // 获取模型脚底的原点坐标
-        Vector3 modelOriginFeet = model.transform.position;
-
-        // 计算出模型眼睛或头部的高度
-        Vector3 modelOriginEye = modelOriginFeet + new Vector3(0, collider.height * 0.9f, 0);
-
-        // 确定扫描盒子的中心点：位于角色眼睛正前方 5 米处
-        Vector3 boxCenter = modelOriginEye + model.transform.forward * 5.0f;
-
-        // 投射一个半边长为(0.5, 0.5, 5)的检测盒（实际长宽高为 1x1x10）
-        // 如果是 Enemy 就检测 Player, 反之亦然，过滤掉墙壁等无关碰撞体, 同时避免 Enemy 锁到自己导致 tempForward 为0
-        Collider[] colliders = Physics.OverlapBox(boxCenter, new Vector3(0.5f, 0.5f, 5f), model.transform.rotation, LayerMask.GetMask(IsEnemy ? "Player" : "Enemy"));
-
-        // 如果前方扫描区域内没有任何敌人
-        if (colliders.Length == 0)
+        // 鼠标滚轮切换锁定目标（仅在锁定状态下，滚轮向上为下一个，向下为上一个）
+        if (PI != null && LockState && Mathf.Abs(PI.lockOnSwitch) > 0.01f)
         {
-            // 清空锁定目标
-            LockProcess(null, false, false, IsEnemy);
+            SwitchLockTargetByKeyboard(PI.lockOnSwitch > 0 ? 1 : -1);
         }
-        else
+
+        // 右摇杆切换锁定目标（仅在锁定状态、使用手柄输入、且水平推过阈值 RStickSwitchThreshold 时触发一次）
+        if (PI != null && LockState && PI.UseRightStickLockSwitch)
         {
-            // 如果检测到了敌人，遍历结果
-            foreach (var collider in colliders)
+            // 只取水平输入，避免上下推杆误触发切换
+            float absX = Mathf.Abs(PI.JRight);
+
+            // 摇杆水平推过触发阈值
+            if (absX > RStickSwitchThreshold)
             {
-                // 如果当前扫到的敌人已经是被锁定的目标, 则执行【取消锁定】
-                if (lockTarget != null && lockTarget.gameObject == collider.gameObject)
+                // 本次推杆还没触发过，才执行切换（防止按住不放连续切换）
+                if (!rStickSwitchTriggered)
                 {
-                    LockProcess(null, false, false, IsEnemy);
-                    break;
+                    // 标记为已触发，松手回中前不再重复触发
+                    rStickSwitchTriggered = true;
+                    // 按右摇杆水平方向切换一次锁定目标（向右为下一个，向左为上一个）
+                    SwitchLockTargetByController(new Vector2(PI.JRight, PI.JForward));
                 }
-
-                // 否则，将目标锁定为扫描到的第一个敌人
-                // 传入该碰撞器边界范围（Bounds）在 Y 轴上的半长（即从中心到顶部的距离）
-                LockProcess(new LockTarget(collider.gameObject, collider.bounds.extents.y), true, true, IsEnemy);
-                break;
+            }
+            // 摇杆水平回中到死区以内（松手），重置标志，允许下次再触发
+            else if (absX < RStickSwitchDeadZone)
+            {
+                rStickSwitchTriggered = false;
             }
         }
     }
 
+    /// <summary>
+    /// 短按 Q / R3 触发的锁定入口：
+    /// 1. 未锁定时，锁定视野内角度最优的敌人
+    /// 2. 已经锁定时，短按不再切换或取消，仅由长按和滚轮/右摇杆负责取消与切换
+    /// 3. 周围没有敌人时直接清空锁定
+    /// </summary>
+    public void LockOn()
+    {
+        FindLockCandidates();
+
+        if (lockCandidates.Count == 0)
+        {
+            LockOff();
+            return;
+        }
+
+        // 已经锁定时，短按不再做任何事（切换交给滚轮/右摇杆，取消交给长按）
+        if (lockTarget != null)
+        {
+            return;
+        }
+
+        // 没有锁定时，锁定最佳目标
+        LockProcess(lockCandidates[0], true, true, IsEnemy);
+    }
+
+    /// <summary>
+    /// 取消当前锁定：清空目标、隐藏锁定点、关闭锁定状态
+    /// 用于长按 Q、目标死亡或跑出范围等场景
+    /// </summary>
+    public void LockOff()
+    {
+        LockProcess(null, false, false, IsEnemy);
+    }
+
+    /// <summary>
+    /// 扫描周围可锁定的目标，并按优先级排序：
+    /// 1. 以自身为中心，用 OverlapSphere 在 LockRange 半径内扫描对应 Layer 的碰撞体
+    ///    （敌人找 Player 层，玩家找 Enemy 层）
+    /// 2. 排除自身、playerHandle、已死亡以及超出视野角度的目标
+    /// 3. 在水平面上计算目标与参考方向的夹角和距离
+    ///    参考方向：玩家用镜头水平朝向，敌人用自身朝向
+    ///    ——这样玩家只要镜头对准敌人即可锁定，无需身体先转向
+    /// 4. 按“夹角越小越优先，夹角相同时距离越近越优先”排序
+    /// </summary>
+    private void FindLockCandidates()
+    {
+        // 清空上一次的候选列表
+        lockCandidates.Clear();
+
+        // 以角色为中心、LockRange 为半径做球形检测，只检测指定 Layer（敌找玩家、玩家找敌）
+        Collider[] colliders = Physics.OverlapSphere(model.transform.position, LockRange, LayerMask.GetMask(IsEnemy ? "Player" : "Enemy"));
+
+        // 总视角的一半（用于和"正前方到目标的夹角"比较）
+        float halfViewAngle = LockViewAngle * 0.5f;
+
+        // 遍历检测到的每个碰撞体
+        foreach (var col in colliders)
+        {
+            // 排除自己，避免方向向量为 0 导致角度计算异常
+            if (col.gameObject == model || col.gameObject == playerHandle)
+            {
+                continue;
+            }
+
+            // 拿到目标的 ActorManager
+            ActorManager am = col.GetComponent<ActorManager>();
+
+            // 跳过已死亡目标
+            if (am != null && am.stateManager.IsDie)
+            {
+                continue;
+            }
+
+            // 从角色指向目标的方向向量
+            Vector3 direction = col.transform.position - model.transform.position;
+
+            // 忽略高度差，只在水平面上比较
+            direction.y = 0;
+
+            // 水平距离
+            float distance = direction.magnitude;
+
+            // 玩家控制时使用镜头水平朝向作为参考，敌人 AI 使用自身朝向作为参考
+            // 这样玩家只要镜头对准敌人就能锁定，不需要身体先转过去
+            Vector3 referenceForward = IsEnemy ? model.transform.forward : cameraHandle.transform.forward;
+            referenceForward.y = 0;
+
+            // 参考方向与目标方向的夹角
+            float angle = Vector3.Angle(referenceForward, direction);
+
+            // 只收录视野范围内的目标
+            if (angle <= halfViewAngle)
+            {
+                // 存入候选：目标对象、半高、角度、距离
+                lockCandidates.Add(new LockTarget(col.gameObject, col.bounds.extents.y, angle, distance));
+            }
+        }
+
+        // 排序：角度小的优先，角度相同则距离近的优先
+        lockCandidates.Sort((a, b) =>
+        {
+            // 先比角度
+            int angleCompare = a.angle.CompareTo(b.angle);
+
+            // 角度不同就直接返回结果
+            if (angleCompare != 0) return angleCompare;
+
+            // 角度相同再比距离
+            return a.distance.CompareTo(b.distance);
+        });
+    }
+
+    /// <summary>
+    /// 根据方向切换当前锁定目标：
+    /// 1. 重新扫描候选列表，保证目标状态最新
+    /// 2. 找到当前锁定目标在列表中的位置
+    /// 3. 按传入的 direction 前后移动索引，循环 wrapping
+    /// 4. 没有候选时取消锁定
+    /// </summary>
+    /// <param name="direction">切换方向，+1 表示下一个目标，-1 表示上一个目标</param>
+    private void SwitchLockTargetByKeyboard(int direction)
+    {
+        FindLockCandidates();
+
+        if (lockCandidates.Count == 0)
+        {
+            LockOff();
+            return;
+        }
+
+        int currentIndex = 0;
+        if (lockTarget != null)
+        {
+            currentIndex = lockCandidates.FindIndex(t => t.gameObject == lockTarget.gameObject);
+            if (currentIndex < 0) currentIndex = 0;
+        }
+
+        int nextIndex = (currentIndex + direction + lockCandidates.Count) % lockCandidates.Count;
+        LockProcess(lockCandidates[nextIndex], true, true, IsEnemy);
+    }
+
+    /// <summary>
+    /// 根据右摇杆推动方向切换锁定目标：
+    /// 1. 将摇杆水平输入方向转换为切换方向：向右为下一个（+1），向左为上一个（-1）
+    /// 2. 调用与键盘/鼠标滚轮一致的列表循环切换逻辑
+    /// </summary>
+    /// <param name="input">右摇杆输入，x 为水平、y 为前后</param>
+    private void SwitchLockTargetByController(Vector2 input)
+    {
+        int direction = input.x > 0 ? 1 : -1;
+        SwitchLockTargetByKeyboard(direction);
+    }
+
+    /// <summary>
+    /// 锁定目标的数据封装：
+    /// 保存目标对象、用于 UI 跟随的高度偏移、ActorManager 引用，
+    /// 以及候选排序时使用的角度和距离信息。
+    /// </summary>
     public class LockTarget
     {
         public GameObject gameObject;
         public float HalfHeight;
         public ActorManager actorManager;
 
-        public LockTarget(GameObject _gameObject, float _halfHeight)
+        // 与玩家正前方在水平面上的夹角，用于候选排序
+        public float angle;
+        // 与玩家在水平面上的距离，用于夹角相同时的次级排序
+        public float distance;
+
+        public LockTarget(GameObject _gameObject, float _halfHeight, float _angle = 0, float _distance = 0)
         {
             gameObject = _gameObject;
             HalfHeight = _halfHeight;
             actorManager = _gameObject.GetComponent<ActorManager>();
+            angle = _angle;
+            distance = _distance;
         }
     }
 

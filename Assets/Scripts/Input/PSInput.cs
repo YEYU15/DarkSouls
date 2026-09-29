@@ -20,6 +20,10 @@ public class PSInput : UserInputInterface
 
 
     public ButtonClass buttonClassRun = new ButtonClass();
+    public ButtonClass buttonClassLockOn = new ButtonClass();
+
+    // 手柄使用右摇杆切换锁定目标
+    public override bool UseRightStickLockSwitch => true;
 
     void Update()
     {
@@ -64,6 +68,10 @@ public class PSInput : UserInputInterface
         LB = Input.GetButtonDown(L1);
         LT = Input.GetButton(L2);
         defense = Input.GetButton(L1);
-        lockOn = Input.GetButtonDown(R3);
+
+        // R3 短按锁定，长按取消锁定
+        buttonClassLockOn.Tick(Input.GetButton(R3));
+        lockOn = buttonClassLockOn.OnPressed;
+        lockOnLongPress = buttonClassLockOn.OnLongPress;
     }
 }

@@ -78,9 +78,16 @@ public class ActorController : MonoBehaviour
         // 计算目标速度值
         float targetSpeed = PI.DirectionMagnitude * (PI.run ? RunSpeedMultiplier : 1.0f);
 
+        // 短按 Q / R3：未锁定时锁定最佳敌人，已锁定时不做任何事
         if (PI.lockOn)
         {
-            cameraController.Lock();
+            cameraController.LockOn();
+        }
+
+        // 长按 Q / R3：取消锁定
+        if (PI.lockOnLongPress)
+        {
+            cameraController.LockOff();
         }
 
         if (cameraController.LockState == false)

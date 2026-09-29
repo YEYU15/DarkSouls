@@ -12,11 +12,13 @@ public class ButtonClass
     // OnReleased  : 当前帧是否刚刚触发抬起动作 (仅单帧有效，用于释放动作，如蓄力释放)
     // IsExtending : 是否处于允许判定双击的时间窗口内
     // IsDelaying  : 按下按键后的延迟状态 (按下后的一小段时间内为 true，常用于区分短按和长按，或指令输入缓冲)
+    // OnLongPress : 按下超过 DelayingDuration 后，每段按压只触发一次
     public bool IsPressing = false;
     public bool OnPressed = false;
     public bool OnReleased = false;
     public bool IsExtending = false;
     public bool IsDelaying = false;
+    public bool OnLongPress = false;
 
     [Header("按键状态内部记录")]
     // ExtendingDuration : 允许判定双击的时间窗口，决定按键松开后 IsExtending 能保持多久的 true
@@ -29,6 +31,7 @@ public class ButtonClass
     public float DelayingDuration = 0.3f;
     private bool currentState = false;
     private bool lastState = false;
+    private bool longPressTriggered = false;
 
     private TimerClass extendingTimer = new TimerClass();
     private TimerClass delayingTimer = new TimerClass();
@@ -48,6 +51,7 @@ public class ButtonClass
         OnReleased = false;
         IsExtending = false;
         IsDelaying = false;
+        OnLongPress = false;
 
         // 3. 状态比对（边缘检测）：若当前状态与上一帧不一致，说明按键动作发生变更
         if (currentState != lastState)
@@ -85,6 +89,19 @@ public class ButtonClass
         if (delayingTimer.state == TimerClass.STATE.RUN)
         {
             IsDelaying = true;
+        }
+
+        // 6. 长按判定
+        // 按下时间超过 DelayingDuration 后，每段按压只触发一次
+        if (IsPressing && !IsDelaying && !longPressTriggered)
+        {
+            OnLongPress = true;
+            longPressTriggered = true;
+        }
+
+        if (!IsPressing)
+        {
+            longPressTriggered = false;
         }
     }
 

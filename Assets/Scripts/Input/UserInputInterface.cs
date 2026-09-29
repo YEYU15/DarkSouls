@@ -36,6 +36,13 @@ public abstract class UserInputInterface : MonoBehaviour
     public bool RB;
     public bool RT;
     public bool lockOn;
+    public bool lockOnLongPress;
+    // 滚轮向上时 lockOnSwitch > 0，切换到上一个锁定目标；滚轮向下时切换到下一个
+    public float lockOnSwitch;
+
+    [Header("锁定切换输入源")]
+    // 是否使用右摇杆进行锁定目标切换（手柄输入为 true，键鼠输入为 false）
+    public virtual bool UseRightStickLockSwitch => false;
 
     [Header("平滑过渡缓存 (内部计算使用)")]
     // targetDirectionForward / Right : 玩家实际按下的目标绝对值 (非1即0或-1，无过渡)

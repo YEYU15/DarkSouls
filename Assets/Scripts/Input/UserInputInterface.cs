@@ -18,6 +18,9 @@ public abstract class UserInputInterface : MonoBehaviour
     public float JForward;
     public float JRight;
 
+    // CameraInputEnabled : 是否启用视角控制输入（键鼠对应鼠标、手柄对应右摇杆）
+    public bool CameraInputEnabled = true;
+
     [Header("玩家操作与状态标记")]
     // inputEnabled : 玩家输入总开关 (剧情CG、死亡等状态时设为 false 切断所有操作)
     // run          : 奔跑按键状态

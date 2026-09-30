@@ -10,6 +10,7 @@ public class StabPlayableBehaviour : PlayableBehaviour
 {
     public float Myfloat;
     public ActorManager actorManager;
+    public InteractiveObjectController interactiveObjectController;
 
     public override void OnPlayableCreate(Playable playable)
     {
@@ -29,12 +30,14 @@ public class StabPlayableBehaviour : PlayableBehaviour
     public override void OnBehaviourPlay(Playable playable, FrameData frameData)
     {
         // 锁人物移动在 FSM 里面执行
-        actorManager.LockUnLockActorController(true);
+        actorManager?.LockUnLockActorController(true);
+        interactiveObjectController?.LockUnLockActorController(true);
     }
 
     public override void OnBehaviourPause(Playable playable, FrameData frameData)
     {
-        actorManager.LockUnLockActorController(false);
+        actorManager?.LockUnLockActorController(false);
+        interactiveObjectController?.LockUnLockActorController(false);
     }
 
     public override void PrepareFrame(Playable playable, FrameData frameData)

@@ -58,6 +58,9 @@ public class CameraController : MonoBehaviour
 
     void FixedUpdate()
     {
+        // 没有输入源时不执行视角控制（例如敌人身上可能挂了 CameraController 但没有分配 PI）
+        if (PI == null) return;
+
         if (lockTarget == null)
         {
             // 避免视角转动导致模型转动

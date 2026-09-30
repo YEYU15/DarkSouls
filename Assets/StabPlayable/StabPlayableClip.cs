@@ -1,5 +1,4 @@
 using System;
-using Unity.GraphToolkit.Editor;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -16,6 +15,9 @@ public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
     // ExposedReference 用于引用场景对象，必须通过 PlayableDirector.SetReferenceValue 设置 exposedName 的值。
     // 如果没有设置过，Resolve 会返回 null。
     public ExposedReference<ActorManager> actorManager;
+
+    // 交互物体版本
+    public ExposedReference<InteractiveObjectController> interactiveObjectController;
 
     public ClipCaps clipCaps
     {
@@ -36,6 +38,7 @@ public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
         // Resolve 返回 null，所以 clone.MyCamera 最终被覆盖成 null。
         // 这就是为什么给 template.MyCamera 赋值不生效，而 Myfloat 能生效。
         clone.actorManager = actorManager.Resolve(graph.GetResolver());
+        clone.interactiveObjectController = interactiveObjectController.Resolve(graph.GetResolver());
 
         return playable;
     }

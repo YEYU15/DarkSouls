@@ -27,8 +27,16 @@ public class PSInput : UserInputInterface
 
     void Update()
     {
-        JForward = Input.GetAxis(AxisJY);
-        JRight = Input.GetAxis(AxisJX);
+        if (CameraInputEnabled)
+        {
+            JForward = Input.GetAxis(AxisJY);
+            JRight = Input.GetAxis(AxisJX);
+        }
+        else
+        {
+            JForward = 0;
+            JRight = 0;
+        }
 
         // 1. 获取原始按键输入
         targetDirectionForward = Input.GetAxis(AxisY);

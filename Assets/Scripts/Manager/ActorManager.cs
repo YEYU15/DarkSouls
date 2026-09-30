@@ -54,31 +54,50 @@ public class ActorManager : MonoBehaviour
                 }
                 else if (evt.EventName == "OpenBox")
                 {
+                    // 判断目标是角色还是交互物体
+                    GameObject targetObj = evt.actorManager != null
+                        ? evt.actorManager.gameObject
+                        : evt.interactiveObjectController.gameObject;
+
                     // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向, 需要重点注意!!!!!
-                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, evt.actorManager.gameObject, 90))
+                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
                     {
                         evt.Active = false;
 
                         // 把玩家移动到箱子正前方
-                        transform.position = evt.actorManager.transform.position + evt.actorManager.transform.TransformVector(evt.offset);
-                        // 让玩家正面朝向箱子
-                        actorController.PlayerModel.transform.LookAt(evt.actorManager.transform, Vector3.up);
+                        Transform targetTransform = evt.actorManager != null
+                            ? evt.actorManager.transform
+                            : evt.interactiveObjectController.transform;
+                        transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
 
-                        directorManager.PlayTimeline("OpenBox", this, evt.actorManager);
+                        // 让玩家正面朝向箱子
+                        actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
+
+                        directorManager.PlayTimeline("OpenBox", this, evt.interactiveObjectController);
                     }
                 }
                 else if (evt.EventName == "LeverUp")
                 {
-                    // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向
-                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, evt.actorManager.gameObject, 90))
+                    // 判断目标是角色还是交互物体
+                    GameObject targetObj = evt.actorManager != null
+                        ? evt.actorManager.gameObject
+                        : evt.interactiveObjectController.gameObject;
+
+                    // 判断人物朝向能否拉杆, 这个角度是 actorManager 的方向, 不是拉杆的方向
+                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
                     {
                         evt.Active = false;
-                        // 把玩家移动到拉杆正前方
-                        transform.position = evt.actorManager.transform.position + evt.actorManager.transform.TransformVector(evt.offset);
-                        // 让玩家正面朝向拉杆
-                        actorController.PlayerModel.transform.LookAt(evt.actorManager.transform, Vector3.up);
 
-                        directorManager.PlayTimeline("LeverUp", this, evt.actorManager);
+                        // 把玩家移动到拉杆正前方
+                        Transform targetTransform = evt.actorManager != null
+                            ? evt.actorManager.transform
+                            : evt.interactiveObjectController.transform;
+                        transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
+
+                        // 让玩家正面朝向拉杆
+                        actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
+
+                        directorManager.PlayTimeline("LeverUp", this, evt.interactiveObjectController);
                     }
                 }
             }

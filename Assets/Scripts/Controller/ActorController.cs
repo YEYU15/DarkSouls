@@ -50,17 +50,32 @@ public class ActorController : MonoBehaviour
 
     void Awake()
     {
-        // 获取物体上所有继承自 UserInput 的组件（包含激活与失活的）
-        UserInputInterface[] inputs = GetComponents<UserInputInterface>();
-        // 遍历所有输入脚本，动态绑定当前处于激活状态的脚本
-        foreach (var input in inputs)
+        // 按标签分流输入源：玩家使用 InputManager，敌人使用 EnemyInput
+        if (CompareTag("Player"))
         {
-            if (input.enabled == true)
+            // InputManager 是 KeyboardInput / PSInput 的代理层，负责自动切换输入源
+            PI = GetComponent<InputManager>();
+        }
+        else if (CompareTag("Enemy"))
+        {
+            // 敌人由 AI 输入脚本驱动，不走玩家输入层
+            PI = GetComponent<EnemyInput>();
+        }
+
+        // 兜底：兼容没有按标签区分或没有对应输入组件的旧场景
+        if (PI == null)
+        {
+            UserInputInterface[] inputs = GetComponents<UserInputInterface>();
+            foreach (var input in inputs)
             {
-                PI = input;
-                break; // 优化：一旦找到第一个被激活的脚本，立即停止遍历
+                if (input.enabled)
+                {
+                    PI = input;
+                    break;
+                }
             }
         }
+
         // 从子物体 PlayerModel 上获取 Animator 动画组件
         animator = PlayerModel.GetComponent<Animator>();
         playerRigidbody = GetComponent<Rigidbody>();
@@ -74,23 +89,32 @@ public class ActorController : MonoBehaviour
             return;
         }
 
-        UpdateLockOn();
+        // 玩家专属：锁定、战斗动作、交互
+        if (CompareTag("Player"))
+        {
+            UpdateLockOn();
+            UpdateCombatActions();
+
+            if (PI.action)
+            {
+                OnAction.Invoke();
+            }
+        }
+
+        // 玩家和敌人都需要的基础逻辑：动画驱动、模型朝向、移动速度
         UpdateAnimatorMovement();
-        UpdateCombatActions();
         UpdateModelRotation();
         UpdateMovementVelocity();
-
-        if (PI.action)
-        {
-            OnAction.Invoke();
-        }
     }
 
     /// <summary>
-    /// 处理锁定输入：短按锁定/切换，长按取消锁定
+    /// 处理锁定输入：短按锁定/切换，长按取消锁定（仅玩家使用）
     /// </summary>
     private void UpdateLockOn()
     {
+        // 锁定系统目前只给玩家使用
+        if (!CompareTag("Player")) return;
+
         // 短按 Q / R3：未锁定时锁定最佳敌人，已锁定时不做任何事
         if (PI.lockOn)
         {
@@ -128,7 +152,7 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 处理战斗动作输入：翻滚、跳跃、攻击、防御
+    /// 处理战斗动作输入：翻滚、跳跃、攻击、防御（仅玩家使用）
     /// </summary>
     private void UpdateCombatActions()
     {

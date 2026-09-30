@@ -235,4 +235,137 @@ public class DirectorManager : ActorManagerInterface
             playableDirector.Play();
         }
     }
+
+    /// <summary>
+    /// 播放交互物体相关的 Timeline（开箱、拉杆等）
+    /// </summary>
+    public void PlayTimeline(string timelineName, ActorManager attacker, InteractiveObjectController victim)
+    {
+        if (timelineName == "OpenBox")
+        {
+            // 实例化 Timeline 资产。
+            // 这样做可以让每个 DirectorManager 拥有独立的 Timeline 副本，
+            // 避免多个对象共用同一个 PlayableAsset 导致绑定互相覆盖。
+            playableDirector.playableAsset = Instantiate(OpenBox);
+
+            TimelineAsset timelineAsset = (TimelineAsset)playableDirector.playableAsset;
+
+            // 遍历 Timeline 中所有输出轨道（outputs），
+            // 根据 streamName 找到对应的轨道，再把具体对象绑定上去。
+            foreach (var track in timelineAsset.GetOutputTracks())
+            {
+                if (track.name == "Player Script")
+                {
+                    // 玩家的行为脚本轨道，绑定玩家 ActorManager 本身
+                    playableDirector.SetGenericBinding(track, attacker);
+                    foreach (var clip in track.GetClips())
+                    {
+                        StabPlayableClip stabPlayableClip = (StabPlayableClip)clip.asset;
+                        StabPlayableBehaviour stabPlayableBehaviour = stabPlayableClip.template;
+
+                        // 使用 GUID.Generate() 确保每次运行都是唯一的
+                        stabPlayableClip.actorManager.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+
+                        playableDirector.SetReferenceValue(stabPlayableClip.actorManager.exposedName, attacker);
+                    }
+                }
+                else if (track.name == "Box Script")
+                {
+                    // 宝箱的行为脚本轨道，绑定 InteractiveObjectController
+                    playableDirector.SetGenericBinding(track, victim);
+                    foreach (var clip in track.GetClips())
+                    {
+                        StabPlayableClip stabPlayableClip = (StabPlayableClip)clip.asset;
+                        StabPlayableBehaviour stabPlayableBehaviour = stabPlayableClip.template;
+
+                        // 使用 GUID.Generate() 确保每次运行都是唯一的
+                        stabPlayableClip.actorManager.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+                        stabPlayableClip.interactiveObjectController.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+
+                        playableDirector.SetReferenceValue(stabPlayableClip.actorManager.exposedName, null);
+                        playableDirector.SetReferenceValue(stabPlayableClip.interactiveObjectController.exposedName, victim);
+                    }
+                }
+                else if (track.name == "Player Animation")
+                {
+                    // 玩家的动画轨道，需要绑定到 Animator 上
+                    playableDirector.SetGenericBinding(track, attacker.actorController.animator);
+                }
+                else if (track.name == "Box Animation")
+                {
+                    // 宝箱的动画轨道，绑定到 InteractiveObjectController 的 animator
+                    playableDirector.SetGenericBinding(track, victim.animator);
+                }
+            }
+
+            // Evaluate() = “现在立刻按当前时间把 Timeline 算一次”。
+            // 在你这里，它被用来提前触发 CreatePlayable，好让每个 Clip 把自己的唯一 exposedName 先定下来，避免 SetReferenceValue 时 key 撞车。
+            playableDirector.Evaluate();
+
+            playableDirector.Play();
+        }
+        else if (timelineName == "LeverUp")
+        {
+            // 实例化 Timeline 资产。
+            // 这样做可以让每个 DirectorManager 拥有独立的 Timeline 副本，
+            // 避免多个对象共用同一个 PlayableAsset 导致绑定互相覆盖。
+            playableDirector.playableAsset = Instantiate(LeverUp);
+
+            TimelineAsset timelineAsset = (TimelineAsset)playableDirector.playableAsset;
+
+            // 遍历 Timeline 中所有输出轨道（outputs），
+            // 根据 streamName 找到对应的轨道，再把具体对象绑定上去。
+            foreach (var track in timelineAsset.GetOutputTracks())
+            {
+                if (track.name == "Player Script")
+                {
+                    // 玩家的行为脚本轨道，绑定玩家 ActorManager 本身
+                    playableDirector.SetGenericBinding(track, attacker);
+                    foreach (var clip in track.GetClips())
+                    {
+                        StabPlayableClip stabPlayableClip = (StabPlayableClip)clip.asset;
+                        StabPlayableBehaviour stabPlayableBehaviour = stabPlayableClip.template;
+
+                        // 使用 GUID.Generate() 确保每次运行都是唯一的
+                        stabPlayableClip.actorManager.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+
+                        playableDirector.SetReferenceValue(stabPlayableClip.actorManager.exposedName, attacker);
+                    }
+                }
+                else if (track.name == "Lever Script")
+                {
+                    // 拉杆的行为脚本轨道，绑定 InteractiveObjectController
+                    playableDirector.SetGenericBinding(track, victim);
+                    foreach (var clip in track.GetClips())
+                    {
+                        StabPlayableClip stabPlayableClip = (StabPlayableClip)clip.asset;
+                        StabPlayableBehaviour stabPlayableBehaviour = stabPlayableClip.template;
+
+                        // 使用 GUID.Generate() 确保每次运行都是唯一的
+                        stabPlayableClip.actorManager.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+                        stabPlayableClip.interactiveObjectController.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
+
+                        playableDirector.SetReferenceValue(stabPlayableClip.actorManager.exposedName, null);
+                        playableDirector.SetReferenceValue(stabPlayableClip.interactiveObjectController.exposedName, victim);
+                    }
+                }
+                else if (track.name == "Player Animation")
+                {
+                    // 玩家的动画轨道，需要绑定到 Animator 上
+                    playableDirector.SetGenericBinding(track, attacker.actorController.animator);
+                }
+                else if (track.name == "Lever Animation")
+                {
+                    // 拉杆的动画轨道，绑定到 InteractiveObjectController 的 animator
+                    playableDirector.SetGenericBinding(track, victim.animator);
+                }
+            }
+
+            // Evaluate() = “现在立刻按当前时间把 Timeline 算一次”。
+            // 在你这里，它被用来提前触发 CreatePlayable，好让每个 Clip 把自己的唯一 exposedName 先定下来，避免 SetReferenceValue 时 key 撞车。
+            playableDirector.Evaluate();
+
+            playableDirector.Play();
+        }
+    }
 }

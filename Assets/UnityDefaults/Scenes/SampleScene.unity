@@ -439,7 +439,7 @@ GameObject:
   - component: {fileID: 108946586}
   m_Layer: 8
   m_Name: EnemyHandle
-  m_TagString: Untagged
+  m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -557,6 +557,7 @@ MonoBehaviour:
   DirectionVector: {x: 0, y: 0, z: 0}
   JForward: 0
   JRight: 0
+  CameraInputEnabled: 1
   inputEnabled: 1
   run: 0
   jump: 0
@@ -1210,7 +1211,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4bf1bb1dab28d1468f08313e242da9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
-  PI: {fileID: 0}
+  PI: {fileID: 1118953641}
   HorizontalSpeed: 100
   VerticalSpeed: 80
   LockDot: {fileID: 918062491}
@@ -1451,6 +1452,7 @@ MonoBehaviour:
   DirectionVector: {x: 0, y: 0, z: 0}
   JForward: 0
   JRight: 0
+  CameraInputEnabled: 1
   inputEnabled: 1
   run: 0
   jump: 0
@@ -1496,6 +1498,7 @@ MonoBehaviour:
   DirectionVector: {x: 0, y: 0, z: 0}
   JForward: 0
   JRight: 0
+  CameraInputEnabled: 1
   inputEnabled: 1
   run: 0
   jump: 0
@@ -1517,7 +1520,6 @@ MonoBehaviour:
   KeyB: j
   KeyC: k
   KeyD: l
-  MouseEnable: 1
   MouseSensitivityX: 1.5
   MouseSensitivityY: 1
   KeyLockOn: r
@@ -1990,8 +1992,7 @@ GameObject:
   - component: {fileID: 763199539}
   - component: {fileID: 763199538}
   - component: {fileID: 763199537}
-  - component: {fileID: 763199536}
-  - component: {fileID: 763199535}
+  - component: {fileID: 2072181263}
   m_Layer: 0
   m_Name: LeverHandle
   m_TagString: Untagged
@@ -1999,7 +2000,7 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &763199535
+--- !u!114 &2072181263
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2008,42 +2009,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 763199534}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 91c2245173d16944cb0ed171adecd141, type: 3}
+  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ActorManager
-  actorController: {fileID: 0}
-  battleManager: {fileID: 0}
-  weaponManager: {fileID: 0}
-  stateManager: {fileID: 0}
-  directorManager: {fileID: 0}
-  interactionManager: {fileID: 0}
-  OneHand: {fileID: 0}
-  TwoHands: {fileID: 0}
---- !u!114 &763199536
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 763199534}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff292eabc5e78e446a08800808be177f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ActorController
-  PlayerModel: {fileID: 1202761011}
-  cameraController: {fileID: 0}
-  MoveSpeed: 3
-  RunSpeedMultiplier: 2
-  JumpVelocity: 3
-  RollVelocity: 3
-  BackJumpVelocity: 3
-  FrictionZero: {fileID: 0}
-  FrictionOne: {fileID: 0}
-  PI: {fileID: 0}
-  animator: {fileID: 0}
-  leftIsShield: 1
-  IsDead: 0
+  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
+  animator: {fileID: 1202761013}
 --- !u!65 &763199537
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2835,9 +2804,10 @@ GameObject:
   - component: {fileID: 1118953638}
   - component: {fileID: 1118953640}
   - component: {fileID: 1118953639}
+  - component: {fileID: 1118953641}
   m_Layer: 9
   m_Name: PlayerHandle
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -2860,6 +2830,7 @@ MonoBehaviour:
   DirectionVector: {x: 0, y: 0, z: 0}
   JForward: 0
   JRight: 0
+  CameraInputEnabled: 1
   inputEnabled: 1
   run: 0
   jump: 0
@@ -2881,7 +2852,6 @@ MonoBehaviour:
   KeyB: mouse 0
   KeyC: e
   KeyD: mouse 1
-  MouseEnable: 1
   MouseSensitivityX: 10
   MouseSensitivityY: 10
   KeyLockOn: q
@@ -2947,7 +2917,7 @@ MonoBehaviour:
   BackJumpVelocity: 3
   FrictionZero: {fileID: 13400000, guid: 8d8d74fe6569d1b498f1264cfcf5bf5c, type: 2}
   FrictionOne: {fileID: 13400000, guid: 4d2fbcc1540f27d4c9147999cdcc6fed, type: 2}
-  PI: {fileID: 0}
+  PI: {fileID: 1118953641}
   animator: {fileID: 0}
   leftIsShield: 1
   IsDead: 0
@@ -2996,6 +2966,7 @@ MonoBehaviour:
   DirectionVector: {x: 0, y: 0, z: 0}
   JForward: 0
   JRight: 0
+  CameraInputEnabled: 1
   inputEnabled: 1
   run: 0
   jump: 0
@@ -3111,6 +3082,43 @@ PlayableDirector:
   m_SceneBindings: []
   m_ExposedReferences:
     m_References: []
+--- !u!114 &1118953641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1118953628}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfa8baedb7514b848a67ccb7f0408f2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InputManager
+  DirectionForward: 0
+  DirectionRight: 0
+  DirectionMagnitude: 0
+  DirectionVector: {x: 0, y: 0, z: 0}
+  JForward: 0
+  JRight: 0
+  CameraInputEnabled: 1
+  inputEnabled: 1
+  run: 0
+  jump: 0
+  defense: 0
+  action: 0
+  roll: 0
+  LB: 0
+  LT: 0
+  RB: 0
+  RT: 0
+  lockOn: 0
+  lockOnLongPress: 0
+  lockOnSwitch: 0
+  keyboardInput: {fileID: 1118953629}
+  psInput: {fileID: 1118953636}
+  switchCooldown: 0.15
+  stickDeadzone: 0.1
+  mouseDeadzone: 0.5
 --- !u!1 &1138338397
 GameObject:
   m_ObjectHideFlags: 0
@@ -6006,8 +6014,7 @@ GameObject:
   - component: {fileID: 1914214038}
   - component: {fileID: 1914214037}
   - component: {fileID: 1914214036}
-  - component: {fileID: 1914214040}
-  - component: {fileID: 1914214039}
+  - component: {fileID: 2072181264}
   m_Layer: 0
   m_Name: TreasureBoxHandle
   m_TagString: TreasureBox
@@ -6080,7 +6087,7 @@ Transform:
   - {fileID: 273984526}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
---- !u!114 &1914214039
+--- !u!114 &2072181264
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -6089,42 +6096,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 1914214035}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 91c2245173d16944cb0ed171adecd141, type: 3}
+  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ActorManager
-  actorController: {fileID: 0}
-  battleManager: {fileID: 0}
-  weaponManager: {fileID: 0}
-  stateManager: {fileID: 0}
-  directorManager: {fileID: 0}
-  interactionManager: {fileID: 0}
-  OneHand: {fileID: 0}
-  TwoHands: {fileID: 0}
---- !u!114 &1914214040
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1914214035}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff292eabc5e78e446a08800808be177f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ActorController
-  PlayerModel: {fileID: 1189449194}
-  cameraController: {fileID: 0}
-  MoveSpeed: 3
-  RunSpeedMultiplier: 2
-  JumpVelocity: 3
-  RollVelocity: 3
-  BackJumpVelocity: 3
-  FrictionZero: {fileID: 0}
-  FrictionOne: {fileID: 0}
-  PI: {fileID: 0}
-  animator: {fileID: 0}
-  leftIsShield: 1
-  IsDead: 0
+  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
+  animator: {fileID: 1189449196}
 --- !u!1 &2072181260
 GameObject:
   m_ObjectHideFlags: 0

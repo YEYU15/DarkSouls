@@ -18,7 +18,6 @@ public class KeyboardInput : UserInputInterface
     public string KeyD = "mouse 1";
 
     [Header("鼠标设置")]
-    public bool MouseEnable = true;
     public float MouseSensitivityX = 10.0f;
     public float MouseSensitivityY = 10.0f;
 
@@ -30,7 +29,7 @@ public class KeyboardInput : UserInputInterface
 
     void Update()
     {
-        if (MouseEnable)
+        if (CameraInputEnabled)
         {
             // 取反 Mouse Y，让鼠标上移时镜头向上看
             JForward = -Input.GetAxis("Mouse Y") * MouseSensitivityY;

@@ -784,10 +784,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8cec6ba397e0a34c8f4d4282cbe276d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EventCasterManager
-  actorManager: {fileID: 0}
   EventName: StabFront
   Active: 1
   offset: {x: 0, y: 0, z: 0}
+  actorManager: {fileID: 0}
+  interactiveObjectController: {fileID: 0}
 --- !u!1 &135408088
 GameObject:
   m_ObjectHideFlags: 0
@@ -951,10 +952,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8cec6ba397e0a34c8f4d4282cbe276d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EventCasterManager
-  actorManager: {fileID: 0}
   EventName: LeverUp
   Active: 1
   offset: {x: 0, y: 0, z: 0.5}
+  actorManager: {fileID: 0}
+  interactiveObjectController: {fileID: 0}
 --- !u!65 &263552158
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1080,10 +1082,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8cec6ba397e0a34c8f4d4282cbe276d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EventCasterManager
-  actorManager: {fileID: 0}
   EventName: OpenBox
   Active: 1
   offset: {x: 0, y: 0, z: 1}
+  actorManager: {fileID: 0}
+  interactiveObjectController: {fileID: 0}
 --- !u!65 &273984528
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2000,19 +2003,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2072181263
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 763199534}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
-  animator: {fileID: 1202761013}
 --- !u!65 &763199537
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2819,7 +2809,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1118953628}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d2c23a87f88aae479ebbb4f9282ac7c, type: 3}
   m_Name: 
@@ -3205,11 +3195,6 @@ CapsuleCollider:
   m_Height: 3
   m_Direction: 1
   m_Center: {x: 0, y: 1, z: 0}
---- !u!1 &1189449194 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 100016, guid: f6c71667213dd0b478b0c3f10f68f239, type: 3}
-  m_PrefabInstance: {fileID: 251262386}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1189449195 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 400016, guid: f6c71667213dd0b478b0c3f10f68f239, type: 3}
@@ -3349,11 +3334,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 35e44e7faf657a94e9902095a0144a2f, type: 3}
---- !u!1 &1202761011 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 100004, guid: 35e44e7faf657a94e9902095a0144a2f, type: 3}
-  m_PrefabInstance: {fileID: 1202761010}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1202761012 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 400004, guid: 35e44e7faf657a94e9902095a0144a2f, type: 3}
@@ -6087,19 +6067,6 @@ Transform:
   - {fileID: 273984526}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
---- !u!114 &2072181264
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1914214035}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
-  animator: {fileID: 1189449196}
 --- !u!1 &2072181260
 GameObject:
   m_ObjectHideFlags: 0
@@ -6175,6 +6142,32 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2072181263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 763199534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
+  animator: {fileID: 1202761013}
+--- !u!114 &2072181264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1914214035}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fb4b26e329d5d94ea30166eac6d396a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InteractiveObjectController
+  animator: {fileID: 1189449196}
 --- !u!1 &4908911251071189
 GameObject:
   m_ObjectHideFlags: 0

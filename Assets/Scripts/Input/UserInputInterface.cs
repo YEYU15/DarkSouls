@@ -43,6 +43,36 @@ public abstract class UserInputInterface : MonoBehaviour
     // 滚轮向上时 lockOnSwitch > 0，切换到上一个锁定目标；滚轮向下时切换到下一个
     public float lockOnSwitch;
 
+    [Header("背包输入请求（只发信号，不执行物品逻辑）")]
+    /// <summary>开合请求的单帧信号；消费方须结合下面的来源信息区分Tab与Esc。</summary>
+    public bool InventoryToggleRequest;
+    /// <summary>切换左手已配置武器/盾牌的单帧请求；实际换装留装备系统处理。</summary>
+    public bool SwitchLeftHandRequest;
+    /// <summary>切换右手已配置武器/盾牌的单帧请求；不代表轻击。</summary>
+    public bool SwitchRightHandRequest;
+    /// <summary>切换法术/祷告的单帧意图；本期没有法术系统消费它。</summary>
+    public bool SwitchSpellRequest;
+    /// <summary>切换主栏选中格的单帧请求；只选择，不使用道具。</summary>
+    public bool QuickbarCycleRequest;
+    /// <summary>使用主栏当前选中道具的单帧请求；不在输入层决定槽下标。</summary>
+    public bool QuickbarUseRequest;
+    /// <summary>长按E/△后且仍按住的随身包模式状态；不是单帧使用请求，也不是背包打开状态。</summary>
+    public bool PouchMode;
+    /// <summary>随身包第1格的单帧使用请求，下同；不在采集层执行Use。</summary>
+    public bool pouchUse1;
+    public bool pouchUse2;
+    public bool pouchUse3;
+    public bool pouchUse4;
+    public bool pouchUse5;
+    public bool pouchUse6;
+    /// <summary>单/双手持握的单帧请求；键盘R是否允许执行由后续消费方判断。</summary>
+    public bool twoHand;
+
+    /// <summary>开合来源元信息：键盘Tab；不是新增的PI按键字段，也不执行开合。</summary>
+    public bool InventoryToggleRequested { get; protected set; }
+    /// <summary>只关闭来源元信息：键盘Esc；未来弹窗取消优先，不能用于开包。</summary>
+    public bool InventoryCloseRequested { get; protected set; }
+
     [Header("锁定切换输入源")]
     // 是否使用右摇杆进行锁定目标切换（手柄输入为 true，键鼠输入为 false）
     public virtual bool UseRightStickLockSwitch => false;

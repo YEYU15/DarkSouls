@@ -38,9 +38,16 @@ public class ButtonClass
 
     public void Tick(bool input)
     {
+        // 默认版本：使用受时间缩放影响的 deltaTime
+        Tick(input, Time.deltaTime);
+    }
+
+    /// <summary>使用指定时间步长更新按键；旧调用不变，长按随身包可传unscaledDeltaTime。</summary>
+    public void Tick(bool input, float deltaTime)
+    {
         // 推进计时器（每帧更新时间）
-        extendingTimer.Tick();
-        delayingTimer.Tick();
+        extendingTimer.Tick(deltaTime);
+        delayingTimer.Tick(deltaTime);
 
         // 1. 同步当前状态与长按状态
         currentState = input;

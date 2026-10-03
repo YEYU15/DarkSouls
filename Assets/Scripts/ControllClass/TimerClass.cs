@@ -15,13 +15,19 @@ public class TimerClass
 
     public void Tick()
     {
+        Tick(Time.deltaTime);
+    }
+
+    /// <summary>按给定的秒数推进；旧Tick仍使用游戏时间，新输入可传真实时间步长。</summary>
+    public void Tick(float deltaTime)
+    {
         if (state == STATE.IDLE)
         {
 
         }
         else if (state == STATE.RUN)
         {
-            elapsedTime += Time.deltaTime;
+            elapsedTime += deltaTime;
             if (elapsedTime >= duration)
             {
                 state = STATE.FINISHED;

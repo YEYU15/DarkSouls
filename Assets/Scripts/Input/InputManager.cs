@@ -43,6 +43,10 @@ public class InputManager : UserInputInterface
     // 每帧末尾检测输入源并复制对应输入（LateUpdate 保证在输入采集之后执行）
     void LateUpdate()
     {
+        // 请求只代表一帧，先清上一帧再复制，避免当输入源被禁用、或者输入源为空时残留true。
+        // 本批仍只接正常复制；S2c会补本帧开合/双手持豁免，不是保留旧true。
+        ClearInventoryRequests();
+
         // 如果输入总开关被关闭，只清空移动/动作输入，但保留视角输入
         // 这样开箱子/拉杆时玩家不能移动，但仍然可以转动视角
         if (!inputEnabled)
@@ -54,6 +58,11 @@ public class InputManager : UserInputInterface
 
         DetectSource();
         CopyActiveInput();
+        if (SwitchLeftHandRequest) Debug.Log("切左手请求");
+        if (SwitchRightHandRequest) Debug.Log("切右手请求");
+        if (SwitchSpellRequest) Debug.Log("切法术请求");
+        if (QuickbarCycleRequest) Debug.Log("切主栏道具请求");
+        if (QuickbarUseRequest) Debug.Log("使用当前道具请求");
     }
 
     // 清空所有输出字段，用于输入被禁用时
@@ -83,6 +92,41 @@ public class InputManager : UserInputInterface
         lockOn = false;
         lockOnLongPress = false;
         lockOnSwitch = 0;
+    }
+
+    /// <summary>清上一帧的背包请求和来源元信息；不执行使用，也不生成缓冲。</summary>
+    private void ClearInventoryRequests()
+    {
+        InventoryToggleRequest = false;
+        SwitchLeftHandRequest = false;
+        SwitchRightHandRequest = false;
+        SwitchSpellRequest = false;
+        QuickbarCycleRequest = false;
+        QuickbarUseRequest = false;
+        PouchMode = false;
+        pouchUse1 = false;
+        pouchUse2 = false;
+        pouchUse3 = false;
+        pouchUse4 = false;
+        pouchUse5 = false;
+        pouchUse6 = false;
+        twoHand = false;
+        InventoryToggleRequested = false;
+        InventoryCloseRequested = false;
+    }
+
+    /// <summary>
+    /// 汇总检查某个输入源当前是否有任何物品栏/装备/随身包相关请求。
+    /// 键盘和手柄都继承自 UserInputInterface，各自已经把原始按键转成统一字段，
+    /// 这里直接复用这些字段，不直接读取原始按键，避免重复查询输入系统。
+    /// </summary>
+    private bool HasInventoryRequest(UserInputInterface source)
+    {
+        return source.InventoryToggleRequest || source.twoHand || source.PouchMode ||
+            source.SwitchLeftHandRequest || source.SwitchRightHandRequest ||
+            source.SwitchSpellRequest || source.QuickbarCycleRequest || source.QuickbarUseRequest ||
+            source.pouchUse1 || source.pouchUse2 || source.pouchUse3 ||
+            source.pouchUse4 || source.pouchUse5 || source.pouchUse6;
     }
 
     // 检测当前应该使用哪个输入源
@@ -120,7 +164,10 @@ public class InputManager : UserInputInterface
     // 判断键鼠输入组件本帧是否有实际输入
     bool CheckKeyboardActive()
     {
-        if (keyboardInput == null) return false;
+        // isActiveAndEnabled 是 Unity 中 Behaviour 的一个属性，它同时判断两件事：
+        // 组件所在的 GameObject 是否激活：gameObject.activeInHierarchy
+        // 组件本身是否启用：enabled
+        if (keyboardInput == null || !keyboardInput.isActiveAndEnabled) return false;
 
         return
             keyboardInput.DirectionMagnitude > 0.01f ||
@@ -137,13 +184,14 @@ public class InputManager : UserInputInterface
             keyboardInput.RT ||
             keyboardInput.lockOn ||
             keyboardInput.lockOnLongPress ||
-            Mathf.Abs(keyboardInput.lockOnSwitch) > 0.01f;
+            Mathf.Abs(keyboardInput.lockOnSwitch) > 0.01f ||
+            HasInventoryRequest(keyboardInput);
     }
 
     // 判断手柄输入组件本帧是否有实际输入
     bool CheckGamepadActive()
     {
-        if (psInput == null) return false;
+        if (psInput == null || !psInput.isActiveAndEnabled) return false;
 
         return
             psInput.DirectionMagnitude > stickDeadzone ||
@@ -160,7 +208,8 @@ public class InputManager : UserInputInterface
             psInput.RT ||
             psInput.lockOn ||
             psInput.lockOnLongPress ||
-            Mathf.Abs(psInput.lockOnSwitch) > 0.01f;
+            Mathf.Abs(psInput.lockOnSwitch) > 0.01f ||
+            HasInventoryRequest(psInput);
     }
 
     // 单独复制视角输入（JForward / JRight）
@@ -168,7 +217,12 @@ public class InputManager : UserInputInterface
     void CopyCameraInput()
     {
         UserInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
-        if (source == null) return;
+        if (source == null || !source.isActiveAndEnabled)
+        {
+            JForward = 0;
+            JRight = 0;
+            return;
+        }
 
         JForward = source.JForward;
         JRight = source.JRight;
@@ -180,8 +234,15 @@ public class InputManager : UserInputInterface
         // 根据当前输入源选择对应的输入组件
         UserInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
 
-        // 输入组件为空则直接返回，避免空引用
-        if (source == null) return;
+        // 失效源不能沿用旧动作/请求或视角；不自动代替用户修改组件引用。
+        if (source == null || !source.isActiveAndEnabled)
+        {
+            ClearOutput();
+            JForward = 0;
+            JRight = 0;
+            useRightStickLockSwitch = false;
+            return;
+        }
 
         // 复制移动方向相关数据
         DirectionForward = source.DirectionForward;
@@ -210,6 +271,24 @@ public class InputManager : UserInputInterface
         lockOn = source.lockOn;
         lockOnLongPress = source.lockOnLongPress;
         lockOnSwitch = source.lockOnSwitch;
+
+        // 正常态只复制当前源的本帧请求，暂停合并与一次性快照留S2c。
+        InventoryToggleRequest = source.InventoryToggleRequest;
+        SwitchLeftHandRequest = source.SwitchLeftHandRequest;
+        SwitchRightHandRequest = source.SwitchRightHandRequest;
+        SwitchSpellRequest = source.SwitchSpellRequest;
+        QuickbarCycleRequest = source.QuickbarCycleRequest;
+        QuickbarUseRequest = source.QuickbarUseRequest;
+        PouchMode = source.PouchMode;
+        pouchUse1 = source.pouchUse1;
+        pouchUse2 = source.pouchUse2;
+        pouchUse3 = source.pouchUse3;
+        pouchUse4 = source.pouchUse4;
+        pouchUse5 = source.pouchUse5;
+        pouchUse6 = source.pouchUse6;
+        twoHand = source.twoHand;
+        InventoryToggleRequested = source.InventoryToggleRequested;
+        InventoryCloseRequested = source.InventoryCloseRequested;
 
         // 右摇杆切锁定目标只应该来自手柄
         if (CurrentSource == InputSource.Keyboard)

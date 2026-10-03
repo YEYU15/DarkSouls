@@ -20,14 +20,27 @@ public class PSInput : UserInputInterface
     public string L2 = "L2";
     public string L3 = "L3";
 
+    [Header("背包开合按键（PS手柄Options）")]
+    // 输入源按项目现有PS原生编号映射，默认用JoystickButton9读取Options；玩家可在Inspector校准实机编号。
+    public KeyCode InventoryToggleKey = KeyCode.JoystickButton9;
+
 
     public ButtonClass buttonClassRun = new ButtonClass();
     public ButtonClass buttonClassLockOn = new ButtonClass();
 
     [Header("交互与随身包（默认长按0.3秒）")]
     public ButtonClass buttonClassAction = new ButtonClass();
+    // 输入源记录本轮Triangle按压是否参与过方向组合、随身包模式或与R1的组合尝试。
+    // 玩家松开Triangle时，输入源若发现该标记为true，就不补发短按交互；下一次新按Triangle时重置。
     private bool interactionChordUsed;
+
+    // 输入源组件停用时将该标记设为true；组件重新启用后，输入源先忽略旧Triangle按压的交互、随身包和双手持请求。
+    // 玩家松开Triangle后，输入源解除忽略；这次松开也不发交互，下一轮新按压才正常处理。
     private bool ignoreInteractionUntilRelease;
+
+    // 输入源记录本轮Triangle按压是否已经产生过双手持请求；该标记不表示装备系统已经完成切换。
+    // 输入源据此禁止本轮后续随身包模式；释放交互由上面的interactionChordUsed阻止，下一次新按Triangle时重置。
+    private bool twoHandChordUsed;
 
     // 十字键在当前项目中是轴，不是四个独立Button；记录原始方向，自己判断按下沿。
     private const float DPadPressThreshold = 0.5f;
@@ -84,7 +97,6 @@ public class PSInput : UserInputInterface
         // 这里得注释掉, 不然会影响跳跃的逻辑
         // jump = Input.GetButtonDown(Circle);
 
-        RB = Input.GetButtonDown(R1);
         RT = Input.GetButton(R2);
         LB = Input.GetButtonDown(L1);
         LT = Input.GetButton(L2);
@@ -101,6 +113,19 @@ public class PSInput : UserInputInterface
     /// <summary>方向轴按下沿分流到普通切换或长按随身包；短按Triangle松开时交互。</summary>
     private void ReadInventoryRequests()
     {
+        // 标记：本次背包输入是否是在游戏暂停（timeScale <= 0）时捕获的。
+        InventoryRequestsCapturedWhilePaused = Time.timeScale <= 0;
+
+        // 手柄输入源在Options新按下时设置InventoryOpenRequested；该请求仍用于背包开合，不是只打开。
+        InventoryOpenRequested = Input.GetKeyDown(InventoryToggleKey);
+
+        // 当前只处理“切换背包”这一种请求，关闭背包的独立请求暂不支持，固定为 false。
+        InventoryCloseRequested = false;
+
+        // 将“切换背包”请求直接映射为统一的 InventoryToggleRequest。
+        // 上层只需要读取 InventoryToggleRequest 即可知道本帧是否有背包开关操作，无需关心具体来源。
+        InventoryToggleRequest = InventoryOpenRequested;
+
         float dpadX = Input.GetAxis(AxisDPadX);
         float dpadY = Input.GetAxis(AxisDPadY);
         bool left = dpadX <= -DPadPressThreshold;
@@ -112,13 +137,53 @@ public class PSInput : UserInputInterface
         bool upPressed = up && !previousDPadUp;
         bool downPressed = down && !previousDPadDown;
 
+        // 手柄输入源更新Triangle的按键状态机，使用真实时间步长；游戏暂停时该计时仍可推进。
         buttonClassAction.Tick(Input.GetButton(Triangle), Time.unscaledDeltaTime);
+        // 输入源读取Triangle当前是否按住；IsPressing不是“已经长按”，短按期间也为true。
         bool modifierHeld = buttonClassAction.IsPressing;
-        if (buttonClassAction.OnPressed) interactionChordUsed = false;
-        PouchMode = !ignoreInteractionUntilRelease && modifierHeld && !buttonClassAction.IsDelaying;
+
+        // 玩家新按下Triangle的这一帧，输入源重置两个组合标记。
+        if (buttonClassAction.OnPressed)
+        {
+            interactionChordUsed = false;
+            twoHandChordUsed = false;
+        }
+
+        // 判断 R1 是否刚按下
+        bool rightAttackPressed = Input.GetButtonDown(R1);
+
+        // Triangle 正按住, R1 刚按下: 双持
+        ToggleTwoHandRequest = !ignoreInteractionUntilRelease && modifierHeld && rightAttackPressed;
+
+        // Triangle 没有按住, R1 刚按下: 普通右手轻击
+        RB = rightAttackPressed && !modifierHeld;
+
+        // 一旦产生双手持请求，就记住本轮 Triangle 已用于该组合。即使随后松开 R1，标记也保留。
+        // 作用：阻止本轮再进入随身包模式。
+        if (ToggleTwoHandRequest) twoHandChordUsed = true;
+
+        // 只要 Triangle 和 R1 同时按住，不管 R1 是不是刚按下、不管有没有产生双手持请求，都把 interactionChordUsed 标记为 true。
+        // 这样松开 Triangle 时，InteractRequest 的条件里 !interactionChordUsed 就是 false，不会触发交互。
+        if (modifierHeld && Input.GetButton(R1)) interactionChordUsed = true;
+
+        // 输入源在以下条件全部成立时维持随身包模式：
+        // 不在“恢复后屏蔽期”
+        // 本轮没产生过双手持请求
+        // Triangle 仍按住
+        // 短按计时已结束（超过 0.3 秒，确认长按）
+        // PouchMode是持续状态，不是OnLongPress的一帧脉冲，也不代表打开背包或已经使用道具。
+        PouchMode = !ignoreInteractionUntilRelease && !twoHandChordUsed &&
+            modifierHeld && !buttonClassAction.IsDelaying;
+
+        // 即使没有实际方向使用请求，只要方向键按住或 PouchMode 成立,就记录
         if (modifierHeld && (left || right || up || down || PouchMode)) interactionChordUsed = true;
-        action = !ignoreInteractionUntilRelease && buttonClassAction.OnReleased &&
+
+        // 判断短按交互,不直接拾取/开箱；计时达到阈值后松开不会发短按交互。
+        InteractRequest = !ignoreInteractionUntilRelease && buttonClassAction.OnReleased &&
             buttonClassAction.IsDelaying && !interactionChordUsed;
+
+        // 输入源在确认Triangle当前未按住后解除恢复屏蔽；该步骤放在InteractRequest判断之后，避免这次松开发幽灵交互。
+        // 输入源在下一轮新按Triangle时才重置两个组合标记，不在这里清除它们。
         if (!modifierHeld) ignoreInteractionUntilRelease = false;
 
         // 只有“这一帧有、上一帧没有”才是新按下；按住Triangle时屏蔽普通切换。
@@ -148,8 +213,10 @@ public class PSInput : UserInputInterface
     private void OnDisable()
     {
         ignoreInteractionUntilRelease = true;
-        action = false;
+        InteractRequest = false;
         PouchMode = false;
         pouchUse1 = pouchUse2 = pouchUse3 = pouchUse4 = pouchUse5 = pouchUse6 = false;
+        ToggleTwoHandRequest = false;
+        InventoryToggleRequest = InventoryOpenRequested = InventoryCloseRequested = false;
     }
 }

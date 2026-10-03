@@ -3,8 +3,8 @@
 > 用法：把本文件「提示词正文」整段复制给审查 AI，并按「附件清单」上传文件。
 > 注意：**若审查 AI 拿不到代码文件，第 A 类检查（引用审计）无法执行**，请务必上传。
 > 版本：v3（2026-10-01第2批用户确认同步）。使用当前PRD和PLAN；历史审查报告/变更记录中的Cross交互、体力、坐骑与死亡掉落要求不作为最新验收基准。架构文档已完成R4事实修正。
-> 2026-10-02历史实现事实（当前以S2b-1记录为准）：S2a的13请求/Tab-Esc来源属性、键盘Down与正常转发/源检测已实现；编辑器实测/学习待完成。S2a禁用代理时清旧请求是分批中间态，S2c豁免合并/快照/action沿与S2b手柄新映射仍未实现；按当前代码评审，不把全期规划写成既有能力。
-> 最新2026-10-03：S2b-2已批准并接短按松开action、默认0.3秒真实时间长按PouchMode及↑1/↓2/←3/→4请求；13单帧请求+1持续状态。审查以阶段任务§19及4个输入脚本/ButtonClass/TimerClass为准；独立/Unity编译、离线回归、原生局部计时检查通过，物理输入Play/学习待确认。Start/△+R1、S2c及真实Use未实现，不因局部验证标整阶段通过。
+> 2026-10-02历史实现事实（当前以后一行最新记录为准）：S2a当时已实现13请求/Tab-Esc来源属性、键盘Down与正常转发/源检测；禁用代理时清旧请求是分批中间态，当时S2b/c尚未实现。该状态现已被S2b-3/S2c替代；按当前代码评审，不把历史状态或全期规划写成既有能力。
+> 最新2026-10-03：用户批准S2b-3与完整S2c，背包暂停期间只传背包开合，不允许切换双手持。输入侧已接手柄可配置Options（默认JoystickButton9，实机待验证）、△先按/同帧再R1组合、两源开合/一次性快照、领取/丢弃和暂停采集标记；实际Open/换装/Use留S4/S6/S7。独立Unity引用编译及4523656项离线断言通过，本批不调用MCP、不自动push；物理设备/Play/Player Build和用户学习待确认，见阶段任务§20。
 
 ---
 
@@ -23,6 +23,7 @@ Assets/Scripts/Input/UserInputInterface.cs
 Assets/Scripts/Input/InputManager.cs
 Assets/Scripts/Input/KeyboardInput.cs
 Assets/Scripts/Input/PSInput.cs
+Assets/Scripts/Input/InventoryInputSnapshot.cs
 Assets/Scripts/Controller/ActorController.cs
 Assets/Scripts/Controller/CameraController.cs
 Assets/Scripts/Controller/InteractiveObjectController.cs
@@ -68,11 +69,11 @@ Assets/StabPlayable/StabPlayableClip.cs
 - 开背包完全暂停：`Time.timeScale = 0` + `PI.inputEnabled = false`
 - 背包无限；负重只算实际装备（左右手各接受武器或盾牌、防具4件、护符），不单设盾槽、每件计重一次，双手持时临时停用左手装备仍计重；30/70/100含端点；超重禁跑/禁滚/慢走。本期不做体力系统，WT-03只验重翻滚。
 - 主5格+随身6格不变；普通方向←/→/↑/↓切左手/右手/法术/主栏，↓只选择，F/□用当前格。S2b-2已接默认0.3秒真实时间长按PouchMode、↑1/↓2/←3/→4请求、短按松开且无组合交互；5/6无方向键，真实Use/HUD未接。旧1-5/F1-F6移除，不做滚轮组合/改键；旧Tick API仍scaled，新增重载不能破坏旧行为。
-- 交互/拾取共用E / Triangle(Y)，处决>开箱>拉杆>拾取，不新增拾取字段。Triangle+R1（Y+RB）切换右手武器单/双手持握，组合帧不额外交互/轻击，长按只触发一次；跨帧先后按下规则仍待确认。
+- 交互/拾取共用短按松开E/Triangle，处决>开箱>拉杆>拾取。仅背包关闭后R/△按住再新按R1切换右手持械；同帧有效，R1先按仍攻击、不补组合；成功组合禁止本轮随身包/释放交互。源不执行换装，S6消费仍待接。
 - 不做坐骑、敌人死亡掉落；保留场景光点拾取与宝箱完成直接入包。IN-02b/PO-01/PA-07为N/A，58个AC编号保留、55个当前适用，独立复核计数。
 - Cross短按滚/长按跑保留；Circle跳跃迁移后续。示例Xbox布局不是授权新增地图/完整战技或交换面部按钮；右手盾动作、左手武器防御/攻击键不能凭装备能力自动推出。
-- 暂停期新鲜开合/双手持请求豁免，战斗切换/使用不执行；旧11快捷字段的清理/快照分类须按新契约修订，不沿用硬编码字段数，也不保留上一帧true。
-- 视角改造必含：`CameraController` 视角段 FixedUpdate→Update + `unscaledDeltaTime`
+- 暂停只合并两源背包开合及来源，ToggleTwoHandRequest不豁免；12个非开合请求、模式和普通动作清零，快照也只开合。源暂停采集标记防同帧恢复旧动作。游戏未暂停但代理输入锁定时快照记录11快捷意图不代表可执行；后续死亡/CG丢弃及S7动作缓冲待接。
+- 最新2026-10-03用户取消S3：开背包时镜头和世界一起暂停，不要求FixedUpdate→Update/unscaledDeltaTime迁移；S4只依赖S1/S2。AC-PA-03验镜头静止/关闭后恢复，INT-07/08验有效目标锁定连续性；历史暂停转镜头要求不得恢复。
 - 装备交互统一拖拽；Equip/Swap 永不因背包满拒绝；死亡不清理背包与已装备
 - 禁区：只写 plan 不写实现代码；不引入 PRD 之外的功能；UI 只定义逻辑层接口，不管美术资源
 
@@ -87,6 +88,8 @@ Assets/StabPlayable/StabPlayableClip.cs
 **输出一张独立的"引用审计表"**：引用 → 属实/不符/未核实 → 不符点。行号超范围、文件不存在、内容对不上的，一律标"未核实"或"不属实"，**不得默认通过**。这是本次审查最重要的产出。
 
 ## A2. 与架构文档的一致性
+
+核对当前枚举OpenInventory（位0，Tab/Options开合）和CloseInventory（位1，Esc只关闭），以及来源属性InventoryOpenRequested（原InventoryToggleRequested）与InventoryCloseRequested；聚合字段InventoryToggleRequest不变。不要把改名误判为“开合改为只打开”，也不要把请求bool当背包是否打开的状态。
 以`Docs/项目/项目脚本架构文档.md`（R4版）为现有架构事实基准，核对PLAN架构陈述：
 - PLAN §0「现状事实核查」的每一条，是否与架构文档一致；
 - PLAN 对现有组件职责/层级/挂载点的描述（如相机挂载点、输入开关分层、Timeline 绑定链路）是否与架构文档一致；
@@ -97,31 +100,31 @@ Assets/StabPlayable/StabPlayableClip.cs
 ## B. 与 PRD 及硬约束的一致性
 - 逐条核对 PLAN 是否覆盖 PRD §4（交互方式）、§5（验收标准）、§6（集成点）的全部要求；
 - 重点查：**硬约束是否被静默降级或改写**——例如把已拍板的数值改成"待确认"、把已定键位改回待定、把"必须实现"写成"挂点/占位"；
-- 逐项核对PLAN §7：方向模式、↓选主栏、F/□、默认0.3秒长按、短按松开及↑1/↓2/←3/→4已批准并接输入，不退回待定。A12持械动作/多件手部装备、A13△+R1跨帧及多方向最终使用仲裁未决。原始E/△Down不能绕过短长按仲裁抢先拾取，S2c跨源快照仍未实现。
+- 核对已确认方向/短长按/△先按或同帧R1组合/暂停仅开合及PS手柄Options背包键；不得退回待定或恢复背包内双手持。Options默认JoystickButton9，实机适配仍需验证而不是重新决定按键用途。A12持械/多件手部装备、不同意图最终使用顺序仍待确认。快照不能伪造主栏下标，不直接构造当前格的QuickUseRequest；S7负责解析。
 - 复核最新范围是否一致写回：WT-03保留实际重翻滚、删除体力要求；PO-01/PA-07保留编号标N/A。不得把用户明确移出本期的系统仍列为缺陷，也不得以日志/占位“通过”原验收；场景拾取与普通随身包使用仍须验证。
 
 ## C. 可执行性
 - **阶段可编译性**：每个阶段结束时是否真的能编译并能运行？找出"先引用、后创建"的顺序错误（例如某阶段新增了调用，但被调类在后续阶段才建）；
-- **依赖图自洽性**：S1..S10 的依赖标注是否与实际引用关系一致，是否遗漏依赖；PLAN 声称"S1/S2/S3 互不依赖可并行"是否成立；
+- **依赖图自洽性**：S1..S10 的依赖标注是否与实际引用关系一致，是否遗漏依赖；S3是否已标取消、S4是否只依赖S1/S2，历史“三阶段可并行”说法是否仍误导执行；
 - **AC 覆盖完整性**：独立数一遍 PRD §5 各表的编号总数，与 PLAN 声称的数字对照；列出**遗漏、多余、以及"合并同实现项后无法逐条追溯"**的条目；
 - **数据流真实性**：PLAN §3 四条数据流中的每一步"调用方 → 被调方"，方法名/字段名是否在代码中真实存在；
 - 是否引入了 PRD 之外的功能；是否写了实现代码（禁区违规）。
 
 # 重点抽查（每条都要给出明确结论）
-1. PLAN §0 的 5 条"代码事实"（F1`DoAction` 只取 `overlapEvents[0]`、F2 无体力系统、F3 手柄 action 绑 Triangle、F4 `WeaponData` 无 weight、F5 输入链 1 帧延迟）是否属实；
+1. PLAN §0 的 5 条"代码事实"（F1`DoAction` 只取 `overlapEvents[0]`、F2 无体力系统、F3 手柄 InteractRequest 绑 Triangle、F4 `WeaponData` 无 weight、F5 输入链 1 帧延迟）是否属实；
 2. 开背包守卫「`PI.inputEnabled == true || IsOpen`」能否真正覆盖 AC-ED-01..04？**举出反例场景**（存在某状态既允许开背包、又应被拒绝，或反之）；
 3. `DoAction` 优先级重构后，`StabFront`/`OpenBox`/`LeverUp` 三个分支的行为是否逐字保留（AC-INT-02/03 回归）？"取首个 Active 事件"的扫描逻辑是否与现有 `evt.Active` 闸门语义一致；
-4. `CameraController` 视角段由 `FixedUpdate` 迁到 `Update`：
-   - 是否遗漏原 `FixedUpdate` 中的其他职责（主相机位移与 `LookAt`、锁定转向）？
-   - **挂载点校验**：该组件实际挂在 `CameraHandle/CameraPosition` 上（代码经两级 `transform.parent` 取到 CameraHandle / PlayerHandle），PLAN 的迁移描述是否与这一层级假设冲突（例如把 `camera.transform.position = transform.position` 的含义理解错）？
-   - 迁移后有无行为丢失或帧率相关副作用；
-5. `InputManager` 新增 `CopyPauseExemptInput` 与现有 `ClearOutput`/`CopyCameraInput` 的调用顺序是否冲突？暂停期 `InventoryToggleRequest` 的边沿是否真的能到达 `ActorController`（注意源脚本 `inputEnabled` 与代理层 `inputEnabled` 是两个字段）。另核对：架构文档指出 **`InputManager` 继承的 `CameraInputEnabled` 没有任何代码读取、也不向原始输入源同步**——PLAN 中"`CameraInputEnabled` 保持 true"一类表述是否有实际意义？AC-PA-03 的真实依赖链是否被 PLAN 描述准确；
+4. 相机保持现状，用户已取消S3迁移：
+   - PLAN是否仍把暂停转镜头或FixedUpdate→Update迁移列成硬要求？AC-PA-03是否已改为镜头静止/关闭后恢复？
+   - 是否区分“输入代理保留视角数值”与“相机实际更新”，不为冻结镜头误删开箱/拉杆现有视角通路？
+   - AC-INT-07/08是否保留有效目标锁定连续性，而非要求暂停期间持续转向跟随？
+5. 当前InputManager通过ReadInventoryRequests/CaptureInventorySnapshot和CopyInventoryOpenRequests合并开合；S4a是否统一TryConsumeInventorySnapshot领取，不再从兼容bool重复消费？关闭请求能否在暂停和inputEnabled=false时到达ActorController（源与代理的inputEnabled是两个字段）？确认无调用方后是否仅清理代理重复转发，保留输入源采集字段及现有交互；不要引用不存在的CopyPauseExemptInput，也不要把代理CameraInputEnabled当统一相机开关；
 6. S6 是否真的实现了"Equip/Swap 永不因背包满拒绝"（结合"容量无限"前提，指出该约束在实际代码里是否退化为无意义校验）；
 7. **隐藏工作量**：PLAN 是否有"已解决"但实际需要新增资产或编辑器配置的项（如 Timeline 的 `rewardItem` 绑定、Input Manager 新增按键条目、Sword 的 `EquipmentData.asset`）？逐项列出并评估是否已在阶段任务中体现；
 8. **`OpenBox`/`LeverUp` 的角色目标分支未接通**（架构文档明确：代码里虽按 `evt.actorManager != null` 算了目标位置/朝向，但始终把 `evt.interactiveObjectController` 传给 `InteractiveObjectController` 重载）：PLAN 重构 `DoAction` 优先级分流时，是否会把这条**未接通的角色分支**误当作"既有可用能力"而依赖它？优先级扫描遇到"挂在敌人身上的 OpenBox/LeverUp 事件"时的行为，PLAN 是否定义清楚（现有代码会传 null 目标）；
 9. PLAN §0 的 F1（`DoAction` 只取 `overlapEvents[0]`）与架构文档 §5.4/§4.5 的描述是否一致？架构文档同时指出 `StabFront` **不校验朝向**、`OpenBox`/`LeverUp` 校验 90°——PLAN 的优先级重构是否保持了这一差异（不能统一加校验或统一去掉）；
 10. PLAN 是否遗漏了架构文档登记、但会被背包系统触及的既有约束（例：`IsFall` 为未接入保留字段、`FSMClearSignals` 不发送跨层消息、`LockUnLockActorController` 只设 Animator `Lock` 参数而不直接锁 `inputEnabled`）——特别是最后一条：PLAN 的暂停时序若假设 Timeline 锁输入＝直接改 `inputEnabled`，即为错误。
-11. 区别当前与规划：△+R1/Start尚未接，不将组合抑制说成已解决。检查当前长按/释放/禁用恢复是否幽灵交互，模式与普通方向是否双触发，方向按住是否重复/提前补发；Square是否只发当前格使用请求。↑1/↓2/←3/→4已批准；多方向最终仲裁/实际使用仍未实现。
+11. 核对S2b-3/S2c：可配置Options默认JoystickButton9，实机未验；组合轻击/释放交互/模式优先级；两源开合去重及Esc来源；快照Frame/不可变/一次领取/过期/替换/丢弃/领时再过滤；暂停采集标记防同帧恢复。兼容PI字段与快照不能重复消费。实际Open/ToggleTwoHand/Use及死亡/CG消费未接，不把离线结果标原生验收。
 12. 左右手均可装武器/盾牌是否贯穿数据兼容、工厂/资产、回滚、空手保护、事件与计重；是否把“工厂有L/R参数”误当成右手盾/左手武器战斗能力已完成。
 
 # 输出格式

@@ -95,7 +95,8 @@ public class ActorController : MonoBehaviour
             UpdateLockOn();
             UpdateCombatActions();
 
-            if (PI.action)
+            // 角色控制器收到交互请求后，沿用现有OnAction事件分发；该事件名称和处理逻辑不变。
+            if (PI.InteractRequest)
             {
                 OnAction.Invoke();
             }

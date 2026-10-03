@@ -101,10 +101,12 @@ public class KeyboardInput : UserInputInterface
     /// <summary>采集开合、方向和长按随身包；短按松开交互，不引用背包/UI或执行物品逻辑。</summary>
     private void ReadInventoryRequests()
     {
-        // 分别保留两种来源；即使Tab和Esc同帧按下，也不会丢掉只关闭信息。
-        InventoryToggleRequested = Input.GetKeyDown(KeyCode.Tab);
+        InventoryRequestsCapturedWhilePaused = Time.timeScale <= 0;
+        // 键盘输入源分别记录Tab开合和Esc只关闭；InventoryOpenRequested不表示背包已经打开。
+        // 玩家同帧按下Tab和Esc时，输入源保留两种来源，输入代理不能把Esc当打开请求。
+        InventoryOpenRequested = Input.GetKeyDown(KeyCode.Tab);
         InventoryCloseRequested = Input.GetKeyDown(KeyCode.Escape);
-        InventoryToggleRequest = InventoryToggleRequested || InventoryCloseRequested;
+        InventoryToggleRequest = InventoryOpenRequested || InventoryCloseRequested;
 
         // 更新E键状态，读取方向键是否刚按下、是否一直按住
         buttonClassAction.Tick(Input.GetKey(KeyC), Time.unscaledDeltaTime);
@@ -133,14 +135,14 @@ public class KeyboardInput : UserInputInterface
         // 两者满足其一，就说明这次按 E 不是为了单纯交互，而是为了组合操作。
         if (modifierHeld && (anyDirectionHeld || PouchMode)) interactionChordUsed = true;
 
-        // 判断是否触发“短按交互”（action）。
+        // 判断是否触发“短按交互”（InteractRequest）。
         // 条件：
         // !ignoreInteractionUntilRelease —— 不在“恢复后等待松手”的屏蔽期。
         // buttonClassAction.OnReleased   —— E 键刚刚松开。
         // buttonClassAction.IsDelaying   —— 松开时仍处于短按判断窗口内（没按够长按时间）。
         // !interactionChordUsed          —— 本次按住期间没有用过方向键组合。
         // 四个条件同时满足，才认为玩家是“短按 E 松开”，触发交互。
-        action = !ignoreInteractionUntilRelease && buttonClassAction.OnReleased &&
+        InteractRequest = !ignoreInteractionUntilRelease && buttonClassAction.OnReleased &&
             buttonClassAction.IsDelaying && !interactionChordUsed;
 
         // 组件重新启用后，先等旧 E 松开；本次松开也不能变成短按交互。
@@ -168,8 +170,8 @@ public class KeyboardInput : UserInputInterface
         pouchUse5 = false;
         pouchUse6 = false;
 
-        // 这里只采集R；背包内才可执行的守卫留S6，不能在输入源查询InventoryManager。
-        twoHand = Input.GetKeyDown(KeyCode.R);
+        // 键盘输入源只采集R；装备系统在S6仅允许背包关闭且角色状态允许时切换双手持。
+        ToggleTwoHandRequest = Input.GetKeyDown(KeyCode.R);
     }
 
     /// <summary> 
@@ -179,7 +181,7 @@ public class KeyboardInput : UserInputInterface
     private void OnDisable()
     {
         ignoreInteractionUntilRelease = true;
-        action = false;
+        InteractRequest = false;
         PouchMode = false;
         pouchUse1 = pouchUse2 = pouchUse3 = pouchUse4 = pouchUse5 = pouchUse6 = false;
     }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public abstract class UserInputInterface : MonoBehaviour
 {
@@ -32,7 +33,10 @@ public abstract class UserInputInterface : MonoBehaviour
     public bool jump;
     // public bool attack;
     public bool defense;
-    public bool action;
+    // 输入源发送短按交互请求；该字段不表示角色正在执行所有动作。
+    // Unity读取旧场景/预制体的action字段时，仍把保存值对应到这个新字段。
+    [FormerlySerializedAs("action")]
+    public bool InteractRequest;
     public bool roll;
     public bool LB;
     public bool LT;
@@ -44,7 +48,7 @@ public abstract class UserInputInterface : MonoBehaviour
     public float lockOnSwitch;
 
     [Header("背包输入请求（只发信号，不执行物品逻辑）")]
-    /// <summary>开合请求的单帧信号；消费方须结合下面的来源信息区分Tab与Esc。</summary>
+    /// <summary>背包开合请求的单帧聚合信号。本帧是否有背包开合相关请求，包含 Tab、Options 和 Esc。</summary>
     public bool InventoryToggleRequest;
     /// <summary>切换左手已配置武器/盾牌的单帧请求；实际换装留装备系统处理。</summary>
     public bool SwitchLeftHandRequest;
@@ -65,13 +69,18 @@ public abstract class UserInputInterface : MonoBehaviour
     public bool pouchUse4;
     public bool pouchUse5;
     public bool pouchUse6;
-    /// <summary>单/双手持握的单帧请求；键盘R是否允许执行由后续消费方判断。</summary>
-    public bool twoHand;
+    /// <summary>右手武器单/双手持握的单帧请求；装备系统仅在背包关闭且角色状态允许时执行。</summary>
+    // Unity兼容旧字段名twoHand；该字段只请求切换，不保存当前持械状态。
+    [FormerlySerializedAs("twoHand")]
+    public bool ToggleTwoHandRequest;
 
-    /// <summary>开合来源元信息：键盘Tab；不是新增的PI按键字段，也不执行开合。</summary>
-    public bool InventoryToggleRequested { get; protected set; }
+    /// <summary>Tab/Options来源的背包请求，不包含Esc；虽命名为Open，当前仍表示打开或关闭背包的单帧请求。</summary>
+    public bool InventoryOpenRequested { get; protected set; }
     /// <summary>只关闭来源元信息：键盘Esc；未来弹窗取消优先，不能用于开包。</summary>
     public bool InventoryCloseRequested { get; protected set; }
+
+    /// <summary>原始输入源记录本次采集时游戏是否暂停；输入代理不能在同帧恢复游戏后转发暂停期旧动作。</summary>
+    public bool InventoryRequestsCapturedWhilePaused { get; protected set; }
 
     [Header("锁定切换输入源")]
     // 是否使用右摇杆进行锁定目标切换（手柄输入为 true，键鼠输入为 false）

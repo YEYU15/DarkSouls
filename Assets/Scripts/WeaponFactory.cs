@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class WeaponFactory
 {
+    /// <summary>武器工厂读取的武器定义数据库，由构造函数传入。</summary>
     private DataBase weaponDataBase;
 
     public WeaponFactory(DataBase _weaponDataBase)

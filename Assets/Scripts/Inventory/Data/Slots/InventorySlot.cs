@@ -2,7 +2,7 @@ using System;
 
 /// <summary>
 /// 背包里的一个格子（运行时数据）。
-/// 它记录：这个格子放了什么、放了多少、是否锁定、获取顺序。
+/// 它记录：这个格子放了什么、放了多少、是否锁定。
 /// 物品的共享配置来自 ItemData；多个格子可以引用同一个 ItemData。
 /// 这个类不负责增删物品，也不负责刷新 UI，这些交给背包管理器。
 /// 它是可序列化的普通类，不会挂到 GameObject 上。
@@ -28,12 +28,6 @@ public class InventorySlot
     /// 这里只保存标记，不自行重排其他格或同步同编号格。
     /// </summary>
     public bool locked;
-
-    /// <summary>
-    /// 这个格子的获取顺序，由背包管理器创建新格子时分配。
-    /// 用于整理排序，不是游戏时间。
-    /// </summary>
-    public long acquisitionOrder;
 
     /// <summary>
     /// 是否是空格子：没有物品配置，或者数量不是正数。

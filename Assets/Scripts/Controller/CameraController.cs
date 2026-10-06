@@ -6,35 +6,53 @@ using UnityEngine.UI;
 
 public class CameraController : MonoBehaviour
 {
+    /// <summary>镜头控制器读取的角色输入接口，与角色控制器使用同一个输入对象。</summary>
     public UserInputInterface PI;
+    /// <summary>水平视角输入转换为镜头旋转时使用的速度倍率。</summary>
     public float HorizontalSpeed = 100.0f;
+    /// <summary>纵向视角输入转换为镜头俯仰旋转时使用的速度倍率。</summary>
     public float VerticalSpeed = 80.0f;
+    /// <summary>玩家锁定目标时显示在目标位置的界面图片。</summary>
     public Image LockDot;
+    /// <summary>镜头当前是否处于目标锁定状态。</summary>
     public bool LockState = false;
+    /// <summary>当前镜头控制器是否用于敌人，影响目标扫描层和玩家镜头操作。</summary>
     public bool IsEnemy = false;
+    /// <summary>寻找及维持锁定目标的最大距离。</summary>
     [Header("锁定设置")]
     public float LockRange = 10.0f;
+    /// <summary>寻找锁定候选目标时允许的总水平视角，扫描使用它的一半作为左右边界。</summary>
     [Range(0, 360)]
     public float LockViewAngle = 180.0f;
-    // 锁定状态下玩家/镜头水平转向锁定目标的最大角速度（度/秒）
+    /// <summary>锁定状态下玩家/镜头水平转向锁定目标的最大角速度（度/秒）</summary>
     public float LockRotateSpeed = 720.0f;
 
+    /// <summary>右摇杆水平输入超过这个绝对值时，允许切换一次锁定目标。</summary>
     [Header("右摇杆切换设置")]
     [Range(0, 1)]
     public float RStickSwitchThreshold = 0.7f;
+    /// <summary>右摇杆水平输入回到这个绝对值以内时，允许下一次切换目标。</summary>
     [Range(0, 1)]
     public float RStickSwitchDeadZone = 0.3f;
+    /// <summary>当前这次推动右摇杆是否已经切换过目标，回到死区后清除。</summary>
     private bool rStickSwitchTriggered = false;
 
+    /// <summary>镜头层级中的角色根物体。</summary>
     private GameObject playerHandle;
+    /// <summary>控制镜头水平朝向的父物体。</summary>
     private GameObject cameraHandle;
+    /// <summary>镜头控制器缓存的角色胶囊碰撞体。</summary>
     private new CapsuleCollider collider;
+    /// <summary>当前扫描到并排序后的锁定目标候选列表。</summary>
     private List<LockTarget> lockCandidates = new List<LockTarget>();
 
-    // 【新增】用来独立记录上下俯仰角的变量，避开 Unity 底层 0-360 度的转换陷阱
+    /// <summary>【新增】用来独立记录上下俯仰角的变量，避开 Unity 底层 0-360 度的转换陷阱</summary>
     private float tempEulerX = 0f;
+    /// <summary>角色控制器指定的视觉模型，用于朝向和锁定位置计算。</summary>
     private GameObject model;
+    /// <summary>玩家使用的主摄像机物体，敌人镜头控制器不操作它。</summary>
     private new GameObject camera;
+    /// <summary>当前锁定目标及其定位信息，没有锁定目标时为空。</summary>
     [SerializeField]
     protected LockTarget lockTarget;
 
@@ -338,13 +356,16 @@ public class CameraController : MonoBehaviour
     /// </summary>
     public class LockTarget
     {
+        /// <summary>这个锁定候选对应的目标物体。</summary>
         public GameObject gameObject;
+        /// <summary>锁定目标的半高，用于把锁定标记放到目标身体位置。</summary>
         public float HalfHeight;
+        /// <summary>这个锁定候选所属角色的管理器。</summary>
         public ActorManager actorManager;
 
-        // 与玩家正前方在水平面上的夹角，用于候选排序
+        /// <summary>与玩家正前方在水平面上的夹角，用于候选排序</summary>
         public float angle;
-        // 与玩家在水平面上的距离，用于夹角相同时的次级排序
+        /// <summary>与玩家在水平面上的距离，用于夹角相同时的次级排序</summary>
         public float distance;
 
         public LockTarget(GameObject _gameObject, float _halfHeight, float _angle = 0, float _distance = 0)

@@ -1,3 +1,5 @@
+> 2026-10-05精简更新：库存只发送OnInventoryChanged，不保存取得顺序号；输入代理不再复制快捷操作和双手持的一次性请求。输入源采集、快照、交互及持续PouchMode保留。旧批次的验证数字与代码位置属于历史证据，当前记录见阶段任务§35。
+
 # S2a分节学习：键盘请求如何到达输入代理
 
 > 本页字段/示例同步最新命名：twoHand→ToggleTwoHandRequest、action→InteractRequest；其他S2a旧字段/操作仍是历史内容，不能直接当当前实现。
@@ -71,9 +73,9 @@ InventoryToggleRequest = InventoryOpenRequested || InventoryCloseRequested;
 ### 当前边界：不是整个S2已完成
 
 - S2a只转发正常态当前源。代理inputEnabled=false时，新请求被清为false，相机仍复制当前有效源；源的inputEnabled只影响旧移动目标，不阻止采集这些Down。
-- S2c才实现禁用分支的本帧InventoryToggleRequest/ToggleTwoHandRequest豁免合并，以及两源快捷快照/原始InteractRequest沿。届时豁免意味着复制新边沿，不能理解成把旧true一直留下。
-- 切换冷却仍用Time.time，两源同时活跃仍保留当前源；冷却期间另一个设备的一帧请求目前可能不被转发。这是尚未完成的S2c快照保障，不宣称跨设备或暂停关闭已通过。
-- PSInput未改；Start、Square、Triangle+R1组合都留S2b。R在采集层不判断是否开包，但当前没有任何执行方，所以不会在背包外实际切换。
+- S2c才实现禁用分支的本帧InventoryToggleRequest/ToggleTwoHandRequest豁免合并，以及两个输入源快捷快照/原始InteractRequest沿。届时豁免意味着复制新边沿，不能理解成把旧true一直留下。
+- 切换冷却仍用Time.time，两个输入源同时活跃仍保留当前源；冷却期间另一个设备的一帧请求目前可能不被转发。这是尚未完成的S2c快照保障，不宣称跨设备或暂停关闭已通过。
+- PSInput未改；Start、Square、Triangle+R1组合都留S2b。R在采集层不判断是否打开背包，但当前没有任何执行方，所以不会在背包外实际切换。
 
 ## 一个Unity小练习（待你操作）
 
@@ -90,7 +92,7 @@ if (InventoryToggleRequest || quickbarUse1 || ToggleTwoHandRequest)
 2. 单独按Tab和Esc：预期两次来源分别为Tab=true和Esc=true。不会出现背包画面，这是正确的当前结果。
 3. 按R：只打印请求，武器不会实际切持握方式。按E和鼠标测试原交互/攻击，Space复合键与Q锁定保持原行为。
 4. 若想验证代理，也可在InputManager.LateUpdate的CopyActiveInput调用后暂时加同一段日志，把“S2a 源”改成“S2a 代理”。默认键盘源、inputEnabled=true时，源和代理应各打印一次；这是两个诊断点，不是执行两次使用。
-5. 停止Play，移除全部临时日志，恢复任何改过的开关/引用；不保存Play中的场景变化。不以诊断日志替代实际开包/Use验收。
+5. 停止Play，移除全部临时日志，恢复任何改过的开关/引用；不保存Play中的场景变化。不以诊断日志替代实际打开背包/Use验收。
 
 离线辅助位于.workbuddy/validation/s2a，不导入Assets。真实源码搭配最小Unity替代类型跑了两轮，每轮309,780次断言（含10,000帧随机组合），不等于Unity原生输入、平滑移动或生命周期验证。完整状态见[阶段任务§16](../开发/背包系统_阶段开发任务.md#16-s2a键盘请求与正常转发记录)。
 

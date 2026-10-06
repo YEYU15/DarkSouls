@@ -2,12 +2,18 @@ using UnityEngine;
 
 public class WeaponManager : ActorManagerInterface
 {
+    /// <summary>左手武器挂点上的武器控制器。</summary>
     public WeaponController weaponControllerLeft;
+    /// <summary>右手武器挂点上的武器控制器。</summary>
     public WeaponController weaponControllerRight;
+    /// <summary>左手武器模型的挂点物体，由Awake查找。</summary>
     public GameObject WeaponHandleLeft;
+    /// <summary>右手武器模型的挂点物体，由Awake查找。</summary>
     public GameObject WeaponHandleRight;
 
+    /// <summary>当前左手武器的伤害碰撞体，由动画消息控制启用状态。</summary>
     private Collider weaponColliderLeft;
+    /// <summary>当前右手武器的伤害碰撞体，由动画消息控制启用状态。</summary>
     [SerializeField]
     private Collider weaponColliderRight;
 

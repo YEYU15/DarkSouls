@@ -9,47 +9,65 @@ using UnityEngine;
 /// </summary>
 public class ActorController : MonoBehaviour
 {
-    // 玩家的视觉模型（通常作为当前物体的子物体，只负责显示和播放动画）
+    /// <summary>玩家的视觉模型（通常作为当前物体的子物体，只负责显示和播放动画）</summary>
     public GameObject PlayerModel;
+    /// <summary>角色使用的镜头控制器，在Inspector中绑定。</summary>
     public CameraController cameraController;
+    /// <summary>普通移动速度，奔跑时再乘RunSpeedMultiplier。</summary>
     public float MoveSpeed = 3.0f;
+    /// <summary>奔跑时使用的普通移动速度倍率。</summary>
     public float RunSpeedMultiplier = 2.0f;
+    /// <summary>进入跳跃动画时施加的纵向速度增量。</summary>
     public float JumpVelocity = 3.0f;
+    /// <summary>进入翻滚动画时施加的纵向速度增量。</summary>
     public float RollVelocity = 3.0f;
+    /// <summary>保留的后跳速度配置；当前后跳位移读取Animator的同名参数，没有使用这个字段。</summary>
     public float BackJumpVelocity = 3.0f;
 
+    /// <summary>角色在离地状态使用的低摩擦物理材质。</summary>
     [Header("摩擦力设置")]
     public PhysicsMaterial FrictionZero;
+    /// <summary>角色在地面状态使用的正常摩擦物理材质。</summary>
     public PhysicsMaterial FrictionOne;
 
-    // 负责处理玩家输入的脚本组件
+    /// <summary>负责处理玩家输入的脚本组件</summary>
     public UserInputInterface PI;
 
-    // 动画控制器，用于驱动角色走、跑、待机等动画
+    /// <summary>角色控制器缓存同物体的角色管理器，背包开合通过它访问玩家背包。</summary>
+    private ActorManager actorManager;
+
+    /// <summary>动画控制器，用于驱动角色走、跑、待机等动画</summary>
     public Animator animator;
+    /// <summary>同物体的刚体组件，用于提交移动速度和根运动位移。</summary>
     private Rigidbody playerRigidbody;
+    /// <summary>同物体的角色胶囊碰撞体，用于切换物理材质。</summary>
     private new CapsuleCollider collider;
+    /// <summary>当前角色的移动速度向量，普通输入或动画状态可以更新它。</summary>
     private Vector3 moveSpeedVector;
-    // 跳跃、翻滚时的推力向量（用于施加一个向上的力，模拟跳跃、翻滚效果）
+    /// <summary>跳跃、翻滚时的推力向量（用于施加一个向上的力，模拟跳跃、翻滚效果）</summary>
     private Vector3 thrustVector;
+    /// <summary>本次物理更新前累计的动画根运动位移，应用后清零。</summary>
     private Vector3 deltaPosition;
 
-    // 锁定角色移动输入，禁止玩家方向/奔跑覆盖 moveSpeedVector（用于跳跃、翻滚、后跳、下落等动画接管移动的状态）
+    /// <summary>锁定角色移动输入，禁止玩家方向/奔跑覆盖 moveSpeedVector（用于跳跃、翻滚、后跳、下落等动画接管移动的状态）</summary>
     private bool isMovementLocked = false;
-    // 使锁定时翻滚和跳跃能朝向正常的方向
+    /// <summary>使锁定时翻滚和跳跃能朝向正常的方向</summary>
     private bool trackDirection = false;
-    // 禁止空中攻击
+    /// <summary>禁止空中攻击</summary>
     private bool canAttack;
 
+    /// <summary>左手当前是否按盾牌处理，影响防御与左前臂骨骼修正。</summary>
     public bool leftIsShield = true;
+    /// <summary>角色死亡标记；角色控制器据此停止普通动作和拒绝打开背包。</summary>
     public bool IsDead = false;
     // 定义委托类型,能挂到它上面的方法，必须是无参、无返回的
     public delegate void OnActionDelegate();
-    // 定义事件,事件的类型用委托 OnActionDelegate
+    /// <summary>定义事件,事件的类型用委托 OnActionDelegate</summary>
     public event OnActionDelegate OnAction;
 
     void Awake()
     {
+        actorManager = GetComponent<ActorManager>();
         // 按标签分流输入源：玩家使用 InputManager，敌人使用 EnemyInput
         if (CompareTag("Player"))
         {
@@ -84,6 +102,9 @@ public class ActorController : MonoBehaviour
 
     void Update()
     {
+        // 玩家先领取一次快照并处理背包开合；关闭路径放在死亡早退前，不让世界卡在暂停。
+        if (CompareTag("Player") && ProcessInventoryInput()) return;
+
         if (IsDead || gameObject.CompareTag("TreasureBox"))
         {
             return;
@@ -106,6 +127,94 @@ public class ActorController : MonoBehaviour
         UpdateAnimatorMovement();
         UpdateModelRotation();
         UpdateMovementVelocity();
+    }
+
+    /// <summary>玩家每帧统一领取一批快照；本批只处理背包开合，其他实际操作留各自后续阶段。</summary>
+    private bool ProcessInventoryInput()
+    {
+        // 取输入管理器和背包管理器；任一缺失都不处理。
+        InputManager inputManager = PI as InputManager;
+        InventoryManager inventory = actorManager == null ? null : actorManager.inventoryManager;
+        if (inputManager == null || inventory == null) return false;
+
+        // 背包刚开关过：角色控制器丢弃本帧重复请求，不再执行普通动作。
+        if (inventory.LastVisibilityChangeFrame == Time.frameCount)
+        {
+            inputManager.DiscardInventorySnapshot();
+            return true;
+        }
+
+        if (inputManager.TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot))
+        {
+            // Esc只关闭优先；同批还有Tab/Options时，也不把Esc解释成打开背包。
+            if (snapshot.HasRequest(InventoryInputRequest.CloseInventory)) TryCloseInventory();
+            else if (snapshot.HasRequest(InventoryInputRequest.OpenInventory)) TryToggleInventory();
+            // S6/S7在这里继续分发同一批快照，不分别领取；当前不执行换装、双手持或Use。
+        }
+
+        // 背包已打开或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
+        return inventory.IsOpen || inventory.LastVisibilityChangeFrame == Time.frameCount;
+    }
+
+    /// <summary>游戏输入和调试按钮共用的背包开合入口；打开受状态限制，已打开时允许关闭。</summary>
+    public bool TryToggleInventory()
+    {
+        if (actorManager == null || actorManager.inventoryManager == null) return false;
+        return actorManager.inventoryManager.ToggleOpen();
+    }
+
+    /// <summary>只请求关闭背包；背包已关闭时不反过来打开。</summary>
+    public bool TryCloseInventory()
+    {
+        if (actorManager == null || actorManager.inventoryManager == null) return false;
+        return actorManager.inventoryManager.Close();
+    }
+
+    /// <summary>
+    /// 角色控制器判断玩家当前能否打开背包；正常地面站立、行走和奔跑都允许打开。
+    /// 以下情况拒绝打开：
+    /// 1. 角色不是玩家，角色控制器或输入代理停用，普通输入关闭，或者角色已经死亡（IsDead、HP小于等于0或IsDie）。
+    /// 2. 输入代理、Animator、ActorManager、StateManager、DirectorManager或PlayableDirector引用未就绪。
+    /// 3. 游戏被外部暂停（timeScale小于等于0），角色移动被动画锁定，本帧有跳跃或翻滚请求，Animator的Lock为true，或者Timeline正在播放。
+    /// 4. Animator缺少Base Layer、IsGround为false、当前状态不是Ground，或者正在从Ground过渡到其它状态。
+    /// 角色控制器直接读取Animator当前状态和过渡目标，不使用可能尚未同步的StateManager.IsFall。
+    /// </summary>
+    public bool CanOpenInventory()
+    {
+        // 角色不是玩家、已经死亡、引用未就绪或输入代理停用：拒绝打开。
+        InputManager inputManager = PI as InputManager;
+        if (!CompareTag("Player") || !isActiveAndEnabled || IsDead || inputManager == null || !inputManager.isActiveAndEnabled ||
+            animator == null || actorManager == null || !PI.inputEnabled) return false;
+
+        // 外部暂停、动画移动锁、跳跃/翻滚本帧请求或Timeline锁：拒绝打开。
+        if (Time.timeScale <= 0 || isMovementLocked || PI.jump || PI.roll || animator.GetBool("Lock")) return false;
+        if (actorManager.stateManager == null || actorManager.stateManager.HP <= 0 || actorManager.stateManager.IsDie) return false;
+        if (actorManager.directorManager == null || actorManager.directorManager.playableDirector == null ||
+            actorManager.directorManager.IsPlaying()) return false;
+
+        // 角色必须在地面正常状态；直接读Animator，避免StateManager尚未同步的过渡帧漏过守卫。
+        int baseLayer = animator.GetLayerIndex("Base Layer");
+        if (baseLayer < 0 || !animator.GetBool("IsGround")) return false;
+        if (!animator.GetCurrentAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
+        if (animator.IsInTransition(baseLayer) && !animator.GetNextAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
+        return true;
+    }
+
+    /// <summary>背包状态改变时清理角色的旧动作与位移；相机仍保持原有FixedUpdate逻辑。</summary>
+    public void ResetGameplayForInventory()
+    {
+        // 角色控制器清缓存位移，避免关背包后延续开包前的水平速度或Root Motion增量。
+        moveSpeedVector = Vector3.zero;
+        thrustVector = Vector3.zero;
+        deltaPosition = Vector3.zero;
+        // 清空 Rigidbody 的水平速度
+        if (playerRigidbody != null)
+        {
+            Vector3 velocity = playerRigidbody.linearVelocity;
+            playerRigidbody.linearVelocity = new Vector3(0, velocity.y, 0);
+        }
+        // 如果 PI 实际指向的是一个 InputManager 对象，就把它转成 InputManager 类型
+        if (PI is InputManager inputManager) inputManager.ResetGameplayInputForInventory();
     }
 
     /// <summary>

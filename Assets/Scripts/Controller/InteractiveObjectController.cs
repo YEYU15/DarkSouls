@@ -6,10 +6,10 @@ using UnityEngine;
 /// </summary>
 public class InteractiveObjectController : MonoBehaviour
 {
-    [Header("交互动画")]
     /// <summary>
     /// Timeline 中物体动画轨道要绑定的 Animator
     /// </summary>
+    [Header("交互动画")]
     public Animator animator;
 
     /// <summary>

@@ -41,12 +41,10 @@ public enum InventoryInputRequest
 /// </summary>
 public sealed class InventoryInputSnapshot
 {
-    // 快照记录采集帧号；输入代理用它判断请求有没有过期。
-    /// <summary>输入代理采集请求时的Time.frameCount；不是物品取得序号。</summary>
+    /// <summary>输入代理采集请求时的Time.frameCount；输入代理用它判断请求有没有过期，不是物品取得序号。</summary>
     public int Frame { get; }
 
-    // 快照保存这一批请求的组合；只有get，创建后不能再改，持续状态PouchMode不放进来。
-    /// <summary>输入代理合并两设备并按暂停状态过滤后的请求；PouchMode持续状态不放入快照。</summary>
+    /// <summary>输入代理合并两个输入源并按暂停状态过滤后的请求；只有get，创建后不能再改，PouchMode持续状态不放入快照。</summary>
     public InventoryInputRequest Requests { get; }
 
     internal InventoryInputSnapshot(int frame, InventoryInputRequest requests)

@@ -6,49 +6,39 @@ public enum InputSource { Keyboard, Gamepad }
 // 输入管理器：统一管理键鼠和手柄两套输入，自动检测当前使用的输入源并复制对应输入
 public class InputManager : UserInputInterface
 {
-    // 键鼠输入组件
+    /// <summary>键鼠输入组件</summary>
     public KeyboardInput keyboardInput;
 
-    // 手柄（PS）输入组件
+    /// <summary>手柄（PS）输入组件</summary>
     public PSInput psInput;
 
-    // 当前生效的输入源（外部只读，内部可改）
+    /// <summary>当前生效的输入源（外部只读，内部可改）</summary>
     public InputSource CurrentSource { get; private set; }
 
+    /// <summary>距离上一次切换输入源的最短间隔，单位为秒；冷却期间不再次切换。</summary>
     [Header("输入源切换设置")]
-    // 输入源切换冷却时间：手柄/键鼠需持续输入超过这个时间才切换，避免误触
     public float switchCooldown = 0.15f;
 
-    // 摇杆死区：小于这个值视为没有输入
+    /// <summary>摇杆死区：小于这个值视为没有输入</summary>
     public float stickDeadzone = 0.1f;
 
-    // 鼠标死区：小于这个值视为没有移动
+    /// <summary>鼠标死区：小于这个值视为没有移动</summary>
     public float mouseDeadzone = 0.5f;
 
-    // 是否使用右摇杆切换锁定目标（由当前输入源决定，键鼠为 false，手柄为 true）
+    /// <summary>是否使用右摇杆切换锁定目标（由当前输入源决定，键鼠为 false，手柄为 true）</summary>
     private bool useRightStickLockSwitch;
 
-    // 覆盖基类属性，让外部读取到由当前输入源决定的值
+    /// <summary>覆盖基类属性，让外部读取到由当前输入源决定的值</summary>
     public override bool UseRightStickLockSwitch => useRightStickLockSwitch;
 
-    // 最后一次切换输入源的时间，用于冷却期内防止反复横跳
+    /// <summary>最后一次切换输入源的时间，用于冷却期内防止反复横跳</summary>
     private float lastSwitchTime;
 
-    // 输入代理保存最新一批尚未领取的请求；null表示当前没有请求可领。
-    private InventoryInputSnapshot pendingInventorySnapshot;
+    /// <summary>输入代理把请求合并、过滤和快照管理交给普通辅助类；每个代理各有一份，不共享请求。</summary>
+    private readonly InventoryInputBuffer inventoryInputBuffer = new InventoryInputBuffer();
 
-    // 输入代理用这组标记筛选背包请求：OpenInventory来自Tab/Options开合，CloseInventory来自Esc只关闭。
-    private const InventoryInputRequest InventoryOpenMask =
-        InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory;
-
-    // 输入代理用这组标记筛选四方向切换、主栏使用和六个随身包使用请求。
-    // 这组标记不包含双手持和交互，也不代表这些请求一定可以执行。
-    private const InventoryInputRequest ShortcutRequestMask =
-        InventoryInputRequest.SwitchLeftHand | InventoryInputRequest.SwitchRightHand |
-        InventoryInputRequest.SwitchSpell | InventoryInputRequest.CycleQuickbar |
-        InventoryInputRequest.UseQuickbarCurrent | InventoryInputRequest.UsePouch1 |
-        InventoryInputRequest.UsePouch2 | InventoryInputRequest.UsePouch3 |
-        InventoryInputRequest.UsePouch4 | InventoryInputRequest.UsePouch5 | InventoryInputRequest.UsePouch6;
+    /// <summary>输入代理记住开关背包的帧号；这一帧只接开合，不重新复制普通动作或旧视角。</summary>
+    private int gameplayResetFrame = -1;
 
     // 初始化时默认使用键鼠输入
     void Awake()
@@ -59,27 +49,24 @@ public class InputManager : UserInputInterface
     // 每帧末尾检测输入源并复制对应输入（LateUpdate 保证在输入采集之后执行）
     void LateUpdate()
     {
-        // 输入代理先清上一帧的请求，避免旧true残留；本帧的新请求随后重新写入。
+        // 输入代理先清自身的开合字段与随身包长按状态；本帧的一次性请求由辅助类重新采集为快照。
         ClearInventoryRequests();
 
-        // 输入代理分别读取键盘和手柄，再用 | 合并请求；两设备发同一种请求时只保留一份。
-        InventoryInputRequest requests = ReadInventoryRequests(keyboardInput) | ReadInventoryRequests(psInput);
+        // 输入代理提供两个输入源和当前状态；辅助类合并请求、过滤并保存本帧快照，不执行玩法。
+        inventoryInputBuffer.Capture(keyboardInput, psInput, Time.frameCount,
+            isPaused: Time.timeScale <= 0, inputEnabled: inputEnabled,
+            gameplayResetThisFrame: gameplayResetFrame == Time.frameCount);
 
-        // 输入代理把合并结果保存成带帧号的快照，供后续玩法代码一次性领取；这里不执行道具使用。
-        CaptureInventorySnapshot(requests);
-
-        // 输入代理在输入总开关关闭或游戏暂停时清普通动作，只接背包开合并保留当前源视角输入。
-        // 玩家开箱子/拉杆时仍可转视角；游戏暂停后相机是否实际转动还依赖S3相机改造。
-        if (!inputEnabled || Time.timeScale <= 0)
+        // 输入代理关闭普通操作或游戏暂停时清普通动作；背包开合只通过上面的快照传递。
+        // 开箱/拉杆仍保留当前设备的视角；打开背包时相机随timeScale=0停止，不做S3迁移。
+        if (!inputEnabled || Time.timeScale <= 0 || gameplayResetFrame == Time.frameCount)
         {
-            // 输入代理清移动、战斗、交互和道具/双手持请求，不让角色继续执行普通操作。
+            // 输入代理清移动、战斗、交互和随身包长按状态，不让角色继续执行普通操作。
             ClearOutput();
 
             // 输入代理仍复制当前设备的视角信号；相机是否实际转动由相机脚本决定。
-            CopyCameraInput();
-
-            // 输入代理只把两设备的背包开合写回输出，让玩家暂停时仍能请求关闭背包。
-            CopyInventoryOpenRequests(requests);
+            if (gameplayResetFrame != Time.frameCount) CopyCameraInput();
+            else JForward = JRight = 0;
 
             // 输入代理结束本帧处理，不再进入下面的普通输入复制。
             return;
@@ -88,14 +75,6 @@ public class InputManager : UserInputInterface
         // 输入正常时，输入代理按原规则选择设备，并复制该设备的动作和持续状态。
         DetectSource();
         CopyActiveInput();
-
-        // 输入代理再写入键盘和手柄合并后的背包打开或关闭请求，避免这些请求受到输入源切换冷却时间的影响。
-        CopyInventoryOpenRequests(requests);
-        if (SwitchLeftHandRequest) Debug.Log("切左手请求");
-        if (SwitchRightHandRequest) Debug.Log("切右手请求");
-        if (SwitchSpellRequest) Debug.Log("切法术请求");
-        if (QuickbarCycleRequest) Debug.Log("切主栏道具请求");
-        if (QuickbarUseRequest) Debug.Log("使用当前道具请求");
     }
 
     /// <summary>清空所有输出字段，用于输入被禁用时</summary>
@@ -106,10 +85,9 @@ public class InputManager : UserInputInterface
         DirectionMagnitude = 0;
         DirectionVector = Vector3.zero;
 
-        // 视角输入（JForward/JRight）不在这里清空，
-        // 它由 CameraInputEnabled 单独控制，避免开箱子/拉杆等
-        // 只需要禁用移动和动作的场景中，玩家无法转动视角。
-        // 如果需要彻底禁用视角，把 CameraInputEnabled 设为 false 即可。
+        // 输入代理在这里不清JForward/JRight，开箱/拉杆期间仍可另外复制当前设备的视角。
+        // 原始输入源的CameraInputEnabled控制视角采集；代理的同名字段没有统一控制两个输入源的作用。
+        // 开关背包时由ResetGameplayInputForInventory立即清视角，并阻止同帧重新复制。
 
         run = false;
         jump = false;
@@ -126,175 +104,50 @@ public class InputManager : UserInputInterface
         lockOnLongPress = false;
         lockOnSwitch = 0;
 
-        // 输入代理清普通动作时，也清道具/双手持输出；背包开合由LateUpdate另行写入。
-        ClearInventoryGameplayRequests();
+        // 输入代理清普通动作时，也清随身包长按状态；背包开合只保存在辅助类管理的快照中。
+        PouchMode = false;
     }
 
-    /// <summary>清上一帧的背包请求和来源元信息；不执行使用，也不生成缓冲。</summary>
+    /// <summary>清输入代理上的背包开合字段和随身包长按状态；一次性请求只通过快照传递。</summary>
     private void ClearInventoryRequests()
     {
-        // 输入代理先清聚合开合信号，再清道具/双手持请求及随身包模式。
+        // 输入代理先清基类遗留的聚合开合信号，再清随身包长按状态。
         InventoryToggleRequest = false;
-        ClearInventoryGameplayRequests();
+        PouchMode = false;
 
-        // 输入代理同时清两种开合来源，避免上一帧的Tab/Options或Esc信息残留。
+        // 输入代理不再对外转发开合bool；基类与输入源共享，所以保留字段但让代理上的值为false。
         InventoryOpenRequested = false;
         InventoryCloseRequested = false;
     }
 
-    /// <summary>输入代理清除切换、道具使用、随身包模式和双手持；背包开合信息由另一方法维护。</summary>
-    private void ClearInventoryGameplayRequests()
-    {
-        // 输入代理清四个普通方向切换请求。
-        SwitchLeftHandRequest = false;
-        SwitchRightHandRequest = false;
-        SwitchSpellRequest = false;
-        QuickbarCycleRequest = false;
-
-        // 输入代理清主栏使用、随身包模式和六个随身包使用请求。
-        QuickbarUseRequest = false;
-        PouchMode = false;
-        pouchUse1 = false;
-        pouchUse2 = false;
-        pouchUse3 = false;
-        pouchUse4 = false;
-        pouchUse5 = false;
-        pouchUse6 = false;
-
-        // 输入代理清双手持请求；双手持不是暂停时允许通过的操作。
-        ToggleTwoHandRequest = false;
-    }
-
-    /// <summary>输入代理只合并有效源的本帧请求；该方法不读取原始按键、不执行物品逻辑。</summary>
-    private InventoryInputRequest ReadInventoryRequests(UserInputInterface source)
-    {
-        // 输入源为空或组件已停用：输入代理不读取该源的旧字段，返回“没有请求”。
-        if (source == null || !source.isActiveAndEnabled) return InventoryInputRequest.None;
-
-        // 输入代理从空结果开始；下面的 |= 只添加请求标记，不覆盖已经记录的其他请求。
-        InventoryInputRequest requests = InventoryInputRequest.None;
-
-        // 输入源设置InventoryOpenRequested，或只设聚合信号且没有Esc来源：输入代理记录OpenInventory。
-        // OpenInventory和InventoryOpenRequested当前都表示Tab/Options开合，不是只打开背包。
-        if (source.InventoryOpenRequested || (source.InventoryToggleRequest && !source.InventoryCloseRequested))
-            requests |= InventoryInputRequest.OpenInventory;
-
-        // 输入源发Esc只关闭：输入代理另记CloseInventory，不把它当成Tab/Options来源。
-        if (source.InventoryCloseRequested) requests |= InventoryInputRequest.CloseInventory;
-
-        // 输入源在暂停中采集：输入代理只返回上面的开合请求，跳过下面的普通请求。
-        // 即使角色已在同帧恢复游戏，输入代理也不把暂停期采集的旧动作补发出去。
-        if (source.InventoryRequestsCapturedWhilePaused) return requests;
-
-        // 输入代理把源的四方向切换和主栏使用bool，转成对应的请求标记。
-        if (source.SwitchLeftHandRequest) requests |= InventoryInputRequest.SwitchLeftHand;
-        if (source.SwitchRightHandRequest) requests |= InventoryInputRequest.SwitchRightHand;
-        if (source.SwitchSpellRequest) requests |= InventoryInputRequest.SwitchSpell;
-        if (source.QuickbarCycleRequest) requests |= InventoryInputRequest.CycleQuickbar;
-        if (source.QuickbarUseRequest) requests |= InventoryInputRequest.UseQuickbarCurrent;
-
-        // 输入代理逐格记录随身包使用请求，不在这里查绑定物品或扣数量。
-        if (source.pouchUse1) requests |= InventoryInputRequest.UsePouch1;
-        if (source.pouchUse2) requests |= InventoryInputRequest.UsePouch2;
-        if (source.pouchUse3) requests |= InventoryInputRequest.UsePouch3;
-        if (source.pouchUse4) requests |= InventoryInputRequest.UsePouch4;
-        if (source.pouchUse5) requests |= InventoryInputRequest.UsePouch5;
-        if (source.pouchUse6) requests |= InventoryInputRequest.UsePouch6;
-
-        // 输入代理记录双手持和已经由输入源判断好的短按交互，不重新判断原始按键。
-        if (source.ToggleTwoHandRequest) requests |= InventoryInputRequest.ToggleTwoHand;
-        if (source.InteractRequest) requests |= InventoryInputRequest.Interact;
-        return requests;
-    }
-
-    /// <summary>
-    /// 从合并后的输入请求中，拆分出“打开背包”和“关闭背包”标记，
-    /// 分别写入对应字段，并生成一个聚合的“任意开合”请求。
-    /// </summary>
-    private void CopyInventoryOpenRequests(InventoryInputRequest requests)
-    {
-        // 输入代理用 & 检查合并结果里有没有指定标记，再写回对应bool。
-        // OpenInventory来自Tab/Options开合，写入InventoryOpenRequested；CloseInventory来自Esc，写入InventoryCloseRequested。
-        // 同帧两种都有时，输入代理分别保留；InventoryToggleRequest仍表示任意开合相关请求。
-        InventoryOpenRequested = (requests & InventoryInputRequest.OpenInventory) != 0;
-        InventoryCloseRequested = (requests & InventoryInputRequest.CloseInventory) != 0;
-
-        // 任意一种来源存在：输入代理把聚合开合信号设为true；后续代码仍需区分两种来源。
-        InventoryToggleRequest = InventoryOpenRequested || InventoryCloseRequested;
-    }
-
-    /// <summary>过滤快照:游戏暂停时快照只保留背包开合；角色输入锁定但游戏未暂停时，快照另记录快捷意图。</summary>
-    private InventoryInputRequest FilterInventorySnapshot(InventoryInputRequest requests)
-    {
-        // 游戏暂停：输入代理只留下背包开合，其他请求全部过滤掉。
-        if (Time.timeScale <= 0) return requests & InventoryOpenMask;
-
-        // 游戏未暂停、但角色输入关闭：输入代理另保留快捷请求，供后续代码判断是否允许缓冲。
-        // 输入代理不在这里执行这些请求，也不保留双手持/交互；死亡或过场时后续代码必须丢弃它们。
-        if (!inputEnabled) return requests & (InventoryOpenMask | ShortcutRequestMask);
-
-        // 游戏和输入都正常：输入代理保留传入的全部请求。
-        return requests;
-    }
-
-    /// <summary>输入代理每帧替换待领取快照；两源同种请求经位或去重，不积累跨帧队列。</summary>
-    private void CaptureInventorySnapshot(InventoryInputRequest requests)
-    {
-        // 输入代理先根据当前暂停/输入开关状态，去掉不能记录的请求。
-        requests = FilterInventorySnapshot(requests);
-
-        // 过滤后为空：输入代理清旧快照；否则保存当前帧号和请求，替换上一批。
-        // 输入代理只保存最新一批，不把多帧请求排成队列。
-        pendingInventorySnapshot = requests == InventoryInputRequest.None ? null :
-            new InventoryInputSnapshot(Time.frameCount, requests);
-    }
-
-    /// <summary>
-    /// 玩法消费方一次性领取采集帧或下一帧的请求；过期/已领取/失活时返回false及null。
-    /// 玩法消费方应每帧统一领取一次并分发，不再重复消费同一批PI bool；该方法不会调用Use。
-    /// </summary>
+    /// <summary>玩法消费方仍通过输入代理领取快照；辅助类负责一次领取、有效期和按当前状态再次过滤。</summary>
     public bool TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot)
     {
-        // 输入代理先把待领取快照交给out参数，再清内部引用；同一批不能领取第二次。
-        snapshot = pendingInventorySnapshot;
-        pendingInventorySnapshot = null;
-
-        // 没有待领取快照：输入代理返回false，out参数已经是null。
-        if (snapshot == null) return false;
-
-        // 输入代理计算快照经过了几帧：0是采集帧，1是下一帧。
-        // unchecked允许帧号整数回绕时继续计算相邻帧差值，不因整数溢出抛异常。
-        int age = unchecked(Time.frameCount - snapshot.Frame);
-
-        // 输入代理已停用、帧号异常或快照超过一帧：输入代理拒绝领取，并把out参数清为null。
-        // 快照超过一帧（age > 1，已经过期）
-        if (!isActiveAndEnabled || age < 0 || age > 1)
-        {
-            snapshot = null;
-            return false;
-        }
-        // 玩法消费方可能在当前帧刚打开背包；输入代理在领取时再次过滤，禁止旧动作穿过暂停。
-        InventoryInputRequest requests = FilterInventorySnapshot(snapshot.Requests);
-
-        // 再次过滤后没有请求：输入代理返回false，不交出空快照。
-        if (requests == InventoryInputRequest.None)
-        {
-            snapshot = null;
-            return false;
-        }
-
-        // 请求被过滤掉一部分：输入代理创建新快照保留剩余请求，仍使用原采集帧号。
-        if (requests != snapshot.Requests) snapshot = new InventoryInputSnapshot(snapshot.Frame, requests);
-
-        // 输入代理领取成功：调用方得到快照，但具体开包、换装或使用道具仍由调用方处理。
-        return true;
+        // 输入代理传入领取时的最新状态，避免采集后刚打开背包，旧动作仍被交出去。
+        return inventoryInputBuffer.TryConsume(Time.frameCount, isActiveAndEnabled,
+            isPaused: Time.timeScale <= 0, inputEnabled: inputEnabled,
+            gameplayResetThisFrame: gameplayResetFrame == Time.frameCount, snapshot: out snapshot);
     }
 
-    /// <summary>玩法消费方在开关背包、死亡或过场开始时主动丢弃当前快照，不在恢复后重放。</summary>
+    /// <summary>玩法消费方通过输入代理丢弃快照；辅助类清除唯一的待领取引用，不在恢复后重放。</summary>
     public void DiscardInventorySnapshot()
     {
-        // 输入代理直接丢掉尚未领取的请求，不等待恢复后再执行；后续开关背包/死亡/过场流程需主动调用。
-        pendingInventorySnapshot = null;
+        inventoryInputBuffer.Discard();
+    }
+
+    /// <summary>开关背包时立即清普通动作、旧视角和待领取快照；本帧不重新转发这些输入。</summary>
+    public void ResetGameplayInputForInventory()
+    {
+        // 输入代理不能等LateUpdate才清输入，否则关闭背包的同帧可能执行旧攻击或转动镜头。
+        gameplayResetFrame = Time.frameCount;
+        DiscardInventorySnapshot();
+        ClearOutput();
+        JForward = JRight = 0;
+        useRightStickLockSwitch = false;
+
+        // 两个输入源取消旧交互组合，玩家松开E/Triangle时不补发交互。
+        if (keyboardInput != null) keyboardInput.SuppressInteractionUntilRelease();
+        if (psInput != null) psInput.SuppressInteractionUntilRelease();
     }
 
     private void OnDisable()
@@ -465,24 +318,8 @@ public class InputManager : UserInputInterface
         lockOnLongPress = source.lockOnLongPress;
         lockOnSwitch = source.lockOnSwitch;
 
-        // 输入代理把当前设备的请求和随身包模式复制到自身字段，供现有角色代码读取。
-        // 两设备合并的请求另存快照；下面的开合字段随后会被LateUpdate中的合并结果覆盖。
-        InventoryToggleRequest = source.InventoryToggleRequest;
-        SwitchLeftHandRequest = source.SwitchLeftHandRequest;
-        SwitchRightHandRequest = source.SwitchRightHandRequest;
-        SwitchSpellRequest = source.SwitchSpellRequest;
-        QuickbarCycleRequest = source.QuickbarCycleRequest;
-        QuickbarUseRequest = source.QuickbarUseRequest;
+        // 随身包长按模式是持续状态，输入代理仍转发；快捷操作和双手持请求只通过快照传递。
         PouchMode = source.PouchMode;
-        pouchUse1 = source.pouchUse1;
-        pouchUse2 = source.pouchUse2;
-        pouchUse3 = source.pouchUse3;
-        pouchUse4 = source.pouchUse4;
-        pouchUse5 = source.pouchUse5;
-        pouchUse6 = source.pouchUse6;
-        ToggleTwoHandRequest = source.ToggleTwoHandRequest;
-        InventoryOpenRequested = source.InventoryOpenRequested;
-        InventoryCloseRequested = source.InventoryCloseRequested;
 
         // 当前设备在暂停中采集：输入代理清刚复制的普通输出，视角仍保留。
         // 作用：同帧关闭背包恢复时间后，输入代理也不补发暂停期间的攻击/道具/双手持请求。

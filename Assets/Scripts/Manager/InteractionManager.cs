@@ -4,8 +4,9 @@ using UnityEngine;
 
 public class InteractionManager : ActorManagerInterface
 {
+    /// <summary>交互管理器缓存的同物体胶囊碰撞体；当前交互列表由触发器回调维护。</summary>
     private CapsuleCollider capsuleCollider;
-    // 与敌人重合后应该执行的事件列表
+    /// <summary>与敌人重合后应该执行的事件列表</summary>
     public List<EventCasterManager> overlapEvents = new List<EventCasterManager>();
 
     void Start()

@@ -5,18 +5,21 @@ using UnityEngine.Timeline;
 [RequireComponent(typeof(PlayableDirector))]
 public class DirectorManager : ActorManagerInterface
 {
-    // 播放 Timeline 的 PlayableDirector 组件（会在 Start 里自动获取）
+    /// <summary>播放 Timeline 的 PlayableDirector 组件（会在 Start 里自动获取）</summary>
     public PlayableDirector playableDirector;
 
+    /// <summary>处决用的 Timeline 资产模板（正面处决） 注意：运行时会被 Instantiate 成独立副本，避免多个对象共享同一份数据</summary>
     [Header("Timeline Assets")]
-    // 处决用的 Timeline 资产模板（正面处决）
-    // 注意：运行时会被 Instantiate 成独立副本，避免多个对象共享同一份数据
     public TimelineAsset StabFront;
+    /// <summary>开箱用的Timeline资产模板，播放时创建独立副本。</summary>
     public TimelineAsset OpenBox;
+    /// <summary>拉杆用的Timeline资产模板，播放时创建独立副本。</summary>
     public TimelineAsset LeverUp;
 
+    /// <summary>导演管理器预留的攻击方引用；当前PlayTimeline使用方法参数传入的角色。</summary>
     [Header("Assets Settings")]
     public ActorManager Attacker;
+    /// <summary>导演管理器预留的受击方引用；当前PlayTimeline使用方法参数传入的角色。</summary>
     public ActorManager Victim;
 
     void Start()

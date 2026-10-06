@@ -1,4 +1,8 @@
+> 2026-10-05精简更新：库存只发送OnInventoryChanged，不保存取得顺序号；输入代理不再复制快捷操作和双手持的一次性请求。输入源采集、快照、交互及持续PouchMode保留。旧批次的验证数字与代码位置属于历史证据，当前记录见阶段任务§35。
+
 # S2b-3与S2c：手柄组合、暂停背包开合、一次性输入快照
+
+> S4a之后的差异：本文保留S2阶段的代理开合bool契约。当前实际开合只读快照，CopyInventoryOpenRequests已删除，代理三个开合字段每帧清false，输入源仍采集。开关背包还会清普通输入并取消旧E/Triangle组合；当前导读见[S4a分节学习](背包系统_S4a_分节学习.md)。
 
 > 最新命名：twoHand已改为ToggleTwoHandRequest，action已改为InteractRequest。文中的代码/字段按新名阅读，输入行为不变。ActorController的交互读取也同步新名，OnAction事件不改；旧场景字段通过FormerlySerializedAs兼容，详见阶段任务§24。
 
@@ -17,7 +21,7 @@ OnDisable会取消手柄源的旧背包开合/双手持/随身包请求；源重
 
 ## 2. 第二节：暂停期间为什么只有背包开合通过
 
-读[InputManager.cs](../../../Assets/Scripts/Input/InputManager.cs)的LateUpdate、ClearInventoryGameplayRequests和CopyInventoryOpenRequests。
+读[InputManager.cs](../../../Assets/Scripts/Input/InputManager.cs)的LateUpdate、ClearOutput和InventoryInputBuffer.Capture（两个旧方法已删除）。
 
 输入代理每帧先清上一帧值，然后合并两个有效输入源的请求。游戏暂停或代理inputEnabled=false时，输入代理清移动/攻击/交互、方向切换、道具使用、随身包模式及双手持，只复制背包开合与当前源视角。
 
@@ -39,7 +43,7 @@ InventoryInputSnapshot是普通不可变对象：Frame是代理采集帧号；Re
 
 | 场景 | 代理兼容bool | 快照记录 |
 | --- | --- | --- |
-| 游戏未暂停、输入正常 | 当前源动作；背包开合合并两源 | 两源开合、快捷、双手持、有效短按交互 |
+| 游戏未暂停、输入正常 | 当前源动作；背包开合合并两个输入源 | 两个输入源开合、快捷、双手持、有效短按交互 |
 | 游戏未暂停、代理输入锁定 | 只背包开合，保留当前源视角 | 开合及11快捷意图；不记录双手持/InteractRequest，S7按实际角色状态决定缓冲或丢弃 |
 | 游戏暂停 | 只背包开合，保留当前源视角 | 仅背包开合，不记录使用/双手持 |
 
@@ -74,7 +78,7 @@ if (TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot))
 | 玩家进入随身包模式后新按R1 | 双手持请求，随身包模式退出；本轮Triangle后续方向不发随身包请求 |
 | 玩家临时将代理inputEnabled=false、timeScale=0，再按Tab/Esc/Options/R/F/方向/组合 | 背包开合可通过；代理/快照无双手持/道具/交互请求，视角数值保留但相机保持静止；用户已取消S3，不做暂停转镜头 |
 | 玩家只关闭代理inputEnabled、不暂停时间，再按F | 代理使用bool为false；快照可记录UseQuickbarCurrent意图，不调用Use；未来死亡CG守卫必须丢弃，不能直接吃药 |
-| 玩家两设备同时发同种请求，或在切源冷却中发另一设备请求 | 快照合并/去重；普通兼容bool仍遵循当前源，不能要求所有攻击/视角都合并 |
+| 玩家两设备同时发同种请求，或在切换输入源冷却中发另一设备请求 | 快照合并/去重；普通兼容bool仍遵循当前源，不能要求所有攻击/视角都合并 |
 | 玩家同帧尝试读取快照两次 | 第一次成功，第二次false；过期或Discard后也false |
 
 玩家验证结束后退出Play、恢复timeScale=1/组件启用/代理输入开关，删除临时快照/来源日志，保留自己需要的学习注释；不要保存运行时测试改动。这些测试不是完整背包UI/死亡CG/持械效果验收。

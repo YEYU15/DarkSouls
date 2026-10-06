@@ -3,6 +3,7 @@ using UnityEngine;
 // 这里暂时不需要了，由 FSMOnEnter 的 OnGroundEnter 接手
 public class FSMOnExit : StateMachineBehaviour
 {
+    /// <summary>退出动画状态时，向Animator所在物体及父物体发送的方法名数组。</summary>
     public string[] OnExitMessages = new string[] { "OnJumpExit" };
 
     override public void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)

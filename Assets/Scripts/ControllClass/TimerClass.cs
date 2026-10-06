@@ -8,9 +8,12 @@ public class TimerClass
         RUN,
         FINISHED
     }
+    /// <summary>计时器当前状态：等待、运行或完成。</summary>
     public STATE state;
 
+    /// <summary>本轮计时需要达到的时长，单位为秒。</summary>
     public float duration = 1.0f;
+    /// <summary>本轮计时已经累计的时间，Go调用时清零。</summary>
     private float elapsedTime = 0;
 
     public void Tick()

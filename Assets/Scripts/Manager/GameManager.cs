@@ -2,9 +2,13 @@ using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
+    /// <summary>旧武器初始化及调试按钮操作的武器管理器。</summary>
     public WeaponManager weaponManager;
+    /// <summary>当前有效的GameManager实例，由Awake登记，外部只读。</summary>
     public static GameManager Instance { get; private set; }
+    /// <summary>游戏管理器初始化的武器定义数据库。</summary>
     private DataBase weaponDataBase;
+    /// <summary>游戏管理器创建的武器工厂，使用同一份武器数据库。</summary>
     private WeaponFactory weaponFactory;
 
     void Awake()

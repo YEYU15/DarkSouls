@@ -6,8 +6,11 @@ using UnityEngine;
 /// </summary>
 public class EventCasterManager : MonoBehaviour
 {
+    /// <summary>交互事件的名称，角色控制器据此选择处决、开箱或拉杆流程。</summary>
     public string EventName;
+    /// <summary>这个交互事件是否允许执行；交互流程可以关闭它以阻止重复触发。</summary>
     public bool Active = true;
+    /// <summary>交互对齐位置相对于事件物体的偏移，由角色控制器转换为世界坐标。</summary>
     public Vector3 offset = new Vector3(0, 0, 1.5f);
 
     /// <summary>

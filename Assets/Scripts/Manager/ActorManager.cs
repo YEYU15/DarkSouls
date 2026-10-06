@@ -2,17 +2,27 @@ using UnityEngine;
 
 public class ActorManager : MonoBehaviour
 {
+    /// <summary>同物体的角色控制器，负责动作、移动和背包输入消费。</summary>
     public ActorController actorController;
 
+    /// <summary>角色的战斗判定管理器，通过Bind建立双向引用。</summary>
     [Header("如果空则自动生成")]
     public BattleManager battleManager;
+    /// <summary>角色的武器管理器，通过Bind建立双向引用。</summary>
     public WeaponManager weaponManager;
+    /// <summary>角色的生命值与动画状态管理器，通过Bind建立双向引用。</summary>
     public StateManager stateManager;
+    /// <summary>角色的Timeline播放管理器，通过Bind建立双向引用。</summary>
     public DirectorManager directorManager;
+    /// <summary>角色的交互检测管理器，通过Bind建立双向引用。</summary>
     public InteractionManager interactionManager;
+    /// <summary>玩家背包挂在PlayerModel上，沿用Bind建立双向引用；敌人本批不创建背包。</summary>
+    public InventoryManager inventoryManager;
 
+    /// <summary>右手武器单手持握时使用的动画覆盖控制器。</summary>
     [Header("双持切换")]
     public AnimatorOverrideController OneHand;
+    /// <summary>右手武器双手持握时使用的动画覆盖控制器。</summary>
     public AnimatorOverrideController TwoHands;
 
     void Awake()
@@ -29,6 +39,8 @@ public class ActorManager : MonoBehaviour
         // ActorManager 和 WeaponManager 双向连接
         weaponManager = Bind<WeaponManager>(model);
 
+        if (CompareTag("Player")) inventoryManager = Bind<InventoryManager>(model);
+
         // ActorManager 和 StateManager 双向连接
         stateManager = Bind<StateManager>(gameObject);
 
@@ -43,6 +55,9 @@ public class ActorManager : MonoBehaviour
 
     public void DoAction()
     {
+        // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆或处决。
+        if (inventoryManager != null && (inventoryManager.IsOpen || inventoryManager.LastVisibilityChangeFrame == Time.frameCount)) return;
+
         if (interactionManager.overlapEvents.Count != 0)
         {
             var evt = interactionManager.overlapEvents[0];

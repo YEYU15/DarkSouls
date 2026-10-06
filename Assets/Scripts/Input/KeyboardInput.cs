@@ -6,36 +6,47 @@ using UnityEngine;
 /// </summary>
 public class KeyboardInput : UserInputInterface
 {
+    /// <summary>角色向前移动的键名，默认W。</summary>
     [Header("键盘设置")]
     public string KeyUp = "w";
+    /// <summary>角色向后移动的键名，默认S。</summary>
     public string KeyDown = "s";
+    /// <summary>角色向左移动的键名，默认A。</summary>
     public string KeyLeft = "a";
+    /// <summary>角色向右移动的键名，默认D。</summary>
     public string KeyRight = "d";
 
+    /// <summary>翻滚、奔跑和跳跃共用的按键名称，默认空格，由按键状态机区分操作。</summary>
     public string KeyA = "space";
+    /// <summary>右手攻击的键名，默认鼠标左键；配合左Shift输出重攻击。</summary>
     public string KeyB = "mouse 0";
+    /// <summary>交互修饰键的键名，默认E，用于短按交互和长按随身包。</summary>
     public string KeyC = "e";
+    /// <summary>左手攻击及防御的键名，默认鼠标右键；配合左Shift输出重攻击。</summary>
     public string KeyD = "mouse 1";
 
+    /// <summary>鼠标水平移动转换为视角输入时使用的灵敏度倍率。</summary>
     [Header("鼠标设置")]
     public float MouseSensitivityX = 10.0f;
+    /// <summary>鼠标纵向移动转换为视角输入时使用的灵敏度倍率。</summary>
     public float MouseSensitivityY = 10.0f;
 
+    /// <summary>锁定操作的键名，默认Q。</summary>
     [Header("黑魂键位")]
     public string KeyLockOn = "q";
 
+    /// <summary>翻滚与奔跑共用按键的状态机，也保留当前连续按压跳跃判断。</summary>
     public ButtonClass buttonClassRun = new ButtonClass();
+    /// <summary>锁定按键的状态机，用于产生按下和长按请求。</summary>
     public ButtonClass buttonClassLockOn = new ButtonClass();
 
-    // 新增交互键的 ButtonClass，以及“是否用过组合”“恢复后是否等待松手”两个标记
+    /// <summary>交互按键的状态机，使用真实时间判断短按交互与长按随身包。</summary>
     [Header("交互与随身包（默认长按0.3秒）")]
     public ButtonClass buttonClassAction = new ButtonClass();
 
-    // 本次按住 E 期间是否已经使用过方向键组合（长按随身包）。
-    // 为 true 时，松开 E 不再补发短按交互，避免“长按+方向”后误触发交互。
+    /// <summary>本次按住 E 期间是否已经使用过方向键组合（长按随身包）。 为 true 时，松开 E 不再补发短按交互，避免“长按+方向”后误触发交互。</summary>
     private bool interactionChordUsed;
-    // 组件重新启用后，先等待 E 键松开再允许交互。
-    // 防止重新启用瞬间，上一轮残留的 E 状态被误判为一次新的短按交互。
+    /// <summary>组件重新启用后，先等待 E 键松开再允许交互。 防止重新启用瞬间，上一轮残留的 E 状态被误判为一次新的短按交互。</summary>
     private bool ignoreInteractionUntilRelease;
 
     void Update()
@@ -175,14 +186,19 @@ public class KeyboardInput : UserInputInterface
     }
 
     /// <summary> 
-    /// OnDisable() 会在组件被禁用时调用，比如：打开背包（Tab）,打开菜单,游戏暂停
-    /// 不管什么原因导致组件重新启用，都先等 E 完全松开一次，再恢复正常交互判断。
+    /// 键盘输入源在背包开关或组件停用时取消旧E组合，等待E完全松开一次，再恢复交互判断。
+    /// 打开背包不禁用输入源组件，否则无法继续采集关闭请求。
     /// </summary>
-    private void OnDisable()
+    public override void SuppressInteractionUntilRelease()
     {
         ignoreInteractionUntilRelease = true;
         InteractRequest = false;
         PouchMode = false;
         pouchUse1 = pouchUse2 = pouchUse3 = pouchUse4 = pouchUse5 = pouchUse6 = false;
+    }
+
+    private void OnDisable()
+    {
+        SuppressInteractionUntilRelease();
     }
 }

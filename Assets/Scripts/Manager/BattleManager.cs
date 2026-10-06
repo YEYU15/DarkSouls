@@ -5,8 +5,11 @@ using UnityEngine;
 [RequireComponent(typeof(CapsuleCollider))]
 public class BattleManager : ActorManagerInterface
 {
+    /// <summary>战斗管理器缓存的同物体胶囊碰撞体。</summary>
     private CapsuleCollider defCollider;
+    /// <summary>最近一次攻击朝向判定的结果，不表示攻击动画正在播放。</summary>
     public bool attackValid;
+    /// <summary>最近一次弹反朝向判定的结果，不表示弹反窗口已经开启。</summary>
     public bool counterBackValid;
 
     void Start()

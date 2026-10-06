@@ -2,6 +2,7 @@ using UnityEngine;
 
 public class TriggerController : MonoBehaviour
 {
+    /// <summary>同物体的Animator组件，用于重置指定的动画触发器。</summary>
     private Animator animator;
 
     void Awake()

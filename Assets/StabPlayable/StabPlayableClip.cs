@@ -6,19 +6,16 @@ using UnityEngine.Timeline;
 [Serializable]
 public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
 {
-    // 改这里改的是 template，不是运行时 Behaviour。
-    // CreatePlayable 会克隆 template，运行时用的是 clone，两者是两个对象。
-    // Myfloat 这类普通字段会从 template 拷贝到 clone，所以能生效；
-    // 但 MyCamera 会在 CreatePlayable 里被 ExposedReference.Resolve() 覆盖，所以改这里没用。
+    /// <summary>片段的行为模板；CreatePlayable克隆它得到独立的运行时行为。Myfloat从模板复制，角色与交互物体引用随后由ExposedReference.Resolve解析并覆盖。</summary>
     public StabPlayableBehaviour template = new StabPlayableBehaviour();
 
-    // ExposedReference 用于引用场景对象，必须通过 PlayableDirector.SetReferenceValue 设置 exposedName 的值。
-    // 如果没有设置过，Resolve 会返回 null。
+    /// <summary>ExposedReference 用于引用场景对象，必须通过 PlayableDirector.SetReferenceValue 设置 exposedName 的值。 如果没有设置过，Resolve 会返回 null。</summary>
     public ExposedReference<ActorManager> actorManager;
 
-    // 交互物体版本
+    /// <summary>交互物体版本</summary>
     public ExposedReference<InteractiveObjectController> interactiveObjectController;
 
+    /// <summary>片段声明支持Timeline混合，不保存角色状态。</summary>
     public ClipCaps clipCaps
     {
         get { return ClipCaps.Blending; }

@@ -2,54 +2,74 @@ using UnityEngine;
 
 public class PSInput : UserInputInterface
 {
+    /// <summary>左摇杆水平移动轴在旧Input Manager中的名称。</summary>
     [Header("手柄设置")]
     public string AxisX = "PSLSHorizontal";
+    /// <summary>左摇杆纵向移动轴在旧Input Manager中的名称。</summary>
     public string AxisY = "PSLSVertical";
+    /// <summary>右摇杆水平视角轴在旧Input Manager中的名称。</summary>
     public string AxisJX = "PSRSHorizontal";
+    /// <summary>右摇杆纵向视角轴在旧Input Manager中的名称。</summary>
     public string AxisJY = "PSRSVertical";
+    /// <summary>十字键水平轴的名称，用于检测左右方向的按下。</summary>
     public string AxisDPadX = "PSDPadHorizontal";
+    /// <summary>十字键纵向轴的名称，用于检测上下方向的按下。</summary>
     public string AxisDPadY = "PSDPadVertical";
+    /// <summary>方框键在旧Input Manager中的按钮名，当前用于请求使用主栏道具。</summary>
     public string Square = "Square";
+    /// <summary>叉号键的按钮名，当前由按键状态机区分翻滚、奔跑和跳跃。</summary>
     public string Cross = "Cross";
+    /// <summary>圆圈键的按钮名；当前跳跃尚未迁移到这个按钮。</summary>
     public string Circle = "Circle";
+    /// <summary>三角键的按钮名，用于短按交互、长按随身包及与R1组合请求双手持。</summary>
     public string Triangle = "Triangle";
+    /// <summary>右肩键的按钮名，用于右手轻击及与Triangle组合请求双手持。</summary>
     public string R1 = "R1";
+    /// <summary>右扳机的按钮名，当前输出右手重攻击输入。</summary>
     public string R2 = "R2";
+    /// <summary>右摇杆按下的按钮名，用于锁定及锁定键长按判断。</summary>
     public string R3 = "R3";
+    /// <summary>左肩键的按钮名，当前输出左手轻击和持续防御输入。</summary>
     public string L1 = "L1";
+    /// <summary>左扳机的按钮名，当前输出左手重攻击输入。</summary>
     public string L2 = "L2";
+    /// <summary>左摇杆按下的按钮名，当前没有读取这个按钮。</summary>
     public string L3 = "L3";
 
+    /// <summary>输入源按项目现有PS原生编号映射，默认用JoystickButton9读取Options；玩家可在Inspector校准实机编号。</summary>
     [Header("背包开合按键（PS手柄Options）")]
-    // 输入源按项目现有PS原生编号映射，默认用JoystickButton9读取Options；玩家可在Inspector校准实机编号。
     public KeyCode InventoryToggleKey = KeyCode.JoystickButton9;
 
 
+    /// <summary>Cross按钮的状态机，用于区分短按、长按和连续按压。</summary>
     public ButtonClass buttonClassRun = new ButtonClass();
+    /// <summary>R3按钮的状态机，用于产生锁定按下和长按请求。</summary>
     public ButtonClass buttonClassLockOn = new ButtonClass();
 
+    /// <summary>Triangle按钮的状态机，使用真实时间判断短按交互与长按随身包。</summary>
     [Header("交互与随身包（默认长按0.3秒）")]
     public ButtonClass buttonClassAction = new ButtonClass();
-    // 输入源记录本轮Triangle按压是否参与过方向组合、随身包模式或与R1的组合尝试。
-    // 玩家松开Triangle时，输入源若发现该标记为true，就不补发短按交互；下一次新按Triangle时重置。
+    /// <summary>输入源记录本轮Triangle按压是否参与过方向组合、随身包模式或与R1的组合尝试。 玩家松开Triangle时，输入源若发现该标记为true，就不补发短按交互；下一次新按Triangle时重置。</summary>
     private bool interactionChordUsed;
 
-    // 输入源组件停用时将该标记设为true；组件重新启用后，输入源先忽略旧Triangle按压的交互、随身包和双手持请求。
-    // 玩家松开Triangle后，输入源解除忽略；这次松开也不发交互，下一轮新按压才正常处理。
+    /// <summary>输入源组件停用时将该标记设为true；组件重新启用后，输入源先忽略旧Triangle按压的交互、随身包和双手持请求。 玩家松开Triangle后，输入源解除忽略；这次松开也不发交互，下一轮新按压才正常处理。</summary>
     private bool ignoreInteractionUntilRelease;
 
-    // 输入源记录本轮Triangle按压是否已经产生过双手持请求；该标记不表示装备系统已经完成切换。
-    // 输入源据此禁止本轮后续随身包模式；释放交互由上面的interactionChordUsed阻止，下一次新按Triangle时重置。
+    /// <summary>输入源记录本轮Triangle按压是否已经产生过双手持请求；该标记不表示装备系统已经完成切换。 输入源据此禁止本轮后续随身包模式；释放交互由上面的interactionChordUsed阻止，下一次新按Triangle时重置。</summary>
     private bool twoHandChordUsed;
 
-    // 十字键在当前项目中是轴，不是四个独立Button；记录原始方向，自己判断按下沿。
+    /// <summary>十字键在当前项目中是轴，不是四个独立Button；记录原始方向，自己判断按下沿。</summary>
     private const float DPadPressThreshold = 0.5f;
+    /// <summary>上一帧十字键是否处于向左状态，用于检测本帧新按下。</summary>
     private bool previousDPadLeft;
+    /// <summary>上一帧十字键是否处于向右状态，用于检测本帧新按下。</summary>
     private bool previousDPadRight;
+    /// <summary>上一帧十字键是否处于向上状态，用于检测本帧新按下。</summary>
     private bool previousDPadUp;
+    /// <summary>上一帧十字键是否处于向下状态，用于检测本帧新按下。</summary>
     private bool previousDPadDown;
 
-    // 手柄使用右摇杆切换锁定目标
+    /// <summary>手柄使用右摇杆切换锁定目标</summary>
     public override bool UseRightStickLockSwitch => true;
 
     void Update()
@@ -210,13 +230,19 @@ public class PSInput : UserInputInterface
     }
 
     /// <summary>停用后等待Triangle松开再接受新交互，不保留旧模式或随身包请求。</summary>
-    private void OnDisable()
+    /// <summary>手柄输入源取消本轮Triangle组合，等待Triangle松开；不修改按键状态机的计时规则。</summary>
+    public override void SuppressInteractionUntilRelease()
     {
         ignoreInteractionUntilRelease = true;
         InteractRequest = false;
         PouchMode = false;
         pouchUse1 = pouchUse2 = pouchUse3 = pouchUse4 = pouchUse5 = pouchUse6 = false;
         ToggleTwoHandRequest = false;
+    }
+
+    private void OnDisable()
+    {
+        SuppressInteractionUntilRelease();
         InventoryToggleRequest = InventoryOpenRequested = InventoryCloseRequested = false;
     }
 }

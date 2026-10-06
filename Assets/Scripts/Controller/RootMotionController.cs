@@ -13,6 +13,7 @@ using UnityEngine;
 /// </summary>
 public class RootMotionController : MonoBehaviour
 {
+    /// <summary>同物体的Animator组件，用于读取动画根运动位移并向父物体转交。</summary>
     private Animator animator;
 
     void Awake()

@@ -5,7 +5,9 @@ using System.IO;
 [InitializeOnLoad]
 public class AutoCompileInBackground
 {
+    /// <summary>编辑器记录脚本文件是否发生变化；更新回调发现这个标记后触发资源刷新。</summary>
     private static bool needsCompile = false;
+    /// <summary>编辑器监听Assets目录下C#脚本变化的文件监视器。</summary>
     private static FileSystemWatcher watcher;
 
     static AutoCompileInBackground()

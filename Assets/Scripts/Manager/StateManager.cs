@@ -3,39 +3,51 @@ using UnityEngine.UIElements.Experimental;
 
 public class StateManager : ActorManagerInterface
 {
+    /// <summary>最大生命值</summary>
     [Header("Health / 生命值设定")]
-    public float MaxHP = 15.0f; // 最大生命值
-    public float HP = 15.0f;    // 当前生命值
+    public float MaxHP = 15.0f; 
+    /// <summary>当前生命值</summary>
+    public float HP = 15.0f;    
+    /// <summary>角色状态管理器保存的基础攻击力数值，不是武器模型上的WeaponData.ATK。</summary>
     public float ATK = 10.0f;
 
+    /// <summary>角色当前是否处于Ground动画状态，由Update同步。</summary>
     [Header("Basic States / 基础人物状态")]
     public bool IsGround;
+    /// <summary>角色当前是否处于Jump动画状态，由Update同步。</summary>
     public bool IsJump;
+    /// <summary>预留的下落状态字段；当前Update没有同步它，不作为背包打开守卫。</summary>
     public bool IsFall;
+    /// <summary>角色当前是否处于Roll动画状态，由Update同步。</summary>
     public bool IsRoll;
+    /// <summary>角色当前是否处于BackJump动画状态，由Update同步。</summary>
     public bool IsBackJump;
+    /// <summary>角色当前动画是否带左手或右手攻击标签，由Update同步。</summary>
     public bool IsAttack;
+    /// <summary>角色当前是否处于OnHit受击动画状态，由Update同步。</summary>
     public bool IsOnHit;
+    /// <summary>角色当前是否处于Die死亡动画状态，由Update同步。</summary>
     public bool IsDie;
+    /// <summary>角色当前是否允许防御且正在播放防御层的Defense动画。</summary>
     public bool IsDefense;
     // --- 弹反（盾反）相关基础状态 ---
-    // 是否正在播放弹反动画（包含前摇、判定、后摇）
+    /// <summary>是否正在播放弹反动画（包含前摇、判定、后摇）</summary>
     public bool IsCounterBack;
-    // 弹反判定窗口是否开启
+    /// <summary>弹反判定窗口是否开启</summary>
     public bool IsCounterBackEnable;
 
-    /// 举盾防御时受到攻击的特殊状态（防住攻击后的硬直/后退）
+    /// <summary>举盾防御时受到攻击的特殊状态（防住攻击后的硬直/后退）。</summary>
     public bool IsBlock;
 
+    /// <summary>当前是否允许角色进行防御操作</summary>
     [Header("Composite States / 复合状态")]
-    // 当前是否允许角色进行防御操作
     public bool IsAllowDefense;
-    // 无敌帧 
+    /// <summary>无敌帧</summary>
     public bool IsInvincible;
 
-    // 处于有效弹反判定帧内（此时如果受击，则判定为完美弹反敌人）
+    /// <summary>处于有效弹反判定帧内（此时如果受击，则判定为完美弹反敌人）</summary>
     public bool IsCounterBackSuccess;
-    // 处于弹反动作中，但不在有效判定帧内
+    /// <summary>处于弹反动作中，但不在有效判定帧内</summary>
     public bool IsCounterBackFailure;
 
     void Start()

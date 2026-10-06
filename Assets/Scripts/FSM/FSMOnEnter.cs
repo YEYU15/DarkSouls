@@ -4,7 +4,7 @@ using UnityEngine;
 // 挂载于 animator 的 Roll 状态上，进入该状态时会调用 OnRollEnter
 public class FSMOnEnter : StateMachineBehaviour
 {
-    // 这里不同模块初始化的内容不同
+    /// <summary>这里不同模块初始化的内容不同</summary>
     public string[] OnEnterMessages = new string[] { "OnJumpEnter" };
     override public void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {

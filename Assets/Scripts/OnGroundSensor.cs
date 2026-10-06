@@ -62,16 +62,19 @@ using UnityEngine;
 /// </summary>
 public class OnGroundSensor : MonoBehaviour
 {
+    /// <summary>角色的物理胶囊体；地面传感器读取它的半径和高度。</summary>
     [Tooltip("角色的物理胶囊体，用于同步获取检测半径和高度")]
     public CapsuleCollider playerCollider;
 
+    /// <summary>地面检测胶囊体的向下偏移量，用于提高贴地检测的容错。</summary>
     [Tooltip("向下偏移量，建议值 0.1~0.2。用于把检测器深插进地下，解决下坡悬空和贴地判定狂闪的问题")]
     public float offset = 0.1f;
 
-    // 隐形检测胶囊体的底部球心和顶部球心
+    /// <summary>地面检测胶囊体的底部球心，使用世界坐标。</summary>
     private Vector3 point1;
+    /// <summary>地面检测胶囊体的顶部球心，使用世界坐标。</summary>
     private Vector3 point2;
-    // 检测胶囊体的实际半径
+    /// <summary>检测胶囊体的实际半径</summary>
     private float radius;
 
     void Awake()

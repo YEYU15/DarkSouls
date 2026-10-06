@@ -19,6 +19,10 @@
 
 ## 附件清单（上传给审查 AI 的文件）
 
+当前S6a仅提前实现碰撞体空手保护：WeaponEnable/WeaponDisable跳过空碰撞体，UnloadWeapon先关闭伤害、清引用、再Destroy子模型；完整换装事务、空手攻击资格、武器事件、初始化登记和旧GUI统一未接。审查时区分前置保护与整个S6完成，S5b实际运行仍待用户验证，详见阶段任务§40–41。
+
+后续S6a-1已准备Shield资源、资源名和默认测试ATK=5，WeaponFactory新增配置检查并让两个创建重载先验证、关闭新伤害、复用已有WeaponData；GameManager新增只读检查菜单。完整库存换装事务/初始化登记/旧GUI统一仍未接，不把资源准备当作装备完成。S5b用户改Layer为Caster后反馈基础拾取正常，其他验收未逐项确认；以阶段任务§40–42和实际代码为准。
+
 **必传**：
 
 1. `Docs/背包系统/开发/背包系统_PLAN.md`（审查对象）
@@ -98,6 +102,8 @@ Assets/StabPlayable/StabPlayableClip.cs
 
 ## A2. 与架构文档的一致性
 
+核对S5b前插入的攻击输入修复：OnAttack1HandAEnter不再关闭PI.inputEnabled，只清普通走路速度；IsInAttackState直接读当前及过渡目标AttackTagL/R，限制其他动作和交互，原ResetTrigger事件/Animator过渡不改。不能把inputEnabled=true误当作所有玩法消费都允许，也不能把保留根运动代码路径写成原生根运动已通过；实现与验证见阶段任务§39，S5b拾取代码现已接入，Prefab配置/Unity实际运行/学习仍待用户完成（§40）。
+
 核对当前枚举OpenInventory（位0，Tab/Options开合）和CloseInventory（位1，Esc只关闭），以及来源属性InventoryOpenRequested（原InventoryToggleRequested）与InventoryCloseRequested；聚合字段InventoryToggleRequest不变。不要把改名误判为“开合改为只打开”，也不要把请求bool当背包是否打开的状态。
 以`Docs/项目/项目脚本架构文档.md`（R4版）为现有架构事实基准，核对PLAN架构陈述：
 - PLAN §0「现状事实核查」的每一条，是否与架构文档一致；
@@ -120,7 +126,7 @@ Assets/StabPlayable/StabPlayableClip.cs
 - 是否引入了 PRD 之外的功能；是否写了实现代码（禁区违规）。
 
 # 重点抽查（每条都要给出明确结论）
-1. PLAN §0 的 5 条"代码事实"（F1`DoAction` 只取 `overlapEvents[0]`、F2 无体力系统、F3 手柄 InteractRequest 绑 Triangle、F4 `WeaponData` 无 weight、F5 输入链 1 帧延迟）是否属实；
+1. PLAN §0的5条代码事实是否与当前实现对齐：F1区分旧DoAction首元素基线与S5a/S5b有效目标扫描，当前Pickup字段/最近对象/AddItem及成功清理代码已接；Prefab配置和原生运行仍待验证。F2无体力系统、F3手柄InteractRequest来自Triangle、F4 WeaponData无weight、F5输入链1帧延迟，不把旧基线当作当前事实；
 2. 当前CanOpenInventory完整守卫和独立Close路径能否覆盖 AC-ED-01..04？**举出反例场景**（存在某状态既允许开背包、又应被拒绝，或反之）；
 3. `DoAction` 优先级重构后，`StabFront`/`OpenBox`/`LeverUp` 三个分支的行为是否逐字保留（AC-INT-02/03 回归）？"取首个 Active 事件"的扫描逻辑是否与现有 `evt.Active` 闸门语义一致；
 4. 相机保持现状，用户已取消S3迁移：
@@ -131,7 +137,7 @@ Assets/StabPlayable/StabPlayableClip.cs
 6. S6 是否真的实现了"Equip/Swap 永不因背包满拒绝"（结合"容量无限"前提，指出该约束在实际代码里是否退化为无意义校验）；
 7. **隐藏工作量**：PLAN 是否有"已解决"但实际需要新增资产或编辑器配置的项（如 Timeline 的 `rewardItem` 绑定、Input Manager 新增按键条目、Sword 的 `EquipmentData.asset`）？逐项列出并评估是否已在阶段任务中体现；
 8. **`OpenBox`/`LeverUp` 的角色目标分支未接通**（架构文档明确：代码里虽按 `evt.actorManager != null` 算了目标位置/朝向，但始终把 `evt.interactiveObjectController` 传给 `InteractiveObjectController` 重载）：PLAN 重构 `DoAction` 优先级分流时，是否会把这条**未接通的角色分支**误当作"既有可用能力"而依赖它？优先级扫描遇到"挂在敌人身上的 OpenBox/LeverUp 事件"时的行为，PLAN 是否定义清楚（现有代码会传 null 目标）；
-9. PLAN §0 的 F1（`DoAction` 只取 `overlapEvents[0]`）与架构文档 §5.4/§4.5 的描述是否一致？架构文档同时指出 `StabFront` **不校验朝向**、`OpenBox`/`LeverUp` 校验 90°——PLAN 的优先级重构是否保持了这一差异（不能统一加校验或统一去掉）；
+9. PLAN §0的F1当前有效目标/优先级扫描与架构文档是否一致？StabFront不校验朝向、OpenBox/LeverUp校验90°，前三类成功流程和同类顺序仍保留；Pickup最低优先级并选最近，同距离保留列表顺序，基础无效配置跳过，选中后AddItem失败不执行其他目标。核对添加期间暂时Active=false防通知重入、失败恢复、成功移列表/隐藏事件物体；不要把S5b代码/离线完成当作Prefab、原生Trigger、设备或Play验收通过；
 10. PLAN 是否遗漏了架构文档登记、但会被背包系统触及的既有约束（例：`IsFall` 为未接入保留字段、`FSMClearSignals` 不发送跨层消息、`LockUnLockActorController` 只设 Animator `Lock` 参数而不直接锁 `inputEnabled`）——特别是最后一条：PLAN 的暂停时序若假设 Timeline 锁输入＝直接改 `inputEnabled`，即为错误。
 11. 核对S2b-3/S2c：可配置Options默认JoystickButton9，实机未验；组合轻击/释放交互/模式优先级；两个输入源开合去重及Esc来源；快照Frame/不可变/一次领取/过期/替换/丢弃/领时再过滤；暂停采集标记防同帧恢复。兼容PI字段与快照不能重复消费。S4a Open/Close消费已接，ToggleTwoHand/Use与完整死亡/CG缓冲仍未接，不把离线结果标原生验收。
 12. 左右手均可装武器/盾牌是否贯穿数据兼容、工厂/资产、回滚、空手保护、事件与计重；是否把“工厂有L/R参数”误当成右手盾/左手武器战斗能力已完成。

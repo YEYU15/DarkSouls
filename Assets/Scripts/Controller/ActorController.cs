@@ -114,10 +114,12 @@ public class ActorController : MonoBehaviour
         if (CompareTag("Player"))
         {
             UpdateLockOn();
-            UpdateCombatActions();
+            // 角色控制器记录本帧是否提交轻攻击，只用于防止同帧启动交互，不保存连段请求。
+            bool lightAttackSubmitted = UpdateCombatActions();
 
             // 角色控制器收到交互请求后，沿用现有OnAction事件分发；该事件名称和处理逻辑不变。
-            if (PI.InteractRequest)
+            // 本帧刚提交轻攻击但Animator尚未进入攻击状态：角色控制器也不同时提交交互。
+            if (PI.InteractRequest && !lightAttackSubmitted)
             {
                 OnAction.Invoke();
             }
@@ -239,10 +241,18 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 更新动画的 Forward / Right 参数，区分锁定与非锁定状态
+    /// 更新走跑动画参数；攻击及其过渡期间保持Forward/Right为零，其余时候区分锁定与非锁定状态。
     /// </summary>
     private void UpdateAnimatorMovement()
     {
+        // 角色正在攻击或过渡到攻击：方向输入只用于转向，不推动走跑动画。
+        if (IsInAttackState())
+        {
+            animator.SetFloat("Forward", 0);
+            animator.SetFloat("Right", 0);
+            return;
+        }
+
         if (cameraController.LockState == false)
         {
             // 非锁定状态：Forward 表示移动速度大小，Right 保持为 0
@@ -262,23 +272,31 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 处理战斗动作输入：翻滚、跳跃、攻击、防御（仅玩家使用）
+    /// 处理玩家战斗输入；攻击期间只接受后续轻攻击，不执行跳跃、翻滚、重攻击、弹反或防御。
+    /// 返回本帧是否已提交轻攻击，供Update阻止同帧交互；这个结果不保存到下一帧。
     /// </summary>
-    private void UpdateCombatActions()
+    private bool UpdateCombatActions()
     {
-        if (PI.roll && CheckState("Ground"))
+        // 角色控制器直接读当前动画和过渡目标，避免Ground刚开始过渡到攻击时仍执行其他动作。
+        bool isAttacking = IsInAttackState();
+        bool lightAttackSubmitted = false;
+
+        if (!isAttacking && PI.roll && CheckState("Ground"))
         {
             animator.SetTrigger("Roll");
             canAttack = false;
         }
 
-        if (PI.jump)
+        if (!isAttacking && PI.jump)
         {
             animator.SetTrigger("Jump");
             canAttack = false;
         }
 
-        if ((PI.LB || PI.RB) && (CheckState("Ground") || CheckStateTag("AttackTagR") || CheckStateTag("AttackTagL")) && canAttack)
+        // 普通输入允许且游戏未暂停：角色可以从地面起手，或在攻击期间提交后续轻攻击。
+        // 动画事件仍会清除提前输入的Attack；这里不保存另一份连段缓冲。
+        if (PI.inputEnabled && Time.timeScale > 0 && !animator.GetBool("Lock") && (PI.LB || PI.RB) &&
+            (CheckState("Ground") || isAttacking) && canAttack)
         {
             // 判断左右手攻击
             // 在 ABC 攻击的转换中也要设置一遍, 否则会导致按 L1 后按 R1, 仍然进行左手攻击
@@ -288,16 +306,19 @@ public class ActorController : MonoBehaviour
                 {
                     animator.SetBool("L1R0", true);
                     animator.SetTrigger("Attack");
+                    lightAttackSubmitted = true;
                 }
             }
             else
             {
                 animator.SetBool("L1R0", false);
                 animator.SetTrigger("Attack");
+                lightAttackSubmitted = true;
             }
         }
 
-        if ((PI.LT || PI.RT) && CheckState("Ground") || CheckStateTag("AttackTagR") || CheckStateTag("AttackTagL") && canAttack)
+        // 角色攻击期间不执行扳机动作；地面状态继续沿用原弹反入口，右手重攻击仍未实现。
+        if (!isAttacking && (PI.LT || PI.RT) && CheckState("Ground"))
         {
             if (PI.LT)
             {
@@ -316,7 +337,7 @@ public class ActorController : MonoBehaviour
             }
         }
 
-        if ((CheckState("Ground") || CheckState("Block")) && leftIsShield == true)
+        if (!isAttacking && (CheckState("Ground") || CheckState("Block")) && leftIsShield == true)
         {
             // 不能写在 if 里面, 否则 Defense 将一直为 true, 导致下一次举盾时没有任何动画过渡
             animator.SetBool("Defense", PI.defense);
@@ -333,6 +354,8 @@ public class ActorController : MonoBehaviour
         {
             animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
         }
+
+        return lightAttackSubmitted;
     }
 
     /// <summary>
@@ -374,10 +397,17 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 计算最终的移动速度向量；在 isMovementLocked 为 true 时保持现有速度，避免动画/物理接管期间被输入覆盖
+    /// 攻击及其过渡期间清零普通走路速度，不影响攻击推力或根运动；其他移动锁仍保持原有速度。
     /// </summary>
     private void UpdateMovementVelocity()
     {
+        // 角色攻击期间仍读取方向来转向，但不把方向输入转换成普通走路速度。
+        if (IsInAttackState())
+        {
+            moveSpeedVector = Vector3.zero;
+            return;
+        }
+
         // 只有当角色未被锁定时，才允许玩家输入实时改变速度
         if (isMovementLocked == false)
         {
@@ -411,6 +441,25 @@ public class ActorController : MonoBehaviour
     {
         int layerIndex = animator.GetLayerIndex(layerName);
         return animator.GetCurrentAnimatorStateInfo(layerIndex).IsTag(tagName);
+    }
+
+    /// <summary>
+    /// 判断Base Layer当前状态或正在过渡到的状态是否带AttackTagR/AttackTagL标签。
+    /// 角色控制器与交互入口共用这个判断，不保存另一份攻击状态；Animator或Base Layer缺失时返回false。
+    /// </summary>
+    public bool IsInAttackState()
+    {
+        if (animator == null) return false;
+        int baseLayer = animator.GetLayerIndex("Base Layer");
+        if (baseLayer < 0) return false;
+
+        AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(baseLayer);
+        if (current.IsTag("AttackTagR") || current.IsTag("AttackTagL")) return true;
+
+        // 角色尚在Ground或另一状态，但已开始过渡到攻击：角色控制器也按攻击规则限制走路和其他动作。
+        if (!animator.IsInTransition(baseLayer)) return false;
+        AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(baseLayer);
+        return next.IsTag("AttackTagR") || next.IsTag("AttackTagL");
     }
 
     // Message 处理模块
@@ -483,10 +532,11 @@ public class ActorController : MonoBehaviour
         isMovementLocked = true;
     }
 
+    /// <summary>攻击开始时立即停止普通走路速度；不关闭输入，保留方向转向和后续轻攻击，连段节奏仍由动画事件控制。</summary>
     public void OnAttack1HandAEnter()
     {
-        PI.inputEnabled = false;
-        // isMovementLocked = true;
+        // 角色不能带着攻击前的走路速度滑行；攻击推力和根运动另行保留。
+        moveSpeedVector = Vector3.zero;
     }
 
     // 删除 Attack 层后需要在 Ground 的 ClearSignals 中增加清除 Attack 信号, 避免累计

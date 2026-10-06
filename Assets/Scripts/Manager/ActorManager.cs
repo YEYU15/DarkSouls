@@ -53,69 +53,106 @@ public class ActorManager : MonoBehaviour
         actorController.OnAction += DoAction;
     }
 
+    /// <summary>
+    /// 背包关闭且本帧没有开关背包、角色没有攻击或过渡到攻击、Timeline未播放时，执行范围内优先级最高的有效交互事件。
+    /// 处决不检查朝向；开箱和拉杆仍检查90度朝向并对齐玩家；拾取直接调用库存添加，不播放Timeline。
+    /// 选中目标后失败，不改执行低优先级事件；拾取成功后关闭事件、移出列表并隐藏拾取物。
+    /// </summary>
     public void DoAction()
     {
         // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆或处决。
         if (inventoryManager != null && (inventoryManager.IsOpen || inventoryManager.LastVisibilityChangeFrame == Time.frameCount)) return;
 
-        if (interactionManager.overlapEvents.Count != 0)
+        // 角色攻击期间仍能读取方向和轻攻击，但不能同时处决、开箱、拉杆或拾取。
+        // 所有DoAction调用共用这个守卫，不只依赖角色控制器的按键入口。
+        if (actorController != null && actorController.IsInAttackState()) return;
+
+        // 交互或Timeline引用未就绪、Timeline正在播放：角色管理器不开始另一段交互。
+        if (interactionManager == null || directorManager == null || directorManager.IsPlaying()) return;
+
+        // 交互管理器先选择一个有效目标；角色管理器只执行这个目标，不按列表进入顺序跨类型选择。
+        EventCasterManager evt = interactionManager.FindHighestPriorityEvent();
+        if (evt == null) return;
+
+        if (evt.EventName == "StabFront")
         {
-            var evt = interactionManager.overlapEvents[0];
-            if (evt.Active == true && directorManager.IsPlaying() == false)
+            // 处决沿用原规则：角色管理器不检查朝向，也不在这里把事件的Active设为false。
+            directorManager.PlayTimeline("StabTimeline", this, evt.actorManager);
+        }
+        else if (evt.EventName == "OpenBox")
+        {
+            GameObject targetObj = evt.interactiveObjectController.gameObject;
+
+            // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向, 需要重点注意!!!!!
+            if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
             {
-                if (evt.EventName == "StabFront")
-                {
-                    directorManager.PlayTimeline("StabTimeline", this, evt.actorManager);
-                }
-                else if (evt.EventName == "OpenBox")
-                {
-                    // 判断目标是角色还是交互物体
-                    GameObject targetObj = evt.actorManager != null
-                        ? evt.actorManager.gameObject
-                        : evt.interactiveObjectController.gameObject;
+                evt.Active = false;
 
-                    // 判断人物朝向能否开箱, 这个角度是 actorManager 的方向, 不是箱子的方向, 需要重点注意!!!!!
-                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
-                    {
-                        evt.Active = false;
+                // 把玩家移动到箱子正前方
+                Transform targetTransform = evt.interactiveObjectController.transform;
+                transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
 
-                        // 把玩家移动到箱子正前方
-                        Transform targetTransform = evt.actorManager != null
-                            ? evt.actorManager.transform
-                            : evt.interactiveObjectController.transform;
-                        transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
+                // 让玩家正面朝向箱子
+                actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
 
-                        // 让玩家正面朝向箱子
-                        actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
-
-                        directorManager.PlayTimeline("OpenBox", this, evt.interactiveObjectController);
-                    }
-                }
-                else if (evt.EventName == "LeverUp")
-                {
-                    // 判断目标是角色还是交互物体
-                    GameObject targetObj = evt.actorManager != null
-                        ? evt.actorManager.gameObject
-                        : evt.interactiveObjectController.gameObject;
-
-                    // 判断人物朝向能否拉杆, 这个角度是 actorManager 的方向, 不是拉杆的方向
-                    if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
-                    {
-                        evt.Active = false;
-
-                        // 把玩家移动到拉杆正前方
-                        Transform targetTransform = evt.actorManager != null
-                            ? evt.actorManager.transform
-                            : evt.interactiveObjectController.transform;
-                        transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
-
-                        // 让玩家正面朝向拉杆
-                        actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
-
-                        directorManager.PlayTimeline("LeverUp", this, evt.interactiveObjectController);
-                    }
-                }
+                directorManager.PlayTimeline("OpenBox", this, evt.interactiveObjectController);
             }
+        }
+        else if (evt.EventName == "LeverUp")
+        {
+            GameObject targetObj = evt.interactiveObjectController.gameObject;
+
+            // 判断人物朝向能否拉杆, 这个角度是 actorManager 的方向, 不是拉杆的方向
+            if (battleManager.CalculateCounterBackValid(actorController.PlayerModel, targetObj, 90))
+            {
+                evt.Active = false;
+
+                // 把玩家移动到拉杆正前方
+                Transform targetTransform = evt.interactiveObjectController.transform;
+                transform.position = targetTransform.position + targetTransform.TransformVector(evt.offset);
+
+                // 让玩家正面朝向拉杆
+                actorController.PlayerModel.transform.LookAt(targetObj.transform, Vector3.up);
+
+                directorManager.PlayTimeline("LeverUp", this, evt.interactiveObjectController);
+            }
+        }
+        else if (evt.EventName == "Pickup")
+        {
+            // 玩家背包和普通输入必须可用；外部暂停、死亡或Animator锁定时不拾取。
+            if (!CompareTag("Player") || inventoryManager == null || !inventoryManager.isActiveAndEnabled ||
+                actorController == null || !actorController.isActiveAndEnabled || actorController.IsDead ||
+                actorController.PI == null || !actorController.PI.isActiveAndEnabled || !actorController.PI.inputEnabled ||
+                Time.timeScale <= 0 || actorController.animator == null || actorController.animator.GetBool("Lock")) return;
+
+            GameObject pickupObject = evt.gameObject;
+            // 角色管理器记住当前列表，避免库存监听者改变绑定后找不到本次需要移除的事件。
+            var pickupEvents = interactionManager.overlapEvents;
+            int added = 0;
+            // AddItem返回前会通过NotifyChanges执行库存变化的监听方法；当前面板监听只刷新画面，不会再次拾取。
+            // 例如以后某个监听方法又调用DoAction：本次添加还没返回，它就可能再次选择同一个拾取物。
+            // 角色管理器先临时设置Active=false，让这个事件不能再次被选中；这一步不会隐藏场景物体。
+            evt.Active = false;
+            try
+            {
+                added = inventoryManager.AddItem(evt.pickupItem, evt.pickupCount);
+            }
+            finally
+            {
+                // finally在添加成功、返回0或抛异常时都会执行；成功时added大于0，不恢复Active。
+                // 例如库存已有某itemId的堆叠上限99，拾取物同编号却配置为10：AddItem拒绝添加，返回0。
+                // 又如库存正在通知一次添加的监听方法，假如某个监听方法又触发拾取：第二次AddItem会被库存拒绝，返回0。
+                // 添加未正常返回时added仍是初始值0；事件还存在时，角色管理器恢复Active，让下一次请求可以重试。
+                if (added == 0 && evt != null) evt.Active = true;
+            }
+
+            // 添加返回0：角色管理器结束本次拾取，事件已恢复为可交互，不移出列表、不隐藏物体。
+            if (added == 0) return;
+
+            // 添加成功：角色管理器主动移出事件，不依赖物体隐藏后是否收到OnTriggerExit。
+            pickupEvents?.Remove(evt);
+            // 监听者可能已经销毁拾取物；角色管理器只隐藏仍存在的事件物体及其子物体。
+            if (pickupObject != null) pickupObject.SetActive(false);
         }
     }
 

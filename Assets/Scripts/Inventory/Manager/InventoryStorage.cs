@@ -19,7 +19,11 @@ public sealed class InventoryStorage
 
     /// <summary>库存保存所有背包格子；readonly限制列表引用不能重新赋值，但仍允许添加、删除格子和修改格子内容。</summary>
     private readonly List<InventorySlot> _slots = new List<InventorySlot>();
-    /// <summary>添加、扣除、锁定和移动共用保护，包含事件通知期间；不是线程锁。</summary>
+    /// <summary>
+    /// 库存一次添加、扣除、锁定或移动尚未结束时为true，包含NotifyChanges执行监听方法的期间。
+    /// 例如添加材料A后正在通知监听方法，监听方法又要求添加材料B：库存拒绝第二次修改，第一次结束后才恢复为false。
+    /// 这是防止方法执行期间再次修改同一库存的标记，不是线程锁，也不要求等待下一帧。
+    /// </summary>
     private bool _isMutating;
 
     /// <summary>
@@ -90,13 +94,15 @@ public sealed class InventoryStorage
     /// </summary>
     public int AddItem(ItemData item, int count)
     {
-        // 正在添加/扣除或通知中、数量不是正数、或物品不被接受时，直接拒绝，返回0。
+        // 第一次库存修改尚未结束，或数量/物品定义无效：库存拒绝本次添加，返回0。
+        // 例如AddItem(A)调用NotifyChanges，监听方法又调用AddItem(B)：此时_isMutating仍为true，B不会被加入。
+        // 第一次调用结束后finally会清除标记；玩家之后正常拾取B，不会因这个标记被拒绝。
         if (_isMutating || count <= 0 || !CanAccept(item))
         {
             return 0;
         }
 
-        // 设置重入标志，并用finally保证任何情况下都会复位。
+        // 库存标记本次添加尚未结束；添加和NotifyChanges全部执行完后，finally才清除标记。
         _isMutating = true;
         try
         {

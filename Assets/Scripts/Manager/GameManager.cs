@@ -67,6 +67,23 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    /// <summary>Play模式检查四件现有手部模型资源；只输出配置检查结果，不创建模型、不修改当前装备或库存。</summary>
+    [ContextMenu("检查武器资源")]
+    public void CheckWeaponResources()
+    {
+        if (!Application.isPlaying || weaponFactory == null)
+        {
+            Debug.LogWarning("武器资源检查未执行：请进入Play模式，等待GameManager完成初始化。", this);
+            return;
+        }
+
+        foreach (string weaponName in new[] { "Sword", "Falchion", "Mace", "Shield" })
+            Debug.Log(weaponName + "资源是否可创建：" + weaponFactory.CanCreateWeapon(weaponName), this);
+
+        // 不存在的资源应返回false，检查方法不应创建残留物体或抛出空引用异常。
+        Debug.Log("MissingWeapon_Test资源是否可创建（预期False）：" + weaponFactory.CanCreateWeapon("MissingWeapon_Test"), this);
+    }
+
     private void InitWeaponDataBase()
     {
         weaponDataBase = new DataBase();

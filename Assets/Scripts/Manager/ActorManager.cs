@@ -125,34 +125,14 @@ public class ActorManager : MonoBehaviour
                 actorController.PI == null || !actorController.PI.isActiveAndEnabled || !actorController.PI.inputEnabled ||
                 Time.timeScale <= 0 || actorController.animator == null || actorController.animator.GetBool("Lock")) return;
 
-            GameObject pickupObject = evt.gameObject;
-            // 角色管理器记住当前列表，避免库存监听者改变绑定后找不到本次需要移除的事件。
-            var pickupEvents = interactionManager.overlapEvents;
-            int added = 0;
-            // AddItem返回前会通过NotifyChanges执行库存变化的监听方法；当前面板监听只刷新画面，不会再次拾取。
-            // 例如以后某个监听方法又调用DoAction：本次添加还没返回，它就可能再次选择同一个拾取物。
-            // 角色管理器先临时设置Active=false，让这个事件不能再次被选中；这一步不会隐藏场景物体。
-            evt.Active = false;
-            try
-            {
-                added = inventoryManager.AddItem(evt.pickupItem, evt.pickupCount);
-            }
-            finally
-            {
-                // finally在添加成功、返回0或抛异常时都会执行；成功时added大于0，不恢复Active。
-                // 例如库存已有某itemId的堆叠上限99，拾取物同编号却配置为10：AddItem拒绝添加，返回0。
-                // 又如库存正在通知一次添加的监听方法，假如某个监听方法又触发拾取：第二次AddItem会被库存拒绝，返回0。
-                // 添加未正常返回时added仍是初始值0；事件还存在时，角色管理器恢复Active，让下一次请求可以重试。
-                if (added == 0 && evt != null) evt.Active = true;
-            }
-
-            // 添加返回0：角色管理器结束本次拾取，事件已恢复为可交互，不移出列表、不隐藏物体。
+            // 添加返回0时保留拾取物，玩家之后仍可拾取。
+            int added = inventoryManager.AddItem(evt.pickupItem, evt.pickupCount);
             if (added == 0) return;
 
             // 添加成功：角色管理器主动移出事件，不依赖物体隐藏后是否收到OnTriggerExit。
-            pickupEvents?.Remove(evt);
-            // 监听者可能已经销毁拾取物；角色管理器只隐藏仍存在的事件物体及其子物体。
-            if (pickupObject != null) pickupObject.SetActive(false);
+            evt.Active = false;
+            interactionManager.overlapEvents.Remove(evt);
+            evt.gameObject.SetActive(false);
         }
     }
 
@@ -169,6 +149,8 @@ public class ActorManager : MonoBehaviour
 
     public void TryDamage(WeaponController targetWeaponController, bool attackValid, bool counterBackValid)
     {
+        // 武器卸下后，旧碰撞体要到帧末才销毁；如果对应控制器的WeaponData已经清空，TryDamage不再处理这次命中。
+        if (targetWeaponController == null || targetWeaponController.weaponData == null) return;
         // 1. 完美弹反判定：如果在弹反判定帧内被击中
         if (stateManager.IsCounterBackSuccess)
         {

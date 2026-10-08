@@ -22,8 +22,18 @@ public class WeaponFactory
     {
         if (!TryReadWeaponDefinition(weaponName, out GameObject prefab, out float attack)) return null;
         GameObject gameObject = GameObject.Instantiate(prefab, position, rotation);
-        InitializeWeapon(gameObject, attack);
-        return gameObject;
+        try
+        {
+            InitializeWeapon(gameObject, attack);
+            return gameObject;
+        }
+        catch
+        {
+            // 新模型已经创建，但InitializeWeapon抛异常：工厂先隐藏并请求销毁新模型，再把异常交给调用方，避免场景留下无用武器。
+            gameObject.SetActive(false);
+            GameObject.Destroy(gameObject);
+            throw;
+        }
     }
 
     /// <summary>为指定手创建配置有效的模型并绑定武器数据；无效侧别、引用或资源返回null，不卸下已有模型，也不执行背包装备事务。</summary>
@@ -36,12 +46,20 @@ public class WeaponFactory
         // 武器工厂先完成引用和配置检查；例如Shield资源缺失时，不创建残留模型、不覆盖旧weaponData。
         if (weaponController == null || !TryReadWeaponDefinition(weaponName, out GameObject prefab, out float attack)) return null;
         GameObject gameObject = GameObject.Instantiate(prefab);
-        gameObject.transform.parent = weaponController.transform;
-        gameObject.transform.localPosition = Vector3.zero;
-        gameObject.transform.localRotation = Quaternion.identity;
-
-        weaponController.weaponData = InitializeWeapon(gameObject, attack);
-        return gameObject.GetComponentInChildren<Collider>();
+        try
+        {
+            gameObject.transform.parent = weaponController.transform;
+            gameObject.transform.localPosition = Vector3.zero;
+            gameObject.transform.localRotation = Quaternion.identity;
+            weaponController.weaponData = InitializeWeapon(gameObject, attack);
+            return gameObject.GetComponentInChildren<Collider>();
+        }
+        catch
+        {
+            gameObject.SetActive(false);
+            GameObject.Destroy(gameObject);
+            throw;
+        }
     }
 
     /// <summary>
@@ -50,7 +68,7 @@ public class WeaponFactory
     /// 资源可加载且激活、恰好有一个 Weapon 标签的触发器碰撞体、碰撞体父链全部激活、最多一个 WeaponData 组件。
     /// 任何一项不满足都会返回 false，并通过 out 参数返回 null 和 0。
     /// </summary>
-    private bool TryReadWeaponDefinition(string weaponName, out GameObject prefab, out float attack)
+    internal bool TryReadWeaponDefinition(string weaponName, out GameObject prefab, out float attack)
     {
         // 先给输出参数赋默认值，确保任何失败路径下调用方都能拿到安全的初始值。
         prefab = null;
@@ -101,14 +119,14 @@ public class WeaponFactory
         return true;
     }
 
-    /// <summary>关闭新模型的伤害碰撞体并写入数据库攻击力；预制体已有WeaponData时复用它，不添加第二份。</summary>
-    private WeaponData InitializeWeapon(GameObject gameObject, float attack)
+    /// <summary>为当前游戏中的模型写入攻击力并关闭伤害碰撞体，查找时包括隐藏子物体；已有WeaponData就继续使用，没有才添加。</summary>
+    internal WeaponData InitializeWeapon(GameObject gameObject, float attack)
     {
-        // 武器工厂修改的是刚创建的模型，不修改Resources中的共享预制体。
+        // 这里修改场景中的模型（包括原来的Cube盾），不会修改Resources里的预制体文件。
         // 关闭模型自带的伤害碰撞体，避免刚生成时立刻造成伤害；
         // 后续由武器管理器在攻击时按需启用。
-        // 这里假设模型上至少有一个 Collider，且由 TryReadWeaponDefinition 验证过。
-        gameObject.GetComponentInChildren<Collider>().enabled = false;
+        // 新模型已经通过TryReadWeaponDefinition的碰撞体检查；场景原来的模型已经通过WeaponManager.CanRegisterExistingModel检查，所以这里直接使用找到的碰撞体。
+        gameObject.GetComponentInChildren<Collider>(true).enabled = false;
 
         // 尝试获取已有的 WeaponData 组件（包括未激活的子物体）。
         // 如果预制体上已经配置了 WeaponData，就复用它，避免重复添加导致数据冲突。

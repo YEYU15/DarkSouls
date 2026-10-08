@@ -29,9 +29,9 @@ public sealed class InventoryInputBuffer
         // 请求辅助类从空结果开始；下面的 |= 只添加请求标记，不覆盖已经记录的其他请求。
         InventoryInputRequest requests = InventoryInputRequest.None;
 
-        // 输入源设置InventoryOpenRequested，或只设聚合信号且没有Esc来源：请求辅助类记录OpenInventory。
+        // 输入源设置InventoryOpenRequested：请求辅助类记录OpenInventory。
         // OpenInventory和InventoryOpenRequested当前都表示Tab/Options开合，不是只打开背包。
-        if (source.InventoryOpenRequested || (source.InventoryToggleRequest && !source.InventoryCloseRequested))
+        if (source.InventoryOpenRequested)
             requests |= InventoryInputRequest.OpenInventory;
 
         // 输入源发Esc只关闭：请求辅助类另记CloseInventory，不把它当成Tab/Options来源。

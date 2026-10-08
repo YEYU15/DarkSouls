@@ -2,6 +2,10 @@
 
 # 背包系统实现 PLAN
 
+> 2026-10-07批准的S6a-2范围：登记右手初始剑与场景已有左手盾，提供装备、替换和卸下的完整库存/模型操作。首次装备与替换统一使用TryEquip，不再新增TrySwap。InventoryEquipment普通辅助类保存装备记录和流程，InventoryManager转交调用；指定格转移由InventoryStorage内部入口统一提交，成功后才通知。先用InventoryDebugger验证，不实现拖拽、实际双手持或新的盾牌攻击动作。背包必须已打开才能修改装备；初始化使用内部专用入口，不临时打开背包。
+
+> 同日按ponytail精简：初始化与换装共用InventoryStorage._isMutating，不再维护InventoryEquipment._isChanging及重复try/finally；武器初始化只清理一次持械状态。公开接口与装备规则不变，验证改为默认编译及针对性检查，不默认运行完整回归，见阶段任务§43.4。
+
 > 开发、验证和学习进度统一维护在[阶段开发任务](背包系统_阶段开发任务.md)；先看首页当前进度，再查对应批次证据。本文不重复登记交付结果。
 
 > 上游：[`背包系统_PRD.md`](背包系统_PRD.md)（2026-10-01第2批用户确认已写回）——唯一需求基准；历史变更记录中的旧键位/范围不覆盖最新确认。
@@ -21,7 +25,7 @@
 | F1 | 原DoAction只取overlapEvents[0]；当前S5a/S5b通过InteractionManager.FindHighestPriorityEvent选择有效处决>开箱>拉杆>拾取，同类拾取选择最近对象 | 当前见ActorManager.DoAction、InteractionManager.FindHighestPriorityEvent；旧行号只作实施前线索 | 拾取字段及入库/成功清理代码已接，光点预制体配置及Unity运行待用户完成（§2.6–2.7） |
 | F2 | 当前项目脚本未提供体力系统（StateManager数值字段为HP/ATK，已搜索脚本） | 【StateManager.cs:7-9】 | 用户已确认本期不做体力；WT-03只验重翻滚，不加恢复倍率或耐力前置（A3） |
 | F3 | 当前PSInput用Triangle的短按松开产生InteractRequest，不是Cross | `PSInput.ReadInventoryRequests`（S2b-3） | 长按进入随身包不交互；Cross仍短按滚/长按跑，Circle跳跃迁移后续。△先按/同帧R1组合已抑制InteractRequest/RB和本轮随身包，真正持械及与独立使用请求的最终仲裁留S6/S7 |
-| F4 | `WeaponData` 是运行时 `AddComponent` 的 MonoBehaviour，只有 `ATK`，无 `weight` | 【WeaponData.cs:5】，挂载见【WeaponFactory.cs:18,46】 | 重量放新体系 `EquipmentData` SO，不动 `WeaponData`（§2.9） |
+| F4 | `WeaponData` 是MonoBehaviour，只有ATK，无weight；预制体可以自带，工厂复用已有组件，没有才AddComponent；S6a-2也给场景已有盾补齐数据 | WeaponData、WeaponFactory.InitializeWeapon、WeaponManager.TryInitializeWeapons | 重量放EquipmentData，不给WeaponData增加重量字段（§2.9） |
 | F5 | 输入链固有 1 帧延迟：源输入 `Update` 写字段 → `InputManager.LateUpdate` 复制 → **下一帧** `ActorController.Update` 才读到 | 【InputManager.cs:50-80】+【ActorController.cs:89-117】 | PRD §4.2.1 已承认该延迟，plan 按此设计时序（§3.4） |
 
 另一个关键机制事实：`KeyboardInput.inputEnabled` 与 `InputManager.inputEnabled` 是**两个独立实例字段**（`PI` 指向 InputManager）。背包暂停只设 `PI.inputEnabled=false`，源设备脚本仍在 `Update` 里持续产生边沿信号——这正是"暂停期仍能检测到 Tab"的通路基础（§3.4）。
@@ -45,7 +49,7 @@
 | `EstusFlaskData.cs` | 消耗品子类；Use 调 StateManager.ChangeHP，满血仍执行一次使用并扣数量；治疗量作为资产参数，不在本次修订替用户决定数值 | `Use(ActorManager)` | 原素瓶资产 | InventoryManager、S7 验收 |
 | `EquipmentData.cs` | 继承ItemData；可装备槽集合（武器/盾牌均含WeaponL与WeaponR，防具/护符仅对应部位）、手持类型（武器/盾牌）、weight、weaponName（手部装备场景资源名）；maxStack=1。不能用单个equipSlotType把盾固定在左手 | 槽兼容查询，其余纯数据 | 资产 | InventoryManager、WeaponManager |
 | `KeyItemData.cs` / `MaterialData.cs` / `OtherData.cs` | 占位子类（KeyItem `maxStack=1`） | 无 | 资产 | 数据层 |
-| `InventorySlot.cs` | 运行时格子：`ItemData item`、`int count`、`bool locked`、取得顺序标识；`IsEmpty/RemainingSpace/Matches(ItemData)`；可序列化纯类；锁定置顶与非锁定新取得在前的规则见内部结构 | 见左 | 非组件（纯类） | InventoryManager |
+| `InventorySlot.cs` | 运行时格子：`ItemData item`、`int count`、`bool locked`；`IsEmpty/RemainingSpace/Matches(ItemData)`；可序列化纯类；当前顺序由List排列保存，不保存取得顺序号 | 见左 | 非组件（纯类） | InventoryStorage、只读视图 |
 | `EquipSlotType.cs` | WeaponL / WeaponR / Head / Body / Hands / Legs / Talisman；默认护符1槽时共7槽。WeaponL/R是手槽，不是限定武器类型；各接受武器或盾牌。盾按所在手槽计重一次，双手持时原左手装备仍计重 | — | — | EquipmentData、InventoryManager |
 | `QuickUseRequest.cs` | 栏类型+0起始槽下标的快捷使用标识，不含帧号或库存；S7解析当前主栏选择后用于玩法消费/动作缓冲。输入快照使用InventoryInputRequest标记，不使用此类 | 只读BarType、SlotIndex，构造时校验 | 普通类，非组件 | 当前尚无生产消费方；S7规划ActorController/背包玩法消费 |
 
@@ -53,31 +57,34 @@
 
 | 脚本 | 职责 | public API | 挂载点 | 被谁引用 |
 | --- | --- | --- | --- | --- |
-| `InventoryManager.cs` | 背包+装备栏+快捷栏数据逻辑；继承 `ActorManagerInterface`（Bind 约束见【ActorManager.cs:114-122】） | 开合：`ToggleOpen() / IsOpen / Open() / Close()`；物品：`AddItem(ItemData,int):int / RemoveItem(ItemData,int):int / UseItem(int)`；快捷：`UseQuickbarSlot(int) / UsePouchSlot(int) / BindQuickbar(int,ItemData) / BindPouch(int,ItemData)`；装备：`TryEquip(int sourceSlotIndex,EquipSlotType):bool / TrySwap(EquipSlotType,int sourceSlotIndex):bool / TryUnequip(EquipSlotType):bool / ToggleTwoHand()`；整理：`TryDrop(int,int):bool / MoveSlot(int,int):bool / ToggleLockSlot(int):bool`；初始装备登记仅由初始化流程调用，不开放给玩法/UI绕过守卫。事件：`OnInventoryChanged / OnEquipmentChanged / OnQuickbarChanged(栏类型,槽下标) / OnInventoryOpened / OnInventoryClosed`；负重：`EquipWeight / EquipLoadMax / LoadRatio / CurrentTier`，实际档位行为见S8；本期不做体力（A3） | `PlayerModel`，与 WeaponManager 同节点（§7 A4） | ActorManager、ActorController、UI |
+| `InventoryManager.cs` | 玩家绑定、面板开合和快捷引用；库存交给InventoryStorage，装备交给InventoryEquipment。继承ActorManagerInterface | 开合、六个库存入口及已有装备入口；S7a新增BindQuickbar、BindPouch、GetQuickbarSlot、GetPouchSlot、OnQuickbarChanged。两栏只允许消耗品；Use/TryDrop与重量档位留后续阶段 | PlayerModel，与WeaponManager同节点 | ActorManager、ActorController、UI、InventoryDebugger、QuickbarHUD |
+| `InventoryEquipment.cs` | 普通辅助类保存七个装备记录和初始化状态，协调换装；ToggleTwoHand检查右手及角色状态，不改库存和装备记录 | GetEquipped、TryEquip、TryUnequip、ToggleTwoHand、Initialized、EquipWeight、OnEquipmentChanged；初始化internal | 每个InventoryManager持有一份 | InventoryManager、InventoryStorage、WeaponManager、WeaponFactory |
 
 内部结构要点（职责边界，防止胖类失控）：
 
-上表是全期规划API，不表示已经全部实现。当前库存数据、查询和修改保护归InventoryStorage所有；InventoryManager的六个库存入口与事件订阅直接转交，保留玩家绑定、面板开合与暂停恢复。四种修改共用保护，全部提交后才通知；增删通知存活数量变化格，手动重排通知影响区间的最终下标，整体每次实际修改一次。已有API详见[脚本架构文档](../背包系统_脚本架构文档.md)，各批次的交付、验证及学习记录见[阶段开发任务](背包系统_阶段开发任务.md)。
+上表区分当前实现与后续接口。库存数据和修改保护归InventoryStorage；装备记录和换装流程归InventoryEquipment；InventoryManager转交调用并保留绑定、面板开合与暂停恢复。库存修改只发一次OnInventoryChanged，不再提供逐格通知。已有API详见[脚本架构文档](../背包系统_脚本架构文档.md)，交付和分层验证见[阶段开发任务](背包系统_阶段开发任务.md)。
 
 扣除契约：RemoveItem从当前下标0扣同编号物品，不足扣实际量；原下标用于倒序删除归零格，剩余格相对顺序与锁定不变。实际修改后只发送一次OnInventoryChanged；不清快捷绑定，不替代指定格丢弃或装备事务。
 
-- **背包**：List<InventorySlot>动态增长，无限容量；先堆叠后开新格。新格按取得顺序插入非锁定区前部，锁定格始终在前；堆叠不视为重新取得一格。MoveSlot(int,int):bool为同分区插入移动，ToggleLockSlot(int):bool仅接受KeyItemData格；锁定放锁定区末尾、解锁放普通区最前，其余格不自动排序，锁定不禁消耗。两者返回“是否实际修改成功”，不是新locked值；越界、移动同下标、跨区或重入返回false无事件。实际移动或切换后受影响区间按最终下标逐格通知、整体一次，四种修改共用_isMutating。正式拖拽和右键留S10，UI刷新后不得使用旧下标；背包格删除不清快捷绑定。
+- **背包**：List<InventorySlot>动态增长，无限容量；先堆叠后开新格。新格插入非锁定区前部，锁定格始终在前；堆叠不视为重新取得一格。MoveSlot(int,int):bool为同分区插入移动，ToggleLockSlot(int):bool仅接受KeyItemData格；锁定放锁定区末尾、解锁放普通区最前，其余格不自动排序，锁定不禁消耗。两者返回“是否实际修改成功”，不是新locked值；越界、移动同下标、跨区或重入返回false无事件。实际修改后只通知一次整体变化；库存修改和装备转移共用_isMutating，不再提供逐格通知。正式整理拖拽和右键留S10，UI刷新后不得使用旧下标；背包格删除不清快捷绑定。
 - **装备栏**：左右手槽独立，每手可装一件武器或盾牌；不另建盾槽。加防具4槽/默认护符1槽为7槽（护符数量仍按Q-23确认）。负重遍历所有实际装备记录，包含双手持时临时停用的左手装备，每件只计一次，背包不计重。
-- **快捷栏**：`ItemData[5] _quickbar` + `ItemData[6] _pouch`（存 ItemData 引用，非格子引用）；数量按itemId实时查背包。库存归零保留所有同物品绑定/图标、显示0，使用入口先检查数量并拒绝无库存请求，不调用Use/扣减；再次获得后原绑定恢复可用。不保存归零背包格，不把数量变化当绑定变化；这些绑定/HUD行为在S7实现，不新增S1绑定存储。
-- **互放规则**（PRD §3.4 铁律，UI 编辑时硬约束，不写进 ItemData）：主快键栏只接受 `ConsumableData`；随身包接受 Consumable/KeyItem/Other、拒绝 EquipmentData（Q-06 默认）。
-- **库存修改归口**：拾取入库和同编号消耗使用AddItem/RemoveItem；装备事务/指定格丢弃必须保留源格身份，不能把RemoveItem“从下标0扣同编号”的行为当作指定格删除。相应内部事务入口在S6/S10设计，不在本轮提前添加；只有完整提交后才按既有事件契约通知。
+- **快捷栏**：S7a已在InventoryManager保存`ItemData[5] _quickbar`和`ItemData[6] _pouch`，只存消耗品定义引用；数量按itemId查询真实库存。BindQuickbar/BindPouch共用BindConsumableSlot，背包打开时允许绑定库存消耗品或传null解绑。库存归零保留绑定和已配置图标、显示0，再次获得后自动刷新数量；不保存归零背包格，不把数量变化当绑定变化。实际Use及无库存拒绝使用留S7b。
+- **互放规则**（PRD §3.4 铁律，UI 编辑时硬约束，不写进 ItemData）：主快键栏只接受 `ConsumableData`；随身包同样只接受ConsumableData（用户2026-10-08确认Q-06），拒绝装备、关键道具、材料和Other。
+- **库存修改归口**：拾取和同编号消耗使用AddItem/RemoveItem；增删直接修改格子，全部修改结束后发送事件，不再建立StackChange计划。装备来源由TryEquip检查，内部TryExchangeEquipment直接取指定格，不用RemoveItem从前面扣同编号，也不重复核对来源。先检查返还定义并准备返还格，模型和装备记录成功后提交库存，完整提交后通知。S6b界面把装备格保存的库存下标和定义交给TryEquip。指定格丢弃留S10。
 - **事件标识**：库存只发送OnInventoryChanged，界面与HUD重新查询；快捷绑定变化使用OnQuickbarChanged(栏类型,槽下标)，不把背包下标当快捷下标。
-- **装备事务**：记录源格身份、旧装备及场景状态；类型/物品存量/武器资源有效性先校验。仅成功后通知 UI；失败恢复原数据与场景状态，不丢物品、不发成功事件。Equip/Swap/Unequip 都不做容量满拒绝或预留满包提示。
+- **装备事务**：类型、物品存量、返还定义和模型资源先校验；新模型准备成功才卸旧模型。首次装备与替换共用TryEquip，卸下使用TryUnequip，不做容量满拒绝。可预期的配置、引用和模型准备失败不改原装备/库存、不发成功事件；内存耗尽及提交过程中外部任意破坏对象不承诺通用回滚。仅在完整提交后通知。
 
 ### 1.3 UI 逻辑层（UI/，区分已实现与后续接口契约）
 
 | 脚本 | 职责 | 关键接口 | 挂载点 |
 | --- | --- | --- | --- |
-| `InventoryPanelUI.cs` | S4a面板开合已实现，S4b-2已接只读库存列表/滚动，S4b-3已接整体事件自动刷新；Bind在启用时立即监听并显示，SetVisible首次激活经OnEnable刷新，OnDisable取消监听；自动刷新沿用整表重建并回到顶部；S4收尾在场景配置装备占位、两列列表/标题和空库存提示，不新增脚本；S6追加装备拖拽，S7追加快捷编辑，S10补分类/整理/Tooltip；背包与装备同屏，物品5类分页、主快捷栏/随身包编辑入口、系统空 Tab 按 PRD 定义；处理背包排序/装备拖拽、消耗品使用、关键道具锁定置顶、丢弃确认；关闭背包隐藏 tooltip。OnInventoryChanged 只刷新背包及数量，OnEquipmentChanged 刷新非武器槽/负重/双持状态；武器显示只由 OnWeaponChanged 刷新 | 已实现：`Bind(InventoryManager) / SetVisible(bool) / RefreshInventory()`；后续：`RefreshEquipmentSummary()`；拖拽保留源格下标：`OnSlotDraggedToSlot(int,int) / OnItemDroppedToEquip(int,EquipSlotType)`；快捷编辑：`OnItemBound(栏类型,目标槽下标,源格下标)` | Canvas/InventoryPanel |
-| `InventorySlotUI.cs` | S4b-1已实现Render/Clear与Image/TMP_Text显示引用，临时预览不读库存；S4b-2已通过Render(int,ItemData,int)写入只读SlotIndex，默认/预览/清空为-1，S6追加拖拽/放置，S10补悬浮/整理/右键管理；单格视图+交互：`Render(ItemData,int)`；实现 `IPointerClick/Enter/Exit`（右键菜单、tooltip）、`IBeginDrag/IDrag/IEndDrag/IDrop`（拖拽源与目标）；已实现的`SlotIndex`由面板生成时赋值（后续拖拽参数中的slotIndex仍指这个下标） | 已实现：两种`Render`、`Clear`、`SlotIndex`；事件回调留后续 | 格子 Prefab 根 |
-| `EquipmentSlotUI.cs` | 装备槽视图/放置目标；拖拽携带源格及物品标识；不匹配拒绝，提供卸下入口，不提供背包内双手持菜单 | `slotId`、`OnItemDropped(int sourceSlotIndex,ItemData)` | 装备槽占位对象 |
+| InventoryPanelUI.cs | 显示库存和七个装备位置，登记并响应数据事件。库存装备拖到装备位置时调用TryEquip；右键装备位置和拖回库存共用UnequipEquipment调用TryUnequip。拖拽预览共用，拖回落点按scrollRect.viewport判断，区域外取消；返还下标由库存决定，失败显示提示 | Bind、SetVisible、RefreshInventory、RefreshEquipment；BeginItemDrag、UpdateItemDrag、OnItemDroppedToEquip、BeginEquippedDrag、EndEquippedDrag、UnequipEquipment、CancelItemDrag | Canvas/InventoryPanel |
+| `InventorySlotUI.cs` | 复用Render/Clear和Image/TMP_Text显示引用，不再保存SlotIndex。S6b-2的拖拽源单独添加InventoryItemDragUI保存SourceIndex，目标由EquipmentSlotUI.OnDrop处理，本类只负责显示；悬浮、整理和右键管理留S10 | Render(ItemData,int)、Clear | 格子 Prefab 根 |
+| InventoryItemDragUI.cs | 原InventoryEquipmentDragUI扩展并改名；附加到库存装备和消耗品格，保存下标与ItemData；共用面板拖拽预览，目标位置决定换装或绑定 | Bind、OnBeginDrag、OnDrag、OnEndDrag | 运行时装备或消耗品库存格根，无需手动挂载 |
+| EquipmentSlotUI.cs | 继承InventorySlotUI显示固定位置；slotId决定目标部位。OnDrop接收库存装备；OnPointerClick转交右键卸下，三个拖拽回调转交已装备物品的预览和拖回卸下 | slotId、继承的Render/Clear、OnDrop、OnPointerClick、OnBeginDrag、OnDrag、OnEndDrag | 装备格预制体根 |
 | `TooltipUI.cs` | 悬浮提示：`Show(ItemData, screenPos)/Hide()/FollowMouse(pos)`；用 `RectTransformUtility.ScreenPointToLocalPointInRectangle` 转坐标；**自身与子节点全部 `raycastTarget=false`**（防挡鼠标） | 见左 | Canvas 末尾（最上层） |
 | `QuickbarHUD.cs` | 常驻主5格+随身6格；订阅 OnQuickbarChanged 刷新指定绑定，OnInventoryChanged 刷新数量；数量>1显示角标，已绑定且库存为0时保留图标并显示0，数量为1可隐藏角标；无库存不清绑定，重新获得后自动刷新 | `RefreshSlot(栏类型,int)` | Canvas/QuickbarHUD |
+| QuickbarSlotUI.cs | S7a继承InventorySlotUI，显示绑定及long库存总量；OnDrop请求绑定，右键请求传null解绑；本批不处理使用键 | RenderBinding、OnDrop、OnPointerClick | QuickbarHUD内十一格 |
 | `InventoryDebugger.cs` | 调试面板（参考【GameManager.cs:41-64】）：S1只给物品/清空/打印和数据断言；S4才接通打开背包；S6才接通换装，全部走同一数据入口 | 数据回归执行入口 | GameManager 物体 |
 
 ---
@@ -130,7 +137,7 @@
   1. **先处理开合**：已打开背包时允许关闭；关闭成功的本帧停止玩家动作处理、丢弃快捷快照（S7实现动作缓冲后也须清理），不消费暂停期间残留输入。关闭后下一次正常复制才恢复完整输入。关闭路径不能被 inputEnabled=false 挡住。
   2. **开启守卫**：要求未死亡、输入允许、无播放中的 Timeline、无 Animator Lock/处决状态、未处于跳跃/翻滚/后跳/下落或 movement lock、无外部暂停（timeScale=0且不是本背包），并拒绝本帧已请求的 jump/roll。已有输入关闭回调见【ActorController.cs:403,411,463,491,505,512,524】与【ActorManager.cs:208】，只是部分证据，不足以证明过渡帧或CG全覆盖。下落使用实际 Animator/FSM 状态，不使用未接通 IsFall。成功打开背包后本帧停止战斗/InteractRequest/快捷处理，立即丢弃快捷快照（S7动作缓冲仍未实现，后续也须清理），不依赖稍后的 LateUpdate 清零。
   3. **已打开背包分支**：只允许有效UI操作和背包关闭，不接受双手持；S6不提供背包内双手持菜单。角色控制器开关闭背包同帧应停止普通动作并DiscardInventorySnapshot，不能依赖稍后LateUpdate清值。
-  - **双手持消费（S6，仅背包关闭后）**：普通战斗/InteractRequest前消费有效ToggleTwoHandRequest；背包打开、死亡、CG/Timeline、攻击/翻滚/跳跃等锁定时拒绝并丢弃，不缓冲到恢复后。成功调用ToggleTwoHand，组合帧不交互/轻击/使用；失败也不回落攻击，背包开合仍优先。
+  - **双手持消费（S6c，仅背包关闭后）**：ProcessInventoryInput从同一快照处理ToggleTwoHand，调用管理器转交的装备入口；装备辅助类复用CanOpenInventory的正常地面、死亡、暂停及动作锁限制。out参数twoHandRequested使本帧跳过轻攻击、弹反和交互，成功失败都不缓冲；背包开合仍优先，移动及跳跃/翻滚保持原流程。快捷使用留S7，并须沿同一批快照处理优先级。
   4. **正常态快捷仲裁（S7）**：从 §2.4 的一次性快照读取请求，复用S4a统一领取入口，不重复消费正常复制出的同一个边沿。本帧已请求攻击/跳跃/翻滚，或正在攻击/翻滚时，保留带栏类型和槽下标的动作缓冲；动作未结束前不消费。随后回到可处理的 Ground 且无新动作请求、无背包/CG/死亡锁时，下一可处理帧消费一次。其它禁止使用的状态丢弃请求；打开背包/死亡/CG开始清空缓冲，解除时不补吃药。这样才能覆盖“动作中按键”和“同帧按键”两个场景。
 - S4a已新增ActorController的ActorManager缓存，ActorManager.inventoryManager及仅Player的Bind已接通。ActorController不在Awake读取尚未初始化的背包字段，InventoryManager不在Awake假设反向引用已就绪；两种Awake顺序有离线证据，原生绑定已验证。
 
@@ -142,7 +149,7 @@
 - **当前实施边界（S5a/S5b及攻击输入修复）**：上述首元素描述是实施前背景。InteractionManager.FindHighestPriorityEvent已实现四类有效目标与优先级；前三类同类保持列表顺序，Pickup从角色根物体位置比较距离平方，同距离保持列表顺序，未绑定角色时使用Sensor位置。ActorManager.DoAction保留原订阅、背包/攻击/Timeline守卫及三类成功流程；Pickup直接AddItem，不播放Timeline、不校验朝向，失败不执行其他目标。EventCasterManager的pickupItem和pickupCount已接，当前代码及离线验证完成，光点预制体配置和Unity运行待用户完成，见阶段任务§40。
   1. 保留未播放 Timeline 与事件 Active 闸门【ActorManager.cs:56】；背包打开时拒绝 InteractRequest 分发。扫描前排除 null、已失活、Active=false 的残留事件；StabFront 需要有效 actorManager，OpenBox/LeverUp 需要有效 interactiveObjectController，角色型宝箱/拉杆不作为已支持能力，无效目标跳过。
   2. 按 `StabFront > OpenBox > LeverUp > Pickup` 扫描；前三类取同类首个有效事件，选中后保持原分支朝向/位置校验与失败行为，不因90°校验失败改成拾取。Pickup 取同类最近有效事件，同距离维持列表顺序。
-  3. 当前DoAction已在LeverUp后实现Pickup；旧【ActorManager.cs:87-108】只作实施前线索。短按松开InteractRequest仍走原OnAction，不按原始E/Triangle按下即拾取、不新增PI.pickup。选择阶段检查物品存在、编号非空、maxStack>0、count>0；同编号定义冲突由AddItem继续拒绝。拾取分支还要求玩家背包、角色及输入代理启用、普通输入允许、未死亡、未外部暂停、Animator存在且未Lock，共享守卫继续拒绝背包打开/开关本帧、攻击及Timeline。AddItem前暂时将Active=false，防同步库存监听者重复拾取；返回0或抛异常时恢复Active，列表和物体保留。成功后保持Active=false、从本次列表移除并隐藏事件所在GameObject及子物体，不依赖OnTriggerExit；AddItem当前全部加入或返回0。输入暂停/切换规则不改，不新增跨帧拾取缓冲。
+  3. 当前DoAction已在LeverUp后实现Pickup；旧【ActorManager.cs:87-108】只作实施前线索。短按松开InteractRequest仍走原OnAction，不按原始E/Triangle按下即拾取、不新增PI.pickup。选择阶段检查物品存在、编号非空、maxStack>0、count>0；同编号定义冲突由AddItem继续拒绝。拾取分支还要求玩家背包、角色及输入代理启用、普通输入允许、未死亡、未外部暂停、Animator存在且未Lock，共享守卫继续拒绝背包打开/开关本帧、攻击及Timeline。直接调用AddItem，返回0时保留事件、列表和物体；成功后设置Active=false，从当前列表移除并隐藏事件所在GameObject及子物体，不依赖OnTriggerExit。删除为假设监听者重复拾取、改绑或销毁物体所写的临时状态和恢复流程；AddItem当前全部加入或返回0。输入暂停/切换规则不改，不新增跨帧拾取缓冲。
   4. 前三分支的有效目标行为保持：StabFront 不校验朝向，OpenBox/LeverUp 校验90°并按既有方式对齐；继续保持开箱/拉杆成功后 Active=false。复用现有 Timeline 名称和重载，不增加角色型交互能力（AC-INT-02/03回归）。
   - 分发入口仍是 `actorController.OnAction` 订阅【ActorManager.cs:45】——不加新订阅（PRD §6.1）。
 
@@ -159,22 +166,20 @@
 
 ### 2.9 `WeaponManager.cs` —— 换武器 API、空手兼容与事件
 
-- **当前前置实现**：2026-10-06用户允许S5b实际验证前先做部分S6；WeaponEnable/WeaponDisable已跳过空碰撞体，UnloadWeapon先关闭旧伤害、清引用，再请求销毁。只处理现有模型入口，不改库存或创建装备数据；完整装备事务、空手攻击资格和以下API/事件仍未实现，见阶段任务§41。
-- **改动 A｜计划新增事件**：字段区之后新增 OnWeaponChanged，事件载荷为 side、旧 WeaponData、新 WeaponData，与 PRD §6.3 保持一致；三者是参数语义，不把参数名写入 Action 泛型类型参数。
-- **改动 B｜计划新增API**（放在 UnloadWeapon【WeaponManager.cs:39-59】之后）：
-  - `EquipWeapon(EquipmentData item,string side)`：先验证侧别、工厂与资源，保留旧数据用于失败恢复；关闭旧碰撞、卸下并创建新武器，更新 Collider【WeaponManager.cs:27-37】，安全关闭新碰撞后才完成换装并通知。调用者使用 §1.2 装备事务，不可先销毁旧装备再发现新资源无效。
-  - `UnequipWeapon(string side)`：关闭有效旧 Collider、卸下并保持空手引用合法，成功后广播新 WeaponData 为 null。
-  - **空手连带改动**：WeaponEnable/WeaponDisable的碰撞体空值保护已在S6a前置实现，攻击退出、受击、死亡与处决继续复用WeaponDisable；原生动画/受击链仍待Unity验证。完整S6还须在ActorController战斗入口拒绝缺少对应武器的攻击，核对防御、弹反及伤害读取资格；左右手武器/盾牌类型与场景表现均同步，不能只支持左盾右剑。左手武器防御/攻击键、右手盾动作按A12待确认，不自动添加战技，不能只清数据。
+- **当前S6a-2**：保留前置碰撞体保护；新增GetWeaponData、internal TryInitializeWeapons/TryReplaceWeapon/NotifyWeaponChanged，以及OnWeaponChanged。只由InventoryEquipment协调正式库存换装，低层UnloadWeapon不作为UI卸下入口。
+- **武器事件**：OnWeaponChanged携带L/R、旧WeaponData、新WeaponData。库存和装备记录全部提交后才调用NotifyWeaponChanged，不在工厂创建或旧模型卸下过程中提前发送；使用普通事件调用，不逐个捕获监听方法的异常。
+- **模型流程**：TryReplaceWeapon先用同一个工厂的世界位置重载准备新模型，准备失败保留旧模型；成功后立即隐藏并关闭旧伤害，再销毁旧模型、挂新模型并关闭新伤害。item=null表示卸下，不额外增加两个含重复代码的模型接口。
+  - **空手连带改动**：ActorController拒绝没有对应WeaponData的轻攻击；玩家登记装备后，盾不能使用现有剑的轻攻击动作。左手类型同步leftIsShield，换装立即清防御与弹反残留，GetAtk缺少武器/角色引用返回0，TryDamage拒绝已清空武器数据的来源。保留已有左手武器轻击，不新增左手武器防御、右盾攻击/防御/双手持或战技；A12未决部分仍待确认和原生验证。
   - **单向武器事件流**：InventoryManager 事务调用换武器 API；仅在数据和场景一致、操作成功后，WeaponManager 广播 → 武器槽 UI 刷新。背包变化仍通知背包/HUD，装备变化仍通知防具、负重和双持摘要，但这些订阅者不能再刷新武器显示。失败不广播成功状态。
 - 重量读取EquipmentData.weight；ATK继续现有WeaponData/工厂/JSON【WeaponFactory.cs:24-51】，PRD已技术对齐，无需为重量新增WeaponData字段。
 - **双手槽兼容任务（S6）**：手部装备按side实例化，不以“盾=左”决定槽位；核对左右挂点、武器/盾资产姿态、工厂资源与JSON有效性，缺数据时显式失败并回滚。当前工厂支持L/R参数不证明盾换手后的动作已可用；按A12分别记录装备数据成功与战斗待确认，不能虚报整阶段完成。
 
-### 2.10 `GameManager.cs` —— 暴露工厂 + 初始装备改造
+### 2.10 `GameManager.cs` —— 工厂初始化与初始装备登记
 
-- **当前S6a-1资源准备**：Shield_Test.weaponName已填Shield，Resources/Shield.prefab复用玩家现有Cube的网格/材质/相对姿态，JSON测试ATK沿用WeaponData默认5。WeaponFactory.CanCreateWeapon只检查资源/单伤害触发器/有限非负ATK，不检查库存或人物状态；两个创建重载先检查，失败返回null，新实例关闭伤害并复用已有WeaponData。GameManager.CheckWeaponResources是Play模式只读菜单，不是正式换装接口。当前尚未实现以下初始化登记/工厂转发/旧GUI统一，见阶段任务§42。
-- **改动 A｜工厂转发接口**【GameManager.cs:8】是私有 weaponFactory 声明；初始化方法在【GameManager.cs:66-74】。计划新增 CreateWeapon，参数为武器资源名、侧别、WeaponManager，返回 Collider，转发给现有工厂；保持单例访问【GameManager.cs:6】，不在 PLAN 写方法体。
-- **改动 B｜初始装备登记**【GameManager.cs:33】现状：Start 直接装 Sword。S6改为启动初始化专用登记流程：GameManager持有序列化初始装备资产引用，在工厂、ActorManager/InventoryManager绑定完成后登记并同步场景；只允许初始化调用，不调用“背包关闭时必须拒绝”的UI TryEquip，不临时打开背包规避守卫。Sword资产含资源名、槽位、weight；场景已存在的左手盾也需对应 EquipmentData 登记并计重，登记已有对象不能重复生成一份。初始资产/场景引用明确列入S6配置，默认装备种类不擅自增减。
-- **改动 C｜调试入口统一**【GameManager.cs:41-64】现状：按钮直接卸下/创建/销毁武器。S6必须移除这些绕过背包数据的调用；保留按钮功能时转接 InventoryDebugger 的数据事务，并遵守装备仅打开背包有效，不能直接调用工厂导致场景与数据不同步。调试物品也必须使用有效资产引用，按钮未接通前不保留可破坏状态的旧入口。
+- **资源检查**：保留S6a-1的只读菜单；用户已反馈四个True和MissingWeapon_Test=False，仅确认资源检查，不代替创建/姿态验证。
+- **工厂使用**：Start创建一份DataBase/WeaponFactory，作为初始化参数交给装备辅助类保存。不新增GameManager.CreateWeapon转发层，不通过全局单例绕回工厂。
+- **初始登记**：公开序列化initialLeftHand/initialRightHand，SampleScene绑定Shield_Test/LongSword_Test。Start通过internal InitializeEquipment登记；现有左盾补WeaponData/Weapon标签并保持姿态，空右手才创建Sword。两只手准备完成后登记记录并通知，背包仍关闭且不产生库存副本；不重复初始化。
+- **调试入口**：GameManager旧Sword/Falchion/Mace/Destroy OnGUI已移除；InventoryDebugger.EquipTestItem/UnequipTestItem调用背包正式入口，必须打开背包。当前只用已有剑/盾资产验证，不为了保留旧按钮而额外生成测试物品；Falchion/Mace仍可由有效EquipmentData配置引用。
 
 ### 2.11 `StabPlayableClip.cs` / `StabPlayableBehaviour.cs` —— 宝箱入包（Q-19 默认）
 
@@ -203,37 +208,35 @@
          → ActorManager.DoAction()                                    【ActorManager.cs:48】
            优先级扫描：StabFront > OpenBox > LeverUp > Pickup（§2.6-C）
            → Pickup需要已仲裁的单次交互请求；选择最近有效光点，打开背包/攻击/输入锁定时拒绝（S5b代码已接）
-         → 暂时Active=false，防添加期间库存监听者重复拾取；添加失败恢复Active
          → InventoryManager.AddItem(evt.pickupItem, evt.pickupCount)
            （堆叠优先→开新格；触发 OnInventoryChanged）
-         → 加入成功后保持Active=false → 从重叠列表移除 → 事件物体及其子物体隐藏
+         → 加入失败保留原事件；成功后设置Active=false → 从重叠列表移除 → 事件物体及其子物体隐藏
 [帧 N+1] 当前背包面板隐藏时没有监听；下次打开读取最新库存并重建列表
-         （面板启用时的自动刷新已接S4b-3；QuickbarHUD尚未实现）
+         （面板启用时的自动刷新已接S4b-3；QuickbarHUD已由S7a实现，监听同一个库存事件刷新数量）
 ```
 
 ### 3.2 装备（拖拽，全程 timeScale=0）
 
 ```
-[背包打开态] InventorySlotUI.OnBeginDrag/OnDrag（图标半透明跟随）
-         → 拖到 EquipmentSlotUI 上释放 → IDropHandler
-         → EquipmentSlotUI.OnItemDropped(sourceSlotIndex,item)
-         → InventoryPanelUI.OnItemDroppedToEquip(slotIndex, EquipSlotType)
-         → InventoryManager.TryEquip(sourceSlotIndex,slotType)  目标槽空：直接装
-              / TrySwap(slotType,sourceSlotIndex)              目标槽占用：原子换（§1.2事务规则）
+[背包打开态] InventoryItemDragUI.OnBeginDrag/OnDrag（Unity回调）
+         → InventoryPanelUI.BeginItemDrag/UpdateItemDrag（半透明格子副本显示名称和图标，不挡鼠标）
+         → 拖到 EquipmentSlotUI 上释放 → EquipmentSlotUI.OnDrop（Unity回调）
+         → InventoryPanelUI.OnItemDroppedToEquip(source, slotId)
+              → 读取格子保存的库存下标和装备定义，清理预览
+              → 错误部位或换装失败原因显示在面板EquipmentFeedback
+         → InventoryManager.TryEquip(sourceSlotIndex,slotType,item)  空位置与替换共用入口
               ├─ 校验EquipmentData允许目标槽：武器/盾牌均允许左右手，防具按部位（不匹配→UI提示，AC-EQ-04）
-              ├─ 背包源格清空；旧装备（若有）放入该腾出的格子 → Equip/Swap 永不因满拒绝（硬约束）
-              ├─ 若武器槽 → WeaponManager.EquipWeapon(item, "L"/"R")   【§2.9】
-              │    ├─ 有效性校验/保留旧状态 → 安全关碰撞 → UnloadWeapon    【WeaponManager.cs:39】
-              │    ├─ GameManager.Instance.CreateWeapon(item.weaponName, side, this)
-              │    ├─ UpdateWeaponCollider + WeaponDisable
-              │    └─ OnWeaponChanged(side, old, new) → UI 刷新武器显示
-              └─ 事务成功后通知背包变化、非武器装备/重量变化
-                   武器视图只由OnWeaponChanged刷新；失败恢复、不通知成功
+              ├─ InventoryEquipment → InventoryStorage.TryExchangeEquipment指定格转移
+              │    └─ 先准备返还格/空间；WeaponManager.TryReplaceWeapon准备新模型成功才卸旧模型
+              ├─ 提交装备记录和库存：源格移除，旧装备作为新格放入普通区最前；无限容量不因满拒绝
+              ├─ OnInventoryChanged → 面板重建库存列表，返还的旧装备可以再次拖拽
+              └─ NotifyWeaponChanged后，OnEquipmentChanged → RefreshEquipment刷新七个固定位置
+                   背包装备图标使用OnEquipmentChanged，不重复订阅模型使用的OnWeaponChanged
 ```
 
-卸下：EquipmentSlotUI右键 → TryUnequip → 背包动态接纳旧装备、同步场景与UI；不保留无限容量下无意义的满包拒绝。空手状态必须满足§2.9连带兼容。
+卸下：EquipmentSlotUI右键，或左键拖回库存可见区域后松开 → InventoryPanelUI.UnequipEquipment → TryUnequip → 背包接纳旧装备、同步场景与UI。EndEquippedDrag用RectangleContainsScreenPoint检查scrollRect.viewport，其他区域取消；返还普通区最前，不由落点决定下标。两种方式共用卸下和拖拽预览代码，不新增库存转移逻辑。空手状态必须满足§2.9连带兼容。
 
-双持：ToggleTwoHand验证右手为可双手持武器（右手盾的双手持行为未确认），保存左手原装备记录，左手槽临时标记被占用、不入背包；场景左手表现与碰撞随双持状态同步，退出时恢复该记录。Animator部分复用【ActorManager.cs:228-238】，但该方法本身不完成左手数据/场景处理。负重始终包含临时保存的左手装备、不重复计重；无右手武器不能进入双持。左右装备变更时必须同步校验、退出或恢复双持状态，不能留下幽灵左手装备。
+双手持：InventoryEquipment.ToggleTwoHand要求右手为Weapon且角色能正常地面操作，调用WeaponManager.ChangeDualHands切换。WeaponManager.IsTwoHanded保存实际状态，左手挂点隐藏/恢复，左手装备记录和WeaponData始终保留，不另存一份左手装备。动画复用ActorManager.ChangeDualHands；双手持时leftIsShield=false，左手攻击和伤害碰撞停用。库存和装备重量不变，不发送数据变化事件。左右手换装或卸下成功后，已有UpdateHandState恢复单手并更新左手盾牌类型；准备失败不改变持握。右手盾双手持及新盾牌动作不实现。
 
 ### 3.3 使用（快捷栏，游戏未暂停；实际Use链留S7）
 
@@ -255,7 +258,7 @@
 [帧 N+1] QuickbarHUD 刷新角标；背包 UI 若打开则同步刷新
 ```
 
-随身包中Consumable沿用Use与扣减；KeyItem不是消耗品，不能调用Use或默认扣数量；Other也无默认Use。无坐骑/骨灰召唤任务，原PO-01为N/A；没有激活契约的关键/其他道具仅可按类型规则绑定，不执行占位Use、不虚报可用。普通消耗品绑随身包须实际验证Use、扣减、归零保留绑定/显示0、无库存拒绝和再次获得恢复使用。
+随身包只允许ConsumableData绑定，实际Use与扣减沿用主栏规则；关键道具和Other不允许绑定，不新增激活或占位Use。无坐骑/骨灰召唤任务，原PO-01为N/A；没有激活契约的关键/其他道具仅可按类型规则绑定，不执行占位Use、不虚报可用。普通消耗品绑随身包须实际验证Use、扣减、归零保留绑定/显示0、无库存拒绝和再次获得恢复使用。
 
 ### 3.4 暂停时序（开/关背包）
 
@@ -320,7 +323,7 @@
 | S3 | 已取消：开背包时镜头也暂停，不实施相机迁移 |
 | S4 | S4a绑定/空面板开合 → S4b-1单格显示 → S4b-2真实列表/滚动 → S4b-3事件刷新 |
 | S5 | S5a优先级 → S5b光点入包 |
-| S6 | S6a前置碰撞体空手保护 → S6a-1资源与工厂校验（两批已实现，不改装备数据） → S6a完整装备事务/场景同步 → S6b拖拽/卸下 → S6c单/双手持握 → S6d持械回归 |
+| S6 | S6a前置空手保护 → S6a-1资源检查 → S6a-2装备操作与初始登记 → S6b-1装备显示 → S6b-2拖拽装备 → S6b-3右键及拖回卸下 → S6c单/双手持握 → S6d持械回归；各批状态见阶段任务 |
 | S7 | S7a绑定/HUD → S7b实际Use → S7c动作缓冲 |
 | S8 | S8a计重/UI → S8b实际档位行为 |
 | S9 | S9奖励数据/玩家绑定/一次发奖 |
@@ -357,9 +360,9 @@ S4b学习拆批：S4b-1显示单格并提供临时预览；S4b-2在打开时生�
 | AC-OUT-01b | S10 TryDrop消耗品数量5，丢弃1后剩4，格保留 | 数据回归+确认窗手测 |
 | AC-OUT-02 | S10 TryDrop关键道具拒绝（KeyItemData判定） | 数据回归+菜单拒绝提示手测 |
 | AC-OUT-03 | S10 确认窗 Esc 取消 | 手测 |
-| AC-EQ-01 | S6 TryEquip + §2.9 EquipWeapon | 高成本联调（Timeline 外全套） |
+| AC-EQ-01 | S6 TryEquip + §2.9 TryReplaceWeapon | 高成本联调（Timeline 外全套） |
 | AC-EQ-02 | S6 TryUnequip + §2.9空手连带改动 + §2.10初始装备登记 | 手测（空手、受击/死亡/动画事件） |
-| AC-EQ-03 | S6 TrySwap原子性（先校验/保留旧状态后操作） | 数据回归+场景失败恢复手测 |
+| AC-EQ-03 | S6 TryEquip替换分支原子性（先校验/准备新模型，成功才移除旧模型） | 数据回归+场景失败保护手测 |
 | AC-EQ-04 | S6可装备槽集合兼容校验，左右手各接受武器/盾牌；防具部位不匹配拒绝 | 数据回归+手测（左剑/左盾/右剑/右盾均可装，不能仅测左盾右剑） |
 | AC-EQ-05 | S6仅背包关闭后切换右手单/双手持，左手武器/盾牌停用恢复、重量不变；R/△+R1输入已接 | 入/退双手持，组合不交互/轻击；背包暂停拒绝且不重放，实际装备守卫待S6 |
 | AC-EQ-06 | 现有Die【ActorManager.cs:199-210】未清装备；S6新增流程也不得清装备；复活后保留须定位实际复活流程再验，不从Die直接推导已满足 | 高成本联调；复活流程未找到时明确标待验证 |
@@ -438,7 +441,7 @@ S4b学习拆批：S4b-1显示单格并提供临时预览；S4b-2在打开时生�
 | A5 | ✅ 用户确认：不设置坐骑 | PRD及PO-01已同步为N/A；保留随身包及普通消耗品实际Use，不新增坐骑/骨灰召唤 |
 | A6 | ✅ 用户确认：掉落系统暂不做 | PA-07为N/A，INT-02无死亡掉落要求；保留场景预放光点拾取、宝箱末尾直接入包；不新增敌人掉落链路 |
 | A7 | ✅ 双手持只在背包关闭后：键盘保留R，手柄△按住后新按R1（同帧也算），每次R1按下一次 | 最新取消背包内菜单/R及暂停ToggleTwoHandRequest豁免；R1先按正常攻击、不补组合；成功组合禁止本轮随身包/释放交互。输入已接，实际装备消费守卫留S6 |
-| A8 | 原草案沿用PRD默认倾向：Q-06类型范围、Q-07/08丢弃销毁与装备可丢、Q-12空Tab、Q-23护符1槽、Q-03上限30；已定硬约束仍优先 | Q-21锁定规则已于2026-10-02明确确认；其余默认倾向不是新增拍板；实现前按PRD剩余Q项确认参数/范围，测试可使用明确标注的夹具值 |
+| A8 | Q-06已于2026-10-08确认两栏仅消耗品；其余原草案倾向包括Q-07/08丢弃销毁与装备可丢、Q-12空Tab、Q-23护符1槽、Q-03上限30；已定硬约束仍优先 | Q-21锁定规则已于2026-10-02明确确认；其余默认倾向不是新增拍板；实现前按PRD剩余Q项确认参数/范围，测试可使用明确标注的夹具值 |
 | A9 | WeaponData只有ATK；EquipmentData.weight作为重量源，ATK继续工厂/JSON【WeaponFactory.cs:24-51】，装备API携带背包源格 | 技术契约已同步PRD，无需用户确认代码结构 |
 | A10 | 背包 UI 全部占位（纯色 Image/默认字体）；美术资源、TMP 中文字体配置不在本 plan 范围（禁区） | 无需确认 |
 | A11 | 输入代理旧设备切换冷却仍用Time.time；暂停期间无需切换输入源成功也能接收两设备背包开合 | S2c已合并开合及跨源快照，视角仍按当前源复制；物理/Play验收待补，背包内不要求转镜头 |

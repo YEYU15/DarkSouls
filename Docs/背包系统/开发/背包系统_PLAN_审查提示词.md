@@ -1,5 +1,7 @@
 # 背包系统 PLAN 审查提示词（给外部审查 AI 用）
 
+> 最新现状（2026-10-07）：S6a-2已实现初始剑/盾登记、TryEquip统一首次装备与替换、TryUnequip、指定库存格转移和模型同步，完整提交后才发送库存/武器/装备事件；GameManager旧OnGUI移除。装备记录由普通InventoryEquipment保存，InventoryManager转交调用。同日按ponytail删除重复修改标记与初始化清理，统一使用库存保护；编译和针对性检查通过，见阶段任务§43.4，首次交付验证另见§43.2。Unity实际姿态/运行与学习待用户确认。拖拽、实际双手持和未确认盾牌战斗动作仍未实现。下面带日期的旧说明是历史记录，不覆盖本条。
+
 > 2026-10-04 S4b-2：用户批准真实库存列表与滚动。InventoryManager.Open先Bind(this)，InventoryPanelUI在打开时读取格子副本、复制预制体、显示空库存提示并重置滚动位置；InventorySlotUI新增SlotIndex和带下标的Render重载。独立Unity引用编译及457406项新增列表离线检查通过，原输入/开合/库存回归通过；未操作编辑器或修改场景、预制体、资产，Unity中的配置、布局/滚动运行验证及学习确认由用户完成。S4b-3自动刷新未开始，完整记录见阶段任务§33。
 
 > S4b-1历史交付（2026-10-04）：用户批准先做单个物品格子，新增InventorySlotUI显示图标/名称/数量及临时InventorySlotPreview，不读取真实背包、不接列表/滚动/事件订阅。独立Unity引用编译与192054项单格离线检查通过，Unity配置/画面验证及学习确认由用户完成；本轮未操作编辑器、修改场景或创建预制体。用户此前已反馈R2后的Tab/Esc/Options背包开合正常，仅登记该项运行结果，不代替单格或完整库存验证。S4b-2/3未开始，见阶段任务§32。
@@ -19,9 +21,9 @@
 
 ## 附件清单（上传给审查 AI 的文件）
 
-当前S6a仅提前实现碰撞体空手保护：WeaponEnable/WeaponDisable跳过空碰撞体，UnloadWeapon先关闭伤害、清引用、再Destroy子模型；完整换装事务、空手攻击资格、武器事件、初始化登记和旧GUI统一未接。审查时区分前置保护与整个S6完成，S5b实际运行仍待用户验证，详见阶段任务§40–41。
+当前附件必须包含InventoryEquipment、InventoryStorage、InventoryManager、WeaponManager、WeaponFactory及GameManager，才能核对完整装备操作，不只审查资源工厂。expectedItem只是物品引用核对，不是同资产多个库存格子的唯一身份；S6b拖拽身份校验仍待实现。初始化复用场景已有左盾，不扣库存、不重复创建，缺少模型时才创建。
 
-后续S6a-1已准备Shield资源、资源名和默认测试ATK=5，WeaponFactory新增配置检查并让两个创建重载先验证、关闭新伤害、复用已有WeaponData；GameManager新增只读检查菜单。完整库存换装事务/初始化登记/旧GUI统一仍未接，不把资源准备当作装备完成。S5b用户改Layer为Caster后反馈基础拾取正常，其他验收未逐项确认；以阶段任务§40–42和实际代码为准。
+S6a-1的Shield资源和只读检查保留，用户已反馈四个True及MissingWeapon_Test=False，只证明资源检查。S5b改为Caster层后基础拾取正常，其他验收未逐项确认。不要把这两项反馈写成整个S5/S6通过，以阶段任务§40–43及实际代码为准。
 
 **必传**：
 
@@ -48,10 +50,15 @@ Assets/Scripts/Manager/EventCasterManager.cs
 Assets/Scripts/Manager/InteractionManager.cs
 Assets/Scripts/Manager/DirectorManager.cs
 Assets/Scripts/Manager/GameManager.cs
+Assets/Scripts/Inventory/Manager/InventoryManager.cs
+Assets/Scripts/Inventory/Manager/InventoryStorage.cs
+Assets/Scripts/Inventory/Manager/InventoryEquipment.cs
+Assets/Scripts/Inventory/InventoryDebugger.cs
+Assets/Scripts/WeaponFactory.cs
+Assets/Scripts/Controller/WeaponController.cs
 Assets/Scripts/ControllClass/ButtonClass.cs
 Assets/Scripts/ControllClass/TimerClass.cs
 Assets/Scripts/WeaponData.cs
-Assets/Scripts/WeaponFactory.cs
 Assets/StabPlayable/StabPlayableBehaviour.cs
 Assets/StabPlayable/StabPlayableClip.cs
 ```

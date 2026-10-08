@@ -91,11 +91,11 @@ CanOpenInventory直接读取Animator当前Ground和过渡目标，还检查IsGro
 - Close先隐藏Panel，再清旧输入并恢复原状态，最后发关闭事件。即使Panel引用丢失，也要恢复时间。
 - ToggleOpen根据IsOpen调用Open或Close，阻止同一帧重复切换。
 - OnDisable负责兜底恢复时间，防组件停用后世界一直暂停。
-- _isChangingVisibility防开合事件监听者又立即调用Open/Close造成重入；它与S1的_isMutating数据修改保护不同。
+- 开合流程直接按IsOpen判断是否需要执行；原_isChangingVisibility及对应try/finally已删除，当前没有在开合通知期间再次开关或禁用组件的监听方法。库存的_isMutating仍负责库存修改期间的限制。
 
 Open/Close的bool表示“是否真的发生改变”，不是新的IsOpen值。关闭成功也返回true。
 
-先读主流程即可，NotifyVisibilityChanged只是逐个通知监听者并隔离异常，不需要再次逐行学习Debugger的数据检查。
+先读主流程即可；开合完成后通过OnInventoryOpened?.Invoke()或OnInventoryClosed?.Invoke()通知监听方法，不需要再次逐行学习Debugger的数据检查。原NotifyVisibilityChanged已在2026-10-08精简时删除。
 
 ## 6. 第三节：输入清理和薄面板
 

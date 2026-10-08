@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>
-/// S1数据与S4a开合调试入口，不是正式背包UI，也不负责创建/绑定玩家背包。
+/// 用临时按钮增删库存、开关背包、装备或卸下物品；不是正式背包UI，也不创建或连接玩家背包。
 /// 手动指定inventory与testItem；修改仅允许在Play模式，检查使用隔离的临时数据。
 /// </summary>
 public class InventoryDebugger : MonoBehaviour
@@ -24,6 +24,8 @@ public class InventoryDebugger : MonoBehaviour
     [Min(0)] public int targetSlotIndex;
     /// <summary>调试切换锁定操作的格子下标，只接受关键道具格子。</summary>
     [Min(0)] public int lockSlotIndex;
+    /// <summary>调试按钮要装备或卸下的位置；装备时从sourceSlotIndex指定的库存格取物品，并检查该格物品与testItem一致。</summary>
+    public EquipSlotType equipmentSlot = EquipSlotType.WeaponR;
     /// <summary>是否显示临时调试按钮面板，不控制正式背包面板。</summary>
     public bool showPanel = true;
 
@@ -36,9 +38,9 @@ public class InventoryDebugger : MonoBehaviour
     {
         if (!showPanel) return;
 
-        // 调试面板避开现有GameManager按钮；开合按钮走角色守卫，不直接修改时间缩放。
+        // 调试面板保留原来的屏幕位置；开关按钮先检查角色状态，再由InventoryManager暂停或恢复游戏，不直接设置timeScale。
         GUILayout.BeginArea(new Rect(180, 10, 440, 540));
-        GUILayout.Label("S1c/S1d Inventory Debug（非正式背包界面）");
+        GUILayout.Label("Inventory Debug（非正式背包界面）");
         if (GUILayout.Button("切换背包开合（S4a，同角色守卫）")) ToggleInventory();
         GUILayout.Label("测试物品：" + (testItem == null ? "未指定" : testItem.itemId)
             + "；本次添加：" + addCount + "；本次扣除：" + removeCount);
@@ -47,7 +49,10 @@ public class InventoryDebugger : MonoBehaviour
         GUILayout.Label("移动：" + sourceSlotIndex + " → " + targetSlotIndex + "；锁定格：" + lockSlotIndex);
         if (GUILayout.Button("移动测试格")) MoveTestSlot();
         if (GUILayout.Button("切换测试格锁定")) ToggleTestSlotLock();
-        if (GUILayout.Button("打印背包")) PrintContents();
+        GUILayout.Label("装备来源格：" + sourceSlotIndex + "；目标位置：" + equipmentSlot);
+        if (GUILayout.Button("装备选中格（背包必须打开）")) EquipTestItem();
+        if (GUILayout.Button("卸下目标位置（背包必须打开）")) UnequipTestItem();
+        if (GUILayout.Button("打印背包与装备")) PrintContents();
         if (GUILayout.Button("运行隔离数据检查")) RunDataChecks();
         _scroll = GUILayout.BeginScrollView(_scroll);
         GUILayout.Label(_lastReport);
@@ -148,6 +153,27 @@ public class InventoryDebugger : MonoBehaviour
         Debug.Log(_lastReport, this);
     }
 
+    /// <summary>在Play模式调用inventory.TryEquip，把sourceSlotIndex格里的testItem装备到equipmentSlot；需要背包已打开，不在这里创建或卸下模型。</summary>
+    [ContextMenu("装备选中格")]
+    public void EquipTestItem()
+    {
+        bool success = Application.isPlaying && inventory != null && testItem is EquipmentData &&
+            inventory.TryEquip(sourceSlotIndex, equipmentSlot, testItem);
+        _lastReport = "装备是否成功=" + success + "；来源格=" + sourceSlotIndex + "；目标位置=" + equipmentSlot +
+            (success ? "；库存下标已经改变，请重新打印。" : "；检查背包已打开、初始化成功、Test Item与来源格一致、装备槽和资源有效。");
+        Debug.Log(_lastReport, this);
+    }
+
+    /// <summary>在Play模式调用inventory.TryUnequip，卸下equipmentSlot位置的装备；位置为空或背包关闭时失败，不在这里销毁模型。</summary>
+    [ContextMenu("卸下目标位置")]
+    public void UnequipTestItem()
+    {
+        bool success = Application.isPlaying && inventory != null && inventory.TryUnequip(equipmentSlot);
+        _lastReport = "卸下是否成功=" + success + "；目标位置=" + equipmentSlot +
+            (success ? "；原装备已经返回背包，请重新打印。" : "；检查背包已打开、目标位置非空及角色状态允许。");
+        Debug.Log(_lastReport, this);
+    }
+
     [ContextMenu("Inventory/S1c/Print Contents")]
     public void PrintContents()
     {
@@ -165,6 +191,13 @@ public class InventoryDebugger : MonoBehaviour
             report.AppendLine("[" + i + "] " + slot.item.itemId + " × " + slot.count
                 + " / " + slot.item.maxStack + "；locked=" + slot.locked);
         }
+        report.AppendLine("初始装备登记成功=" + inventory.EquipmentInitialized);
+        foreach (EquipSlotType slot in Enum.GetValues(typeof(EquipSlotType)))
+        {
+            EquipmentData item = inventory.GetEquipped(slot);
+            report.AppendLine(slot + "：" + (item == null ? "空" : item.itemId));
+        }
+        report.AppendLine("装备总重量=" + inventory.EquipWeight + "（不含背包）");
         _lastReport = report.ToString();
         Debug.Log(_lastReport, this);
     }

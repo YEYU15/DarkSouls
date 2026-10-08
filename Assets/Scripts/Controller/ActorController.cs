@@ -56,7 +56,7 @@ public class ActorController : MonoBehaviour
     /// <summary>禁止空中攻击</summary>
     private bool canAttack;
 
-    /// <summary>左手当前是否按盾牌处理，影响防御与左前臂骨骼修正。</summary>
+    /// <summary>左手当前是否能按盾牌处理，影响防御与前臂修正；双手持时为false，恢复单手后根据左手装备恢复。</summary>
     public bool leftIsShield = true;
     /// <summary>角色死亡标记；角色控制器据此停止普通动作和拒绝打开背包。</summary>
     public bool IsDead = false;
@@ -103,7 +103,8 @@ public class ActorController : MonoBehaviour
     void Update()
     {
         // 玩家先领取一次快照并处理背包开合；关闭路径放在死亡早退前，不让世界卡在暂停。
-        if (CompareTag("Player") && ProcessInventoryInput()) return;
+        bool twoHandRequested = false;
+        if (CompareTag("Player") && ProcessInventoryInput(out twoHandRequested)) return;
 
         if (IsDead || gameObject.CompareTag("TreasureBox"))
         {
@@ -115,11 +116,11 @@ public class ActorController : MonoBehaviour
         {
             UpdateLockOn();
             // 角色控制器记录本帧是否提交轻攻击，只用于防止同帧启动交互，不保存连段请求。
-            bool lightAttackSubmitted = UpdateCombatActions();
+            bool lightAttackSubmitted = UpdateCombatActions(twoHandRequested);
 
             // 角色控制器收到交互请求后，沿用现有OnAction事件分发；该事件名称和处理逻辑不变。
             // 本帧刚提交轻攻击但Animator尚未进入攻击状态：角色控制器也不同时提交交互。
-            if (PI.InteractRequest && !lightAttackSubmitted)
+            if (PI.InteractRequest && !lightAttackSubmitted && !twoHandRequested)
             {
                 OnAction.Invoke();
             }
@@ -131,9 +132,15 @@ public class ActorController : MonoBehaviour
         UpdateMovementVelocity();
     }
 
-    /// <summary>玩家每帧统一领取一批快照；本批只处理背包开合，其他实际操作留各自后续阶段。</summary>
-    private bool ProcessInventoryInput()
+    /// <summary>
+    /// 每帧读取一次输入快照，先处理背包开合，再处理单手或双手持切换。
+    /// 返回true时，角色控制器停止本帧后面的操作。
+    /// 本帧处理了持握切换请求时，把twoHandRequested设为true，
+    /// 让后面的代码跳过攻击、弹反和交互。
+    /// </summary>
+    private bool ProcessInventoryInput(out bool twoHandRequested)
     {
+        twoHandRequested = false;
         // 取输入管理器和背包管理器；任一缺失都不处理。
         InputManager inputManager = PI as InputManager;
         InventoryManager inventory = actorManager == null ? null : actorManager.inventoryManager;
@@ -151,7 +158,13 @@ public class ActorController : MonoBehaviour
             // Esc只关闭优先；同批还有Tab/Options时，也不把Esc解释成打开背包。
             if (snapshot.HasRequest(InventoryInputRequest.CloseInventory)) TryCloseInventory();
             else if (snapshot.HasRequest(InventoryInputRequest.OpenInventory)) TryToggleInventory();
-            // S6/S7在这里继续分发同一批快照，不分别领取；当前不执行换装、双手持或Use。
+            else if (snapshot.HasRequest(InventoryInputRequest.ToggleTwoHand))
+            {
+                // 成功或失败都消费本次请求，不在同一帧退回轻击、弹反或交互，也不保存到动作结束后。
+                twoHandRequested = true;
+                inventory.ToggleTwoHand();
+            }
+            // 快捷物品使用留S7，继续分发同一批快照，不再领取第二次。
         }
 
         // 背包已打开或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
@@ -273,9 +286,10 @@ public class ActorController : MonoBehaviour
 
     /// <summary>
     /// 处理玩家战斗输入；攻击期间只接受后续轻攻击，不执行跳跃、翻滚、重攻击、弹反或防御。
+    /// twoHandRequested为true表示本帧处理了单手或双手持切换请求，跳过轻攻击和弹反，跳跃及翻滚仍按原规则处理。
     /// 返回本帧是否已提交轻攻击，供Update阻止同帧交互；这个结果不保存到下一帧。
     /// </summary>
-    private bool UpdateCombatActions()
+    private bool UpdateCombatActions(bool twoHandRequested)
     {
         // 角色控制器直接读当前动画和过渡目标，避免Ground刚开始过渡到攻击时仍执行其他动作。
         bool isAttacking = IsInAttackState();
@@ -295,21 +309,21 @@ public class ActorController : MonoBehaviour
 
         // 普通输入允许且游戏未暂停：角色可以从地面起手，或在攻击期间提交后续轻攻击。
         // 动画事件仍会清除提前输入的Attack；这里不保存另一份连段缓冲。
-        if (PI.inputEnabled && Time.timeScale > 0 && !animator.GetBool("Lock") && (PI.LB || PI.RB) &&
+        if (!twoHandRequested && PI.inputEnabled && Time.timeScale > 0 && !animator.GetBool("Lock") && (PI.LB || PI.RB) &&
             (CheckState("Ground") || isAttacking) && canAttack)
         {
             // 判断左右手攻击
             // 在 ABC 攻击的转换中也要设置一遍, 否则会导致按 L1 后按 R1, 仍然进行左手攻击
             if (PI.LB)
             {
-                if (leftIsShield == false)
+                if (leftIsShield == false && CanAttackWithHand("L"))
                 {
                     animator.SetBool("L1R0", true);
                     animator.SetTrigger("Attack");
                     lightAttackSubmitted = true;
                 }
             }
-            else
+            else if (CanAttackWithHand("R"))
             {
                 animator.SetBool("L1R0", false);
                 animator.SetTrigger("Attack");
@@ -318,7 +332,7 @@ public class ActorController : MonoBehaviour
         }
 
         // 角色攻击期间不执行扳机动作；地面状态继续沿用原弹反入口，右手重攻击仍未实现。
-        if (!isAttacking && (PI.LT || PI.RT) && CheckState("Ground"))
+        if (!twoHandRequested && !isAttacking && (PI.LT || PI.RT) && CheckState("Ground"))
         {
             if (PI.LT)
             {
@@ -352,10 +366,27 @@ public class ActorController : MonoBehaviour
         }
         else
         {
+            // 角色不能举盾时，把Defense设为false；否则只隐藏防御层，Animator仍可能保留之前的防御状态。
+            animator.SetBool("Defense", false);
             animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
         }
 
         return lightAttackSubmitted;
+    }
+
+    /// <summary>
+    /// 指定手必须有WeaponData才能触发轻击动画；没有背包或尚未记录初始装备的角色，只检查这一项。
+    /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时不允许左手武器攻击。
+    /// </summary>
+    private bool CanAttackWithHand(string side)
+    {
+        if (actorManager == null || actorManager.weaponManager == null || actorManager.weaponManager.GetWeaponData(side) == null)
+            return false;
+        if (side == "L" && actorManager.weaponManager.IsTwoHanded) return false;
+        InventoryManager inventory = actorManager.inventoryManager;
+        if (inventory == null || !inventory.EquipmentInitialized) return true;
+        EquipmentData item = inventory.GetEquipped(side == "L" ? EquipSlotType.WeaponL : EquipSlotType.WeaponR);
+        return item != null && item.handEquipmentType == HandEquipmentType.Weapon;
     }
 
     /// <summary>

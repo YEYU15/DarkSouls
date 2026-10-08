@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 背包管理器负责玩家绑定、面板开合、暂停与恢复；库存查询、增删和整理交给InventoryStorage，不是单例。
-/// S4b-2在打开时把真实库存交给面板显示；快捷绑定、装备和使用留各自后续阶段。
+/// 面板显示真实库存；装备记录和换装流程交给InventoryEquipment；快捷栏保存物品引用，数量仍查询库存。
 /// </summary>
 public class InventoryManager : ActorManagerInterface
 {
@@ -20,8 +20,6 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>背包关闭并恢复时间/输入后通知。</summary>
     public event Action OnInventoryClosed;
 
-    /// <summary>背包管理器是否正在执行打开或关闭流程；为true时拒绝再次开关，避免事件监听者重复调用。</summary>
-    private bool _isChangingVisibility;
     /// <summary>背包管理器保存打开前的时间缩放；关闭时恢复原值，例如原来为0.5，关闭后仍恢复为0.5。</summary>
     private float _timeScaleBeforeOpen;
     /// <summary>背包管理器保存打开前的普通输入开关；关闭时恢复原值，但角色已经死亡时保持输入关闭。</summary>
@@ -47,126 +45,86 @@ public class InventoryManager : ActorManagerInterface
     public bool Open()
     {
         // 以下任一情况都不允许打开，直接返回 false：
-        // 已经打开、正在切换中、组件未激活、面板未绑定、本帧已切换过、角色管理器缺失、
+        // 已经打开、组件未激活、面板未绑定、本帧已切换过、角色管理器缺失、
         // 自己不是角色当前的背包管理器、角色控制器缺失、角色当前不允许打开背包。
-        if (IsOpen || _isChangingVisibility || !isActiveAndEnabled || panelUI == null ||
+        if (IsOpen || !isActiveAndEnabled || panelUI == null ||
             LastVisibilityChangeFrame == Time.frameCount || actorManager == null ||
             actorManager.inventoryManager != this || actorManager.actorController == null ||
             !actorManager.actorController.CanOpenInventory()) return false;
 
-        // 设置切换中标志，防止重入；用 finally 保证任何情况下都会复位。
-        _isChangingVisibility = true;
-        try
-        {
-            // 背包先保存原状态；关闭时恢复原值，不硬编码时间缩放为1。
-            _pausedActor = actorManager.actorController;
-            _pausedInput = (InputManager)_pausedActor.PI;
-            _timeScaleBeforeOpen = Time.timeScale;
-            _inputEnabledBeforeOpen = _pausedInput.inputEnabled;
-            _cursorLockBeforeOpen = Cursor.lockState;
-            _cursorVisibleBeforeOpen = Cursor.visible;
+        // 背包先保存原状态；关闭时恢复原值，不硬编码时间缩放为1。
+        _pausedActor = actorManager.actorController;
+        _pausedInput = (InputManager)_pausedActor.PI;
+        _timeScaleBeforeOpen = Time.timeScale;
+        _inputEnabledBeforeOpen = _pausedInput.inputEnabled;
+        _cursorLockBeforeOpen = Cursor.lockState;
+        _cursorVisibleBeforeOpen = Cursor.visible;
 
-            // 背包先冻结世界，再关闭普通角色输入；输入源组件不禁用，仍能采集关闭请求。
-            Time.timeScale = 0;
-            _pausedInput.inputEnabled = false;
+        // 背包先冻结世界，再关闭普通角色输入；输入源组件不禁用，仍能采集关闭请求。
+        Time.timeScale = 0;
+        _pausedInput.inputEnabled = false;
 
-            // 更新背包状态和切换帧号，供其他系统查询。
-            IsOpen = true;
-            LastVisibilityChangeFrame = Time.frameCount;
+        // 更新背包状态和切换帧号，供其他系统查询。
+        IsOpen = true;
+        LastVisibilityChangeFrame = Time.frameCount;
 
-            // 清理角色旧动作与位移，避免关闭背包后延续打开背包前的速度或输入。
-            _pausedActor.ResetGameplayForInventory();
+        // 清理角色旧动作与位移，避免关闭背包后延续打开背包前的速度或输入。
+        _pausedActor.ResetGameplayForInventory();
 
-            // 在正常游戏中，鼠标通常被锁定在屏幕中心并隐藏，用来控制角色视角。打开背包时，需要反过来：显示面板、解锁鼠标、让光标可见。
-            // 背包管理器先把自己交给面板，面板打开时再读取这份真实库存。
-            panelUI.Bind(this);
-            panelUI.SetVisible(true);
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+        // 背包管理器先把自己交给面板，再显示面板、解锁鼠标并显示光标。
+        panelUI.Bind(this);
+        panelUI.SetVisible(true);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
 
-            // 通知订阅者背包已打开。
-            NotifyVisibilityChanged(OnInventoryOpened);
-
-            // 打开成功。
-            return true;
-        }
-        finally
-        {
-            // 无论成功还是异常，都清除切换中标志。
-            _isChangingVisibility = false;
-
-            // 如果背包已经打开，但组件已经不可用，就立刻主动关闭背包，恢复游戏。
-            if (IsOpen && !isActiveAndEnabled) Close();
-        }
+        // 通知订阅者背包已打开。
+        OnInventoryOpened?.Invoke();
+        return true;
     }
 
     /// <summary>关闭背包并恢复打开前的状态；即使角色已死亡或面板被销毁，也不能把世界留在暂停。</summary>
     public bool Close()
     {
-        // 没打开或正在切换中时，不允许重复关闭，直接返回 false。
-        if (!IsOpen || _isChangingVisibility) return false;
+        // 背包没有打开时不重复关闭。
+        if (!IsOpen) return false;
 
-        // 设置切换中标志，防止重入；用 finally 保证任何情况下都会复位。
-        _isChangingVisibility = true;
-        try
+        // 面板可能已被销毁，判空后再隐藏，避免空引用。
+        if (panelUI != null) panelUI.SetVisible(false);
+
+        // 更新背包状态和切换帧号，供其他系统查询。
+        IsOpen = false;
+        LastVisibilityChangeFrame = Time.frameCount;
+
+        // 背包关闭前清旧动作与视角；本帧恢复时间后，也不执行暂停期间的残留输入。
+        if (_pausedActor != null) _pausedActor.ResetGameplayForInventory();
+        else if (_pausedInput != null) _pausedInput.ResetGameplayInputForInventory();
+
+        // 关闭背包时，只在打开前输入已启用且角色仍然活着的情况下重新启用输入。
+        if (_pausedInput != null)
         {
-            // 面板可能已被销毁，判空后再隐藏，避免空引用。
-            if (panelUI != null) panelUI.SetVisible(false);
-
-            // 更新背包状态和切换帧号，供其他系统查询。
-            IsOpen = false;
-            LastVisibilityChangeFrame = Time.frameCount;
-
-            // 背包关闭前清旧动作与视角；本帧恢复时间后，也不执行暂停期间的残留输入。
-            if (_pausedActor != null) _pausedActor.ResetGameplayForInventory();
-            else if (_pausedInput != null) _pausedInput.ResetGameplayInputForInventory();
-
-            // 关闭背包时，只在“打开前输入就是启用的”且“角色仍然活着”的情况下，才重新启用输入
-            if (_pausedInput != null)
-            {
-                // 角色在背包打开期间死亡时，不把死亡系统关闭的输入重新打开。
-                bool alive = _pausedActor != null && !_pausedActor.IsDead && actorManager != null &&
-                    actorManager.stateManager != null && actorManager.stateManager.HP > 0 && !actorManager.stateManager.IsDie;
-                _pausedInput.inputEnabled = _inputEnabledBeforeOpen && alive;
-            }
-
-            // 恢复打开前保存的时间缩放、鼠标锁定和可见性。
-            Time.timeScale = _timeScaleBeforeOpen;
-            Cursor.lockState = _cursorLockBeforeOpen;
-            Cursor.visible = _cursorVisibleBeforeOpen;
-
-            // 清空暂停期间记住的引用，避免下次打开时误用旧对象。
-            _pausedInput = null;
-            _pausedActor = null;
-
-            // 通知订阅者背包已关闭。
-            NotifyVisibilityChanged(OnInventoryClosed);
-
-            // 关闭成功。
-            return true;
+            bool alive = _pausedActor != null && !_pausedActor.IsDead && actorManager != null &&
+                actorManager.stateManager != null && actorManager.stateManager.HP > 0 && !actorManager.stateManager.IsDie;
+            _pausedInput.inputEnabled = _inputEnabledBeforeOpen && alive;
         }
-        finally
-        {
-            // 无论成功还是异常，都清除切换中标志。
-            _isChangingVisibility = false;
-        }
+
+        // 恢复打开前保存的时间缩放、鼠标锁定和可见性。
+        Time.timeScale = _timeScaleBeforeOpen;
+        Cursor.lockState = _cursorLockBeforeOpen;
+        Cursor.visible = _cursorVisibleBeforeOpen;
+
+        // 清空暂停期间记住的引用，避免下次打开时误用旧对象。
+        _pausedInput = null;
+        _pausedActor = null;
+
+        // 通知订阅者背包已关闭。
+        OnInventoryClosed?.Invoke();
+        return true;
     }
 
     private void OnDisable()
     {
         // 背包组件或玩家模型停用时，背包主动关闭，避免退出测试后游戏时间仍为0。
         Close();
-    }
-
-    private void NotifyVisibilityChanged(Action handlers)
-    {
-        if (handlers == null) return;
-        foreach (Action handler in handlers.GetInvocationList())
-        {
-            // 单个监听者报错不影响已提交的开合状态，也不影响其它监听者。
-            try { handler(); }
-            catch (Exception exception) { Debug.LogWarning("背包开合监听者异常：" + exception, this); }
-        }
     }
 
     /// <summary>每个背包管理器只持有一份库存辅助类；真实格子和修改保护都保存在辅助类里。</summary>
@@ -206,4 +164,59 @@ public class InventoryManager : ActorManagerInterface
 
     /// <summary>切换关键道具格的锁定；锁定置顶但不禁止消耗，返回是否成功切换。</summary>
     public bool ToggleLockSlot(int index) => Storage.ToggleLockSlot(index);
+
+    /// <summary>主快捷栏的五个物品绑定；只保存消耗品定义，不保存库存数量或库存格下标。</summary>
+    private readonly ItemData[] _quickbar = new ItemData[5];
+    /// <summary>随身包的六个物品绑定；和主快捷栏一样只允许消耗品，数量归零时保留绑定。</summary>
+    private readonly ItemData[] _pouch = new ItemData[6];
+    /// <summary>某个绑定实际改变后通知栏类型和栏内下标；库存数量变化不执行这个事件。</summary>
+    public event Action<QuickUseBarType, int> OnQuickbarChanged;
+
+    /// <summary>查询主快捷栏指定格的物品定义；下标为0到4，空格返回null。</summary>
+    public ItemData GetQuickbarSlot(int index) => _quickbar[index];
+    /// <summary>查询随身包指定格的物品定义；下标为0到5，空格返回null。</summary>
+    public ItemData GetPouchSlot(int index) => _pouch[index];
+    /// <summary>背包打开时，把库存中的消耗品绑定到主快捷栏；传null解除绑定，不扣除库存。</summary>
+    public bool BindQuickbar(int index, ItemData item) => BindConsumableSlot(_quickbar, QuickUseBarType.Main, index, item);
+    /// <summary>背包打开时，把库存中的消耗品绑定到随身包；传null解除绑定，不扣除库存。</summary>
+    public bool BindPouch(int index, ItemData item) => BindConsumableSlot(_pouch, QuickUseBarType.Pouch, index, item);
+
+    /// <summary>两栏共用绑定规则：背包必须打开、下标必须有效，非空物品必须是库存中仍有数量的消耗品；绑定改变后才通知。</summary>
+    private bool BindConsumableSlot(ItemData[] slots, QuickUseBarType barType, int index, ItemData item)
+    {
+        if (!IsOpen || index < 0 || index >= slots.Length) return false;
+        if (item != null && (!(item is ConsumableData) || GetItemCount(item) == 0)) return false;
+        if (slots[index] == item) return true;
+        slots[index] = item;
+        OnQuickbarChanged?.Invoke(barType, index);
+        return true;
+    }
+
+    /// <summary>每个背包持有自己的装备辅助类，不与其他角色共享装备记录。</summary>
+    private InventoryEquipment _equipment;
+    /// <summary>第一次查询或登记时创建装备辅助类，并交给它同一份真实库存。</summary>
+    private InventoryEquipment Equipment => _equipment ?? (_equipment = new InventoryEquipment(this, Storage));
+    /// <summary>初始左右手模型和装备记录都准备好后为true；换装和切换持握之前必须完成初始化。</summary>
+    public bool EquipmentInitialized => Equipment.Initialized;
+    /// <summary>当前实际装备的重量总和，不含库存，不在本批改变翻滚或奔跑。</summary>
+    public double EquipWeight => Equipment.EquipWeight;
+    /// <summary>其他脚本使用+=时，把方法登记到InventoryEquipment.OnEquipmentChanged；人物模型、装备记录和库存都改好后，由InventoryEquipment执行这些方法。</summary>
+    public event Action<EquipSlotType, EquipmentData, EquipmentData> OnEquipmentChanged
+    {
+        add { Equipment.OnEquipmentChanged += value; }
+        remove { Equipment.OnEquipmentChanged -= value; }
+    }
+
+    /// <summary>查询指定位置的装备定义；空位置返回null，不查询背包格子或人物模型。</summary>
+    public EquipmentData GetEquipped(EquipSlotType slot) => Equipment.GetEquipped(slot);
+    /// <summary>调用Equipment.TryEquip，把指定库存格的装备穿戴或拿到目标位置；需要背包已打开，目标原来的装备会放回库存。</summary>
+    public bool TryEquip(int sourceSlotIndex, EquipSlotType slot, ItemData expectedItem = null) =>
+        Equipment.TryEquip(sourceSlotIndex, slot, expectedItem);
+    /// <summary>调用Equipment.TryUnequip，卸下指定位置的装备并放回库存；需要背包已打开，卸下左右手装备时也移除对应模型。</summary>
+    public bool TryUnequip(EquipSlotType slot) => Equipment.TryUnequip(slot);
+    /// <summary>把右手单手或双手持切换请求交给装备辅助类；只在背包关闭且角色状态允许时执行。</summary>
+    public bool ToggleTwoHand() => Equipment.ToggleTwoHand();
+    /// <summary>GameManager.Start调用本方法，再由Equipment.Initialize准备初始左右手模型并记录装备；启动初始化不要求打开背包，也不扣库存。</summary>
+    internal bool InitializeEquipment(EquipmentData left, EquipmentData right, WeaponFactory factory) =>
+        Equipment.Initialize(left, right, factory);
 }

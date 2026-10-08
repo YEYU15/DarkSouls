@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 库存数据辅助类：保存一个背包的格子和修改保护，负责查询、增删、锁定与移动。
-/// 这是普通C#类，不挂Unity物体，不依赖玩家绑定，不负责面板、暂停、装备或道具使用。
+/// 这是普通C#类，不挂Unity物体，不依赖玩家绑定；装备流程调用TryExchangeEquipment取出新装备、放回旧装备，这里不保存已装备记录，不更换人物模型。
 /// </summary>
 public sealed class InventoryStorage
 {
@@ -20,7 +20,7 @@ public sealed class InventoryStorage
     /// <summary>库存保存所有背包格子；readonly限制列表引用不能重新赋值，但仍允许添加、删除格子和修改格子内容。</summary>
     private readonly List<InventorySlot> _slots = new List<InventorySlot>();
     /// <summary>
-    /// 库存一次添加、扣除、锁定或移动尚未结束时为true，包含NotifyChanges执行监听方法的期间。
+    /// 库存一次添加、扣除、锁定、移动或装备转移尚未结束时为true，包含执行变化监听方法的期间。
     /// 例如添加材料A后正在通知监听方法，监听方法又要求添加材料B：库存拒绝第二次修改，第一次结束后才恢复为false。
     /// 这是防止方法执行期间再次修改同一库存的标记，不是线程锁，也不要求等待下一帧。
     /// </summary>
@@ -87,7 +87,6 @@ public sealed class InventoryStorage
     /// 先填充同种物品未满格，再按maxStack拆成新格；容量不设30格限制。
     /// 无效输入、同编号的类型/上限冲突或通知期间的重入返回0，不改变数据、不发事件。
     /// 本方法不拾取场景物、不执行Use，也不修改物品定义。
-    /// stackChanges：记录了哪些已有格子的数量要修改，以及它们修改前的原始下标 OriginalIndex。
     /// insertIndex：新格将要插入的位置。
     /// newSlots.Count：本次要插入的新格数量。
     /// 新格一旦插入，所有原本在 insertIndex 及其后面的格子，都会往后移动 newSlots.Count 位。
@@ -108,8 +107,6 @@ public sealed class InventoryStorage
         {
             // remaining表示还没安排出去的数量。
             int remaining = count;
-            // stackChanges先记录已有格子的修改计划，不立即改动。
-            var stackChanges = new List<StackChange>();
 
             // 遍历已有格子，先填充同种物品的未满格。
             for (int i = 0; i < _slots.Count && remaining > 0; i++)
@@ -124,8 +121,8 @@ public sealed class InventoryStorage
 
                 // 这一格最多能放这么多，取剩余需求和剩余空间的最小值。
                 int amount = Math.Min(remaining, slot.RemainingSpace);
-                // 记录这一格最终数量，稍后统一提交。
-                stackChanges.Add(new StackChange(slot, i, slot.count + amount));
+                // 库存直接补充已有格子的数量；全部修改结束后才发送通知。
+                slot.count += amount;
                 // 从剩余需求中减去这次安排的数量。
                 remaining -= amount;
             }
@@ -162,14 +159,8 @@ public sealed class InventoryStorage
             // 反转新格列表，让同批最新创建的排在前面。
             newSlots.Reverse();
 
-            // 所有准备工作完成后，统一提交：先插入新格。
+            // 库存将新格插入普通区前面。
             _slots.InsertRange(insertIndex, newSlots);
-
-            // 再更新已有格的数量。
-            foreach (StackChange change in stackChanges)
-            {
-                change.Slot.count = change.FinalCount;
-            }
 
             // 统一通知订阅者，避免它们看到一半完成的入库。
             NotifyChanges();
@@ -205,23 +196,25 @@ public sealed class InventoryStorage
         {
             // remaining表示还没安排扣除的数量。
             int remaining = count;
-            // stackChanges先记录已有格子的修改计划，不立即改动。
-            var stackChanges = new List<StackChange>();
-
-            // 从当前下标0开始安排扣除，先记录计划，不边遍历边删除。
-            for (int i = 0; i < _slots.Count && remaining > 0; i++)
+            // 库存从列表开头扣除；删除当前格后，下一个格会移到同一下标。
+            for (int i = 0; i < _slots.Count && remaining > 0;)
             {
                 InventorySlot slot = _slots[i];
 
                 // 不是同种物品，跳过。
-                if (!slot.Matches(item)) continue;
+                if (!slot.Matches(item))
+                {
+                    i++;
+                    continue;
+                }
 
                 // 这一格最多扣这么多，取剩余需求和这一格数量的最小值。
                 int amount = Math.Min(remaining, slot.count);
-                // 记录这一格最终数量，稍后统一提交。
-                stackChanges.Add(new StackChange(slot, i, slot.count - amount));
+                slot.count -= amount;
                 // 从剩余需求中减去这次安排扣除的数量。
                 remaining -= amount;
+                if (slot.count == 0) _slots.RemoveAt(i);
+                else i++;
             }
 
             // 实际扣除量 = 请求数量 - 没安排出去的数量。
@@ -229,24 +222,6 @@ public sealed class InventoryStorage
 
             // 一格都没扣到，直接返回0，不修改数据、不发事件。
             if (removed == 0) return 0;
-
-            // 统一提交数量。归零的对象不再作为有效库存格保留。
-            foreach (StackChange change in stackChanges)
-            {
-                change.Slot.count = change.FinalCount;
-            }
-
-            // 从后往前删除：删除后面的格子不会改变前面待删格的原下标。
-            for (int i = stackChanges.Count - 1; i >= 0; i--)
-            {
-                StackChange change = stackChanges[i];
-
-                // 只删除最终数量为0的格子。
-                if (change.FinalCount == 0)
-                {
-                    _slots.RemoveAt(change.OriginalIndex);
-                }
-            }
 
             // 扣除完成后，库存辅助类发送一次整体通知，包括全部删空的情况。
             NotifyChanges();
@@ -354,6 +329,72 @@ public sealed class InventoryStorage
         }
     }
 
+    /// <summary>
+    /// 装备流程专用：从指定格取出一件装备，并把旧装备作为新格放回普通区最前。
+    /// sourceIndex为-1时不从库存取装备；returnedItem为空时不放回旧装备。当前初始化时两项都不需要，只记录初始装备。
+    /// 来源下标和新装备已经由TryEquip检查；库存准备返还格，再调用commitEquipment更换模型、写好装备记录，返回true后才改_slots，最后执行监听方法。
+    /// 从准备返还格到全部通知结束，库存拒绝其他增删物品、移动格子、切换锁定或换装操作。
+    /// 如果中途抛异常，已经改过的模型、装备记录和库存不会自动恢复；finally只负责解除再次修改库存的限制。
+    /// </summary>
+    /// <param name="sourceIndex">需要取出装备的库存格下标；-1表示不从库存取装备，用于卸下或初始化。</param>
+    /// <param name="returnedItem">需要返还库存的旧装备；首次装备或初始化时为null。</param>
+    /// <param name="commitEquipment">调用方提供的方法，负责更换模型、写好装备记录；返回false时库存不取出或放回物品。</param>
+    /// <param name="notifyEquipment">模型、装备记录和库存都改好后执行的方法；为null时跳过装备通知。</param>
+    internal bool TryExchangeEquipment(int sourceIndex, EquipmentData returnedItem,
+        Func<bool> commitEquipment, Action notifyEquipment)
+    {
+        // 库存正在修改或执行监听方法：拒绝本次操作。
+        if (_isMutating) return false;
+
+        // 需要返还旧装备：库存同样检查不可堆叠、编号有效，以及是否与已有同编号物品的配置冲突。
+        if (returnedItem != null && (returnedItem.maxStack != 1 || !CanAccept(returnedItem))) return false;
+
+        // 把_isMutating设为true：直到本次操作和通知结束，其他增删物品、移动格子、切换锁定或换装请求都会被拒绝。
+        _isMutating = true;
+        try
+        {
+            // 有旧装备需要返还：库存先准备数量为1、未锁定的新格；没有旧装备时不创建格子。
+            // 此时新格还没有加入_slots，人物模型、装备记录和库存物品都还没有改变。
+            InventorySlot returnedSlot = returnedItem == null ? null
+                : new InventorySlot { item = returnedItem, count = 1, locked = false };
+
+            // commitEquipment()在这里真正执行调用方提供的方法，例如Change中的第一个匿名方法。
+            // 调用方先更换人物模型、写好装备记录；例如资源缺失时返回false，库存不取出、不放回，也不执行变化监听方法。
+            if (!commitEquipment()) return false;
+
+            // 模型和装备记录已经改好：库存移除调用方选中的装备格。
+            // sourceIndex=-1表示卸下或初始化，因此跳过移除。
+            if (sourceIndex >= 0) _slots.RemoveAt(sourceIndex);
+
+            // 有旧装备时，库存把准备好的返还格插入普通区最前；没有旧装备就跳过。
+            if (returnedSlot != null)
+            {
+                // 库存跳过列表开头连续的锁定格，找到第一个普通格的位置；没有锁定格时位置就是0。
+                int insertIndex = 0;
+                while (insertIndex < _slots.Count && _slots[insertIndex].locked) insertIndex++;
+                // 旧装备插入这个位置，其余格保持原来的相对顺序，不重新排序。
+                _slots.Insert(insertIndex, returnedSlot);
+            }
+
+            // 到这里，人物模型、装备记录和库存都已经改好；现在才执行监听方法，监听方法看到的是换装后的结果。
+            // 本次取出或放回过物品：NotifyChanges执行OnInventoryChanged里的监听方法；初始化没有增删库存，因此不执行。
+            if (sourceIndex >= 0 || returnedSlot != null) NotifyChanges();
+
+            // 库存通知完成后，再执行调用方提供的装备通知方法；?.Invoke()表示非null才调用。
+            // 当前调用方会在这里通过NotifyEquipment执行武器及装备事件的监听方法，不是再次登记监听。
+            notifyEquipment?.Invoke();
+
+            // 模型、装备记录和库存已经改好，监听方法也已执行，返回true。
+            return true;
+        }
+        finally
+        {
+            // 无论成功、返回false还是发生异常，都把_isMutating恢复为false，允许下一次修改。
+            // 这里不会把已经改过的模型、装备记录或库存恢复原样。
+            _isMutating = false;
+        }
+    }
+
     // 同itemId的定义必须维持相同具体类型与堆叠上限，避免错误合并或半途拒绝。
     private bool CanAccept(ItemData item)
     {
@@ -388,56 +429,10 @@ public sealed class InventoryStorage
     /// <summary>
     /// InventoryStorage在库存修改完成后，执行之前登记到OnInventoryChanged中的监听方法。
     /// 例如面板登记了HandleInventoryChanged，这里执行它后，面板才会调用RefreshInventory刷新列表。
-    /// 某个监听方法执行出错时只记录警告，继续执行其他监听方法，不把已经完成的库存修改当成失败。
     /// </summary>
     private void NotifyChanges()
     {
-        // 库存先记住本次要执行的监听方法；执行期间新增或取消的监听只影响下一次通知。
-        Action inventoryHandlers = OnInventoryChanged;
-
-        // 其他脚本登记过监听方法时，库存才执行下面的通知；没有监听方法就跳过。
-        if (inventoryHandlers != null)
-        {
-            // 库存取出每个登记的监听方法，分别执行，避免一个方法出错后阻止其他方法执行。
-            foreach (Action handler in inventoryHandlers.GetInvocationList())
-            {
-                // handler()在这里真正调用监听方法，例如面板的HandleInventoryChanged；不是再次登记监听。
-                // 监听方法出错时，库存只记录警告；库存修改已经完成，调用方不应因此重试并重复修改。
-                try { handler(); }
-                catch (Exception exception) { Debug.LogWarning("背包整体更新监听者异常：" + exception, _loggingContext); }
-            }
-        }
+        OnInventoryChanged?.Invoke();
     }
 
-    /// <summary>
-    /// 记录一个已有背包格的修改计划。
-    /// 在添加/扣除准备阶段先收集，等所有准备完成后再统一提交，避免遍历途中改数据。
-    /// </summary>
-    private sealed class StackChange
-    {
-        /// <summary>
-        /// 要修改的已有格子引用，提交时直接改它的count。
-        /// </summary>
-        public readonly InventorySlot Slot;
-
-        /// <summary>
-        /// 修改前在_slots里的原始下标，用于扣除后倒序删除归零格。
-        /// </summary>
-        public readonly int OriginalIndex;
-
-        /// <summary>
-        /// 这一格修改后的最终数量，准备阶段只记录，提交阶段才写入。
-        /// </summary>
-        public readonly int FinalCount;
-
-        /// <summary>
-        /// 创建一条修改计划，三个字段都只读，创建后不能更改。
-        /// </summary>
-        public StackChange(InventorySlot slot, int originalIndex, int finalCount)
-        {
-            Slot = slot;
-            OriginalIndex = originalIndex;
-            FinalCount = finalCount;
-        }
-    }
 }

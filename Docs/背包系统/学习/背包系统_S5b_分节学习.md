@@ -35,10 +35,10 @@ pickupItem只是共享物品定义；玩家持有数量仍在InventoryStorage里
 
 这里有两段处理：
 
-1. 添加前暂时将Active=false。因为AddItem会马上通知库存监听者，这能防止监听者又来领取同一个场景物体。added初始为0；添加返回0或抛异常时，finally恢复Active=true，物体和列表保持不变。
-2. 添加成功后保持Active=false，主动从本次重叠列表移除事件，再SetActive(false)隐藏事件物体及子物体，不依赖OnTriggerExit一定发生。AddItem当前成功返回全部加入的数量，失败返回0。
+1. 直接调用AddItem，返回0时结束本次拾取，事件、物体和列表保持不变。
+2. 添加成功后设置Active=false，主动从当前重叠列表移除事件，再SetActive(false)隐藏事件物体及子物体，不依赖OnTriggerExit一定发生。AddItem当前成功返回全部加入的数量，失败返回0。
 
-pickupObject和pickupEvents只记住本次物体及列表，避免库存通知改变引用后无法清理。它们是方法内的局部变量，不是新的背包状态。库存事件已经由原Storage发送，不在拾取分支重复通知。
+原提前失活、try/finally恢复、pickupObject和pickupEvents缓存已删除；当前库存监听方法不会再次拾取、改绑或销毁拾取物。库存事件由Storage发送，不在拾取分支重复通知。
 
 ## 4. 你在Unity里配置一个测试拾取物
 

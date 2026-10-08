@@ -14,6 +14,9 @@ public class WeaponController : MonoBehaviour
 
     public float GetAtk()
     {
+        // 没有WeaponData或缺少角色数值组件时，GetAtk返回0；不能把角色基础攻击力当成空手伤害。
+        if (weaponData == null || weaponManager == null || weaponManager.actorManager == null ||
+            weaponManager.actorManager.stateManager == null) return 0;
         return weaponData.ATK + weaponManager.actorManager.stateManager.ATK;
     }
 }

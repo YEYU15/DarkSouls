@@ -180,7 +180,7 @@ public sealed class InventoryStorage
     /// 数量不足时有多少扣多少；要求足量的调用方应先检查存量。
     /// 归零格直接从列表移除；剩余格保持顺序和锁定状态，不修改物品定义。
     /// 无效输入、定义冲突或通知期间重入返回0，不改数据、不发事件。
-    /// 不执行Use或丢弃资格校验；数量归零不自动清除快捷栏或随身包绑定，绑定与使用功能留后续阶段。
+    /// 不执行Use或丢弃资格校验；数量归零不自动清除快捷栏或随身包绑定，绑定与使用由InventoryManager负责。
     /// </summary>
     public int RemoveItem(ItemData item, int count)
     {
@@ -278,10 +278,10 @@ public sealed class InventoryStorage
     }
 
     /// <summary>
-    /// 切换指定关键道具格的锁定，返回是否成功切换，不是切换后的locked值。
-    /// 仅KeyItemData可锁定；锁定置于锁定区末尾，解锁置于普通区最前。
+    /// 切换指定库存格的锁定，返回是否成功切换，不是切换后的locked值。
+    /// 所有物品类型都可锁定；锁定置于锁定区末尾，解锁置于普通区最前。
     /// 其他格保持相对顺序，不自动重排；锁定不禁止正常消耗。
-    /// 越界、非关键道具/空格或重入返回false且不改数据/不通知。
+    /// 越界、空格或重入返回false且不改数据/不通知。
     /// 同下标切换仍改变标记，会发送一次整体通知，不修改物品定义。
     /// </summary>
     public bool ToggleLockSlot(int index)
@@ -291,8 +291,8 @@ public sealed class InventoryStorage
 
         InventorySlot slot = _slots[index];
 
-        // 空格子或非关键物品不允许切换锁定。
-        if (slot.IsEmpty || !(slot.item is KeyItemData)) return false;
+        // 空格子没有可以锁定的物品。
+        if (slot.IsEmpty) return false;
 
         // 统计开头连续锁定格的数量，即当前锁定区的长度。
         int lockedCount = 0;
@@ -325,6 +325,32 @@ public sealed class InventoryStorage
         finally
         {
             // 无论成功还是异常，都清除重入标志。
+            _isMutating = false;
+        }
+    }
+
+    /// <summary>
+    /// 丢弃流程从指定库存格取出数量；关键道具禁止，数量不足或下标无效时拒绝。
+    /// 库存先调用createPickup生成可拾回的掉落物，成功返回后才扣除该格，不从其他同种物品格扣量。
+    /// 整个过程沿用_isMutating限制其他修改；归零删格后通知一次，快捷绑定保持不变。
+    /// </summary>
+    internal bool TryDrop(int slotIndex, int count, Action<ItemData, int> createPickup)
+    {
+        if (_isMutating || slotIndex < 0 || slotIndex >= _slots.Count || count <= 0) return false;
+        InventorySlot slot = _slots[slotIndex];
+        if (slot.item is KeyItemData || count > slot.count) return false;
+        _isMutating = true;
+        try
+        {
+            // 生成失败抛出异常时，下面的扣量尚未执行，原库存保持不变。
+            createPickup(slot.item, count);
+            slot.count -= count;
+            if (slot.count == 0) _slots.RemoveAt(slotIndex);
+            NotifyChanges();
+            return true;
+        }
+        finally
+        {
             _isMutating = false;
         }
     }

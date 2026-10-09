@@ -13,6 +13,7 @@ public class QuickbarSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandle
     public void RenderBinding(ItemData item, long count)
     {
         base.Render(item, 1);
+        DisplayCount = count;
         if (item == null || countText == null) return;
         countText.text = count.ToString();
         countText.enabled = true;

@@ -239,10 +239,21 @@ MonoBehaviour:
   template:
     Myfloat: 0
     actorManager: {fileID: 0}
-    playableDirector: {fileID: 0}
+    interactiveObjectController: {fileID: 0}
+    rewardItem: {fileID: 0}
+    rewardCount: 0
+    isRewardClip: 0
   actorManager:
-    exposedName: 
+    exposedName:
     defaultValue: {fileID: 0}
+  interactiveObjectController:
+    exposedName:
+    defaultValue: {fileID: 0}
+  rewardItem:
+    exposedName:
+    defaultValue: {fileID: 0}
+  rewardCount: 1
+  isRewardClip: 0
 --- !u!114 &-2031679393202538682
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -258,10 +269,21 @@ MonoBehaviour:
   template:
     Myfloat: 0
     actorManager: {fileID: 0}
-    playableDirector: {fileID: 0}
+    interactiveObjectController: {fileID: 0}
+    rewardItem: {fileID: 0}
+    rewardCount: 0
+    isRewardClip: 0
   actorManager:
-    exposedName: 
+    exposedName:
     defaultValue: {fileID: 0}
+  interactiveObjectController:
+    exposedName:
+    defaultValue: {fileID: 0}
+  rewardItem:
+    exposedName:
+    defaultValue: {fileID: 11400000, guid: 627b04496b608474d98bbc8c3127f4c7, type: 2}
+  rewardCount: 1
+  isRewardClip: 1
 --- !u!114 &-1212170653752840338
 MonoBehaviour:
   m_ObjectHideFlags: 1

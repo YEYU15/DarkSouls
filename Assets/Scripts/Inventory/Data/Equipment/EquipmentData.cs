@@ -20,7 +20,7 @@ public class EquipmentData : ItemData
     public EquipSlotType[] compatibleSlots = Array.Empty<EquipSlotType>();
 
     /// <summary>
-    /// 单件装备的重量；测试值不代表正式玩法数值。负重计算留后续阶段。
+    /// 单件装备的重量；测试值不代表正式玩法数值。InventoryEquipment把身上装备的这个字段相加。
     /// Min只约束Inspector编辑，后续装备流程仍需验证运行时配置。
     /// </summary>
     [Min(0)]

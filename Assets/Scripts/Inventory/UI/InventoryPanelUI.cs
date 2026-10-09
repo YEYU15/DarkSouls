@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>背包面板显示库存和当前装备；装备和消耗品共用拖拽预览，装备位置和快捷位置各自接收放下请求。</summary>
+/// <summary>背包面板显示库存和当前装备；拖拽请求排序、换装或绑定，右键库存格打开锁定与丢弃菜单，确认后才执行丢弃。</summary>
 public class InventoryPanelUI : MonoBehaviour
 {
     /// <summary>面板把生成的物品格子放在Scroll View的Content下面；Content上的布局组件排列格子。</summary>
@@ -14,8 +14,15 @@ public class InventoryPanelUI : MonoBehaviour
     public InventorySlotUI slotPrefab;
     /// <summary>面板在刷新列表时停止滚动并回到顶部；它的viewport也是拖回装备时允许卸下的库存区域。</summary>
     public ScrollRect scrollRect;
-    /// <summary>库存没有物品时显示这个提示物体；这个引用可以不配置，提示物体不要放在Content下面。</summary>
+    /// <summary>当前分类没有物品时显示这个提示物体；这个引用可以不配置，提示物体不要放在Content下面。</summary>
     public GameObject emptyState;
+
+    /// <summary>六个筛选按钮依次为全部、消耗品、装备、关键道具、材料、其他；当前选择显示金色，所有按钮都可以点击。</summary>
+    [Header("物品分类（全部在前，其余按枚举值排列）")]
+    public Button[] categoryButtons = new Button[0];
+
+    /// <summary>当前筛选值；-1显示全部物品，0到4对应ItemCategory枚举值；首次显示全部，关闭背包后保留最后选择。</summary>
+    private int _selectedCategory = -1;
 
     /// <summary>面板显示这些固定装备位置；每个视图用自己的slotId查询装备，不把装备格放进库存滚动列表。</summary>
     [Header("装备显示（在Unity中绑定七个位置）")]
@@ -24,6 +31,42 @@ public class InventoryPanelUI : MonoBehaviour
     /// <summary>显示装备部位不匹配、换装或卸下失败的提示；提示不参与鼠标射线检测，不挡住装备位置。</summary>
     [Header("装备操作提示")]
     public TMP_Text equipmentFeedback;
+
+    /// <summary>背包内显示装备总重量、上限、百分比和档位；打开背包或装备变化后刷新，可不配置。</summary>
+    [Header("装备负重显示")]
+    public TMP_Text equipLoadText;
+
+    /// <summary>库存格、装备格和快捷绑定格共用的物品说明框；场景在Canvas下配置。</summary>
+    [Header("物品悬浮说明")]
+    public TooltipUI tooltip;
+
+    /// <summary>库存操作菜单和丢弃确认窗共用的全屏遮罩；打开时拦住下层库存、装备及快捷格的鼠标操作。</summary>
+    [Header("库存操作菜单与丢弃确认")]
+    public GameObject itemActionsOverlay;
+    /// <summary>右键库存格后显示的操作菜单，包含锁定、丢弃和取消按钮。</summary>
+    public GameObject itemMenu;
+    /// <summary>操作菜单显示当前选择的物品名称。</summary>
+    public TMP_Text itemMenuTitle;
+    /// <summary>所有库存物品都显示这个按钮；点击后切换所选格子的锁定状态。</summary>
+    public Button lockItemButton;
+    /// <summary>根据当前格是否锁定，显示锁定置顶或解锁。</summary>
+    public TMP_Text lockItemButtonText;
+    /// <summary>打开丢弃确认窗的按钮；关键道具的按钮不可点击。</summary>
+    public Button dropItemButton;
+    /// <summary>丢弃确认窗；玩家可以选择一个或本格全部，确认后才生成地面掉落物并扣除库存。</summary>
+    public GameObject dropDialog;
+    /// <summary>确认窗显示物品名称、所选数量及掉落后可以拾回的说明。</summary>
+    public TMP_Text dropDialogText;
+    /// <summary>选择丢弃一个物品的按钮；当前数量选择通过背景颜色显示。</summary>
+    public Button dropOneButton;
+    /// <summary>选择丢弃本格全部数量的按钮，不包含其他同种物品格。</summary>
+    public Button dropAllButton;
+    /// <summary>右键打开操作菜单时记录的真实库存下标；遮罩打开期间玩家不能调整下层库存。</summary>
+    private int _actionSlotIndex;
+    /// <summary>操作菜单打开时读取的格子副本，用于显示名称、锁定状态和本格数量，不直接修改真实库存。</summary>
+    private InventorySlot _actionSlot;
+    /// <summary>玩家在确认窗选择的丢弃数量，默认为一个。</summary>
+    private int _dropCount;
 
     /// <summary>面板读取当前玩家的背包管理器；背包管理器在打开面板前传入自己，不需要在Inspector重复绑定玩家。</summary>
     private InventoryManager _inventory;
@@ -68,6 +111,8 @@ public class InventoryPanelUI : MonoBehaviour
     /// <summary>面板或组件停用后取消库存和装备监听，并清理自己生成的库存格子。</summary>
     private void OnDisable()
     {
+        CloseItemActions();
+        tooltip?.Hide();
         // 面板或组件停用时取消监听，隐藏期间不生成格子；销毁已启用的面板也会经过这里。
         if (_inventory != null)
         {
@@ -104,14 +149,31 @@ public class InventoryPanelUI : MonoBehaviour
     /// <summary>逐个查询固定位置的当前装备，复用物品格显示图标和名称；空位置清掉旧显示，不重建库存列表。</summary>
     public void RefreshEquipment()
     {
+        RefreshEquipLoad();
         if (equipmentSlots == null) return;
         foreach (EquipmentSlotUI view in equipmentSlots)
         {
             if (view == null) continue;
+            view.BindTooltip(tooltip);
             EquipmentData item = _inventory != null ? _inventory.GetEquipped(view.slotId) : null;
             // 装备每个位置只有一件，格子视图只负责显示。
             view.Render(item, 1);
         }
+    }
+
+    /// <summary>从当前背包读取负重数据并显示；不另存重量，也不把库存物品算进装备重量。</summary>
+    private void RefreshEquipLoad()
+    {
+        if (_inventory == null || equipLoadText == null) return;
+        string level = _inventory.LoadLevel switch
+        {
+            EquipLoadLevel.Light => "轻负重",
+            EquipLoadLevel.Medium => "中负重",
+            EquipLoadLevel.Heavy => "重负重",
+            _ => "超重"
+        };
+        equipLoadText.text = $"装备负重：{_inventory.EquipWeight:0.##} / {_inventory.equipLoadMax:0.##}" +
+            $"（{_inventory.EquipLoadRatio * 100:0.0}%，{level}）";
     }
 
     /// <summary>背包管理器控制面板根物体的显示状态；脚本挂在InventoryPanel上。</summary>
@@ -121,14 +183,31 @@ public class InventoryPanelUI : MonoBehaviour
     }
 
     /// <summary>
+    /// 这个方法配置在分类按钮的Inspector → Button → On Click()中，不由其他C#方法直接调用。
+    /// 玩家点击按钮后，Unity传入配置的整数：全部为-1、装备为1、消耗品为0，其余对应ItemCategory枚举值。
+    /// 玩家再次点击当前分类时，面板取消筛选并显示全部；点击其他分类时，面板改为显示该分类。
+    /// 面板保存选择后调用RefreshInventory重新显示物品。
+    /// </summary>
+    public void SelectCategory(int category)
+    {
+        _selectedCategory = _selectedCategory == category ? -1 : category;
+        RefreshInventory();
+    }
+
+    /// <summary>
     /// 重新读取真实库存并生成只读列表；面板启用、换绑库存或收到整体变化通知时调用。
-    /// 每次调用都会先清空旧格子，再根据当前库存快照重建 UI。
+    /// 每次调用都会先清空旧格子，再根据当前库存快照生成所选分类的格子。
     /// 该方法只读取库存数据，不会修改任何真实库存内容。
     /// </summary>
     public void RefreshInventory()
     {
         // 面板先清掉自己生成的旧格子，避免重复打开或手动刷新时叠加两份列表。
         ClearGeneratedSlots();
+
+        // 数组第0个是全部按钮，后面的按钮对应枚举0到4；只改变背景颜色，当前分类仍可再次点击。
+        for (int index = 0; index < categoryButtons.Length; index++)
+            categoryButtons[index].image.color = index - 1 == _selectedCategory
+                ? new Color(0.5f, 0.39f, 0.2f) : new Color(0.16f, 0.19f, 0.25f);
 
         // 默认隐藏空库存提示，等生成完格子后再根据实际数量决定是否显示。
         if (emptyState != null) emptyState.SetActive(false);
@@ -149,27 +228,29 @@ public class InventoryPanelUI : MonoBehaviour
             // 面板读取格子副本，再复制预制体；画面不保存或修改另一份真实库存。
             // GetSlotSnapshot 返回的是数据快照，避免 UI 直接持有库存内部对象。
             InventorySlot snapshot = _inventory.GetSlotSnapshot(index);
+            if (_selectedCategory >= 0 && (int)snapshot.item.itemType != _selectedCategory) continue;
 
             // 在 contentRoot 下实例化格子预制体，worldPositionStays 为 false 以适配 UI 布局。
             InventorySlotUI view = Instantiate(slotPrefab, contentRoot, false);
+            view.BindTooltip(tooltip);
 
             // 记录生成的格子，便于后续清空或刷新时统一管理。
             _generatedSlots.Add(view);
 
-            // 格子视图显示物品和数量；拖拽组件单独保存来源下标。
+            // 格子视图显示物品和数量；拖拽组件保存真实库存下标，不使用筛选后的显示顺序。
             view.Render(snapshot.item, snapshot.count);
+            if (snapshot.locked && view.itemNameText != null)
+                view.itemNameText.text = "[锁定] " + snapshot.item.itemName;
 
-            // 装备可以拖到装备位置，消耗品可以拖到快捷位置；其余物品继续把拖动交给滚动列表。
-            if (snapshot.item is EquipmentData || snapshot.item is ConsumableData)
-                view.gameObject.AddComponent<InventoryItemDragUI>().Bind(this, index, snapshot.item);
+            // 所有库存格都可以拖拽排序；装备位置和快捷位置仍由各自入口检查物品类型。
+            view.gameObject.AddComponent<InventoryItemDragUI>().Bind(this, index, snapshot.item);
 
             // 确保生成的格子处于激活状态（预制体可能默认未激活）。
             view.gameObject.SetActive(true);
         }
 
-        // 空库存没有占位格子，只显示可选的空库存提示。
-        // 如果库存格子数为 0，则显示 emptyState；否则隐藏。
-        if (emptyState != null) emptyState.SetActive(slotCount == 0);
+        // 其他分类可能仍有库存；只根据当前分类实际生成的格子决定是否显示空提示。
+        if (emptyState != null) emptyState.SetActive(_generatedSlots.Count == 0);
 
         // 将滚动视图重置到顶部，避免刷新后停留在上次的滚动位置。
         ResetScrollPosition();
@@ -186,6 +267,87 @@ public class InventoryPanelUI : MonoBehaviour
             Destroy(view.gameObject);
         }
         _generatedSlots.Clear();
+    }
+
+    /// <summary>
+    /// 玩家右键点击库存格时，InventoryItemDragUI.OnPointerClick调用本方法，传入该格在真实库存中的下标。
+    /// 面板保存所选下标和格子副本，显示物品名称和锁定按钮；关键道具的丢弃按钮不能点击。
+    /// 最后打开操作菜单和背景遮罩；此时只显示菜单，没有执行锁定或丢弃。
+    /// </summary>
+    public void OpenItemMenu(int slotIndex)
+    {
+        // 保存真实库存下标，玩家之后点击锁定或确认丢弃时，面板用这个下标指定要操作的库存格。
+        _actionSlotIndex = slotIndex;
+        // 读取格子副本，用其中的物品、数量和锁定状态填写窗口内容；副本不是实际库存格。
+        _actionSlot = _inventory.GetSlotSnapshot(slotIndex);
+        // 隐藏鼠标悬停时显示的物品详情，避免物品详情与操作菜单同时显示。
+        tooltip?.Hide();
+        itemMenuTitle.text = _actionSlot.item.itemName;
+
+        // 所有库存物品都可以锁定置顶，打开菜单时始终显示锁定按钮。
+        lockItemButton.gameObject.SetActive(true);
+        // 当前格已经锁定时，按钮提示“解锁”；当前格没有锁定时，按钮提示“锁定置顶”。
+        lockItemButtonText.text = _actionSlot.locked ? "解锁" : "锁定置顶";
+        // 关键道具不能丢弃，因此丢弃按钮显示为灰色且不能点击；其他物品的丢弃按钮可以点击。
+        dropItemButton.interactable = !(_actionSlot.item is KeyItemData);
+
+        // 先设置两个窗口的显示状态：显示操作菜单，隐藏丢弃确认窗。
+        itemMenu.SetActive(true);
+        dropDialog.SetActive(false);
+        // 最后显示两个窗口共同的父物体及背景遮罩，让操作菜单出现在屏幕上，并挡住背后的格子点击。
+        itemActionsOverlay.SetActive(true);
+    }
+
+    /// <summary>操作菜单的锁定按钮通过On Click调用；面板先关闭菜单，再把所选下标交给已有ToggleLockSlot，库存事件负责刷新和显示锁定标记。</summary>
+    public void ToggleSelectedItemLock()
+    {
+        int index = _actionSlotIndex;
+        CloseItemActions();
+        _inventory.ToggleLockSlot(index);
+    }
+
+    /// <summary>操作菜单的丢弃按钮通过On Click调用；面板切换到确认窗并默认选择一个，此时不扣库存也不生成掉落物。</summary>
+    public void OpenDropDialog()
+    {
+        itemMenu.SetActive(false);
+        dropDialog.SetActive(true);
+        SelectDropQuantity(false);
+    }
+
+    /// <summary>确认窗的数量按钮通过On Click传入false或true，分别选择一个或本格全部；面板更新确认文字和按钮背景，不修改库存。</summary>
+    public void SelectDropQuantity(bool all)
+    {
+        _dropCount = all ? _actionSlot.count : 1;
+        Color selected = new Color(0.5f, 0.39f, 0.2f);
+        Color normal = new Color(0.16f, 0.19f, 0.25f);
+        dropOneButton.image.color = all ? normal : selected;
+        dropAllButton.image.color = all ? selected : normal;
+        dropDialogText.text = $"确定丢弃 {_actionSlot.item.itemName} × {_dropCount}？\n物品会掉落在人物前方，可以重新拾取。";
+    }
+
+    /// <summary>确认按钮通过On Click调用；面板记住所选下标和数量，关闭窗口后调用TryDrop，只有成功生成掉落物才扣除所选库存格。</summary>
+    public void ConfirmDrop()
+    {
+        int index = _actionSlotIndex;
+        int count = _dropCount;
+        CloseItemActions();
+        bool dropped = _inventory.TryDrop(index, count);
+        ShowEquipmentFeedback(dropped ? string.Empty : "暂时无法丢弃，请检查地面拾取物预制体配置。");
+    }
+
+    /// <summary>菜单取消按钮、确认窗取消按钮和遮罩的On Click调用；关闭操作界面，不丢弃物品，背包保持打开。关闭背包时也调用它清理窗口。</summary>
+    public void CloseItemActions()
+    {
+        if (itemActionsOverlay != null) itemActionsOverlay.SetActive(false);
+        _actionSlot = null;
+    }
+
+    /// <summary>玩家按Esc时由角色控制器调用；有操作菜单或确认窗就关闭它并返回true，让本次Esc不继续关闭背包。</summary>
+    public bool TryCancelItemActions()
+    {
+        if (itemActionsOverlay == null || !itemActionsOverlay.activeSelf) return false;
+        CloseItemActions();
+        return true;
     }
 
     /// <summary>面板查询玩家拖起的已装备物品；空位置不显示预览，有装备时复用BeginItemDrag。</summary>
@@ -205,9 +367,10 @@ public class InventoryPanelUI : MonoBehaviour
         CancelItemDrag();
     }
 
-    /// <summary>面板复制传入的格子并显示物品预览；库存装备、消耗品和已装备物品共用这个方法。</summary>
+    /// <summary>面板复制传入的格子并显示物品预览；所有库存物品和已装备物品共用这个方法。</summary>
     public void BeginItemDrag(InventorySlotUI view, ItemData item, PointerEventData eventData)
     {
+        tooltip?.Hide();
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas == null) return;
 
@@ -235,6 +398,12 @@ public class InventoryPanelUI : MonoBehaviour
         if (RectTransformUtility.ScreenPointToWorldPointInRectangle(_dragCanvas, eventData.position,
             eventData.pressEventCamera, out Vector3 position))
             _dragPreview.transform.position = position;
+    }
+
+    /// <summary>库存接收格调用本方法，面板把来源和目标的真实下标交给已有MoveSlot插入移动；成功后库存事件自动刷新列表，同位置或跨锁定分区由MoveSlot拒绝。</summary>
+    public void MoveInventorySlot(int sourceIndex, int targetIndex)
+    {
+        _inventory.MoveSlot(sourceIndex, targetIndex);
     }
 
     /// <summary>玩家放下装备后，InventoryPanelUI检查目标部位并调用TryEquip，把格子保存的库存下标和装备定义交给原换装流程。</summary>

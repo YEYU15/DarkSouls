@@ -37,7 +37,7 @@ public enum InventoryInputRequest
 
 /// <summary>
 /// 输入代理采集的一帧背包相关请求；该不可变对象不保存库存、不执行使用、不等待动作结束。
-/// 输入代理负责一次性领取与帧有效期；玩法消费方负责背包/死亡/过场守卫及S7动作缓冲。
+/// 输入代理负责一次性领取与帧有效期；玩法消费方判断背包、死亡和过场限制，不保存道具动作缓冲。
 /// </summary>
 public sealed class InventoryInputSnapshot
 {

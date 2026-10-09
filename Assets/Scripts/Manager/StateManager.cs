@@ -82,8 +82,9 @@ public class StateManager : ActorManagerInterface
         IsAllowDefense = IsGround || IsBlock;
         // 实际防御状态：必须在允许防御的前提下，且动画状态机当前处于防御动画的层级中
         IsDefense = IsAllowDefense && actorManager.actorController.CheckState("Defense", "Defense");
-        // 翻滚和后跳动画的无敌帧
-        IsInvincible = IsRoll || IsBackJump;
+        // 翻滚、后跳和Timeline播放（开箱、拉杆、处决）期间无敌；
+        // Timeline播放期间敌人无法打断这些动作，保证开箱/拉杆/处决能自然播完
+        IsInvincible = IsRoll || IsBackJump || actorManager.directorManager.IsPlaying();
     }
 
     public void ChangeHP(float value)

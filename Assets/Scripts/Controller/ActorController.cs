@@ -24,6 +24,22 @@ public class ActorController : MonoBehaviour
     /// <summary>保留的后跳速度配置；当前后跳位移读取Animator的同名参数，没有使用这个字段。</summary>
     public float BackJumpVelocity = 3.0f;
 
+    /// <summary>装备负重为轻档（重量比小于30%）时，翻滚期间使用的前进速度（米每秒）。</summary>
+    [Header("装备负重动作")]
+    public float lightRollSpeed = 5.0f;
+    /// <summary>装备负重为中档（重量比30%至小于70%）时，翻滚期间使用的前进速度（米每秒）。</summary>
+    public float mediumRollSpeed = 4.0f;
+    /// <summary>装备负重为重档（重量比70%至100%）时，翻滚期间使用的前进速度（米每秒）。</summary>
+    public float heavyRollSpeed = 2.5f;
+    /// <summary>轻档翻滚动画的播放速度，1.15表示比原速快15%。</summary>
+    public float lightRollAnimationSpeed = 1.15f;
+    /// <summary>中档翻滚动画的播放速度，1表示原速。</summary>
+    public float mediumRollAnimationSpeed = 1.0f;
+    /// <summary>重档翻滚动画的播放速度，0.85表示比原速慢15%。</summary>
+    public float heavyRollAnimationSpeed = 0.85f;
+    /// <summary>超重（重量比超过100%）时普通移动速度乘的倍率，0.5表示走路速度减半。</summary>
+    public float overloadedWalkMultiplier = 0.5f;
+
     /// <summary>角色在离地状态使用的低摩擦物理材质。</summary>
     [Header("摩擦力设置")]
     public PhysicsMaterial FrictionZero;
@@ -133,7 +149,7 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 每帧读取一次输入快照，先处理背包开合，再处理单手或双手持切换。
+    /// 每帧读取一次输入快照，依次处理背包开合、持握切换、道具轮换、随身包使用和主栏使用。
     /// 返回true时，角色控制器停止本帧后面的操作。
     /// 本帧处理了持握切换请求时，把twoHandRequested设为true，
     /// 让后面的代码跳过攻击、弹反和交互。
@@ -164,7 +180,36 @@ public class ActorController : MonoBehaviour
                 twoHandRequested = true;
                 inventory.ToggleTwoHand();
             }
-            // 快捷物品使用留S7，继续分发同一批快照，不再领取第二次。
+            else if (snapshot.HasRequest(InventoryInputRequest.CycleQuickbar) &&
+                !inventory.IsOpen && inputManager.inputEnabled && !IsDead)
+            {
+                // 普通方向下键只轮换当前道具；输入源在长按随身包模式中不会生成这个请求。
+                inventory.CycleQuickbar();
+            }
+            else if (snapshot.HasRequest(InventoryInputRequest.UsePouch1 | InventoryInputRequest.UsePouch2 |
+                InventoryInputRequest.UsePouch3 | InventoryInputRequest.UsePouch4))
+            {
+                // 快照已经记录了长按后的方向请求；这里不再查询当前是否仍按住E或三角键。
+                bool up = snapshot.HasRequest(InventoryInputRequest.UsePouch1);
+                bool down = snapshot.HasRequest(InventoryInputRequest.UsePouch2);
+                bool left = snapshot.HasRequest(InventoryInputRequest.UsePouch3);
+                bool right = snapshot.HasRequest(InventoryInputRequest.UsePouch4);
+                int directionCount = (up ? 1 : 0) + (down ? 1 : 0) + (left ? 1 : 0) + (right ? 1 : 0);
+
+                // 玩家同时按多个方向时不使用任何物品；只按一个方向时，按上、下、左、右对应下标0、1、2、3。
+                // 这个分支排在F/方块键之前；即使随身包为空或物品用完，也不改用主栏物品。
+                if (directionCount == 1)
+                {
+                    int index = up ? 0 : down ? 1 : left ? 2 : 3;
+                    if (inventory.UsePouchSlot(index)) return true;
+                }
+            }
+            else if (snapshot.HasRequest(InventoryInputRequest.UseQuickbarCurrent))
+            {
+                // 读取实际选中位置，不写死第一格；成功用药后结束本帧操作，不同时执行交互等其他动作。
+                if (inventory.UseQuickbarSlot(inventory.CurrentQuickbarIndex)) return true;
+            }
+            // 用户已取消道具动作缓冲；当前动作受限时直接结束这次使用请求，不在动作结束后补用。
         }
 
         // 背包已打开或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
@@ -178,11 +223,14 @@ public class ActorController : MonoBehaviour
         return actorManager.inventoryManager.ToggleOpen();
     }
 
-    /// <summary>只请求关闭背包；背包已关闭时不反过来打开。</summary>
+    /// <summary>Esc请求先取消库存操作菜单或丢弃确认窗，没有窗口时才关闭背包；背包已关闭时不反过来打开。</summary>
     public bool TryCloseInventory()
     {
         if (actorManager == null || actorManager.inventoryManager == null) return false;
-        return actorManager.inventoryManager.Close();
+        // Esc先取消库存操作菜单或丢弃确认；玩家下一次按Esc时才关闭背包。
+        InventoryManager inventory = actorManager.inventoryManager;
+        if (inventory.IsOpen && inventory.panelUI.TryCancelItemActions()) return true;
+        return inventory.Close();
     }
 
     /// <summary>
@@ -213,6 +261,12 @@ public class ActorController : MonoBehaviour
         if (!animator.GetCurrentAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
         if (animator.IsInTransition(baseLayer) && !animator.GetNextAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
         return true;
+    }
+
+    /// <summary>沿用正常地面操作条件判断能否用药；同帧已请求攻击或弹反时优先处理战斗，跳跃与翻滚由已有条件拒绝。</summary>
+    public bool CanUseItem()
+    {
+        return CanOpenInventory() && !PI.LB && !PI.RB && !PI.LT && !PI.RT;
     }
 
     /// <summary>背包状态改变时清理角色的旧动作与位移；相机仍保持原有FixedUpdate逻辑。</summary>
@@ -268,8 +322,8 @@ public class ActorController : MonoBehaviour
 
         if (cameraController.LockState == false)
         {
-            // 非锁定状态：Forward 表示移动速度大小，Right 保持为 0
-            float targetSpeed = PI.DirectionMagnitude * (PI.run ? RunSpeedMultiplier : 1.0f);
+            // 非锁定状态：Forward 表示移动速度大小，Right 保持为 0；超重时倍率已按慢走处理
+            float targetSpeed = PI.DirectionMagnitude * GetMoveMultiplier();
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime));
             animator.SetFloat("Right", 0);
         }
@@ -277,8 +331,8 @@ public class ActorController : MonoBehaviour
         {
             // 锁定状态：将世界坐标输入转换为本地相对方向，分别驱动 Forward / Right
             Vector3 localDirectionVector = transform.InverseTransformVector(PI.DirectionVector);
-            float targetForward = localDirectionVector.z * (PI.run ? RunSpeedMultiplier : 1.0f);
-            float targetRight = localDirectionVector.x * (PI.run ? RunSpeedMultiplier : 1.0f);
+            float targetForward = localDirectionVector.z * GetMoveMultiplier();
+            float targetRight = localDirectionVector.x * GetMoveMultiplier();
             animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
             animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
         }
@@ -295,8 +349,11 @@ public class ActorController : MonoBehaviour
         bool isAttacking = IsInAttackState();
         bool lightAttackSubmitted = false;
 
-        if (!isAttacking && PI.roll && CheckState("Ground"))
+        if (!isAttacking && PI.roll && CheckState("Ground") && CurrentLoadLevel != EquipLoadLevel.Overloaded)
         {
+            // 超重时角色控制器拒绝翻滚请求，玩家需要先卸下装备降低负重。
+            // RollSpeed按当前档位设置，轻档动画加快、重档减慢；中档为1表示原速。
+            animator.SetFloat("RollSpeed", GetRollAnimationSpeed(CurrentLoadLevel));
             animator.SetTrigger("Roll");
             canAttack = false;
         }
@@ -428,6 +485,47 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
+    /// 玩家当前的装备负重档位，每次读取都从背包的装备记录实时计算。
+    /// 敌人没有背包、背包组件未就绪或角色管理器缺失时返回轻档，不限制任何动作。
+    /// </summary>
+    private EquipLoadLevel CurrentLoadLevel
+    {
+        get
+        {
+            InventoryManager inventory = actorManager == null ? null : actorManager.inventoryManager;
+            if (inventory == null) return EquipLoadLevel.Light;
+            return inventory.LoadLevel;
+        }
+    }
+
+    /// <summary>
+    /// 返回当前移动速度和走跑动画Forward参数使用的倍率。
+    /// 超重时奔跑输入不生效（run按键按未按处理），普通移动乘慢走倍率；
+    /// 其余档位按奔跑键乘奔跑倍率，不按奔跑键时返回1保持原速。
+    /// </summary>
+    private float GetMoveMultiplier()
+    {
+        if (CurrentLoadLevel == EquipLoadLevel.Overloaded) return overloadedWalkMultiplier;
+        return PI.run ? RunSpeedMultiplier : 1.0f;
+    }
+
+    /// <summary>按负重档位读取对应的翻滚前进速度；实际数值使用当前组件在Inspector中保存的配置。</summary>
+    private float GetRollForwardSpeed(EquipLoadLevel level)
+    {
+        if (level == EquipLoadLevel.Light) return lightRollSpeed;
+        if (level == EquipLoadLevel.Medium) return mediumRollSpeed;
+        return heavyRollSpeed;
+    }
+
+    /// <summary>按负重档位返回翻滚动画播放速度：轻档加快、重档减慢，让三档翻滚的敏捷程度肉眼可辨。</summary>
+    private float GetRollAnimationSpeed(EquipLoadLevel level)
+    {
+        if (level == EquipLoadLevel.Light) return lightRollAnimationSpeed;
+        if (level == EquipLoadLevel.Medium) return mediumRollAnimationSpeed;
+        return heavyRollAnimationSpeed;
+    }
+
+    /// <summary>
     /// 攻击及其过渡期间清零普通走路速度，不影响攻击推力或根运动；其他移动锁仍保持原有速度。
     /// </summary>
     private void UpdateMovementVelocity()
@@ -443,8 +541,8 @@ public class ActorController : MonoBehaviour
         if (isMovementLocked == false)
         {
             // 实时计算最终的移动速度向量：
-            // 输入方向向量 (含平滑进度) * 基础步速 * (若正在按住奔跑键则乘以奔跑倍率，否则乘 1 保持原速)
-            moveSpeedVector = PI.DirectionVector * MoveSpeed * (PI.run ? RunSpeedMultiplier : 1.0f);
+            // 输入方向向量 (含平滑进度) * 基础步速 * 当前档位倍率（奔跑倍率或超重慢走倍率，见GetMoveMultiplier）
+            moveSpeedVector = PI.DirectionVector * MoveSpeed * GetMoveMultiplier();
         }
     }
 
@@ -506,6 +604,12 @@ public class ActorController : MonoBehaviour
     {
         PI.inputEnabled = false;
         isMovementLocked = true;
+        // 翻滚前进方向沿用进入翻滚前的移动方向；站着不动按翻滚时移动速度为零，
+        // 改用模型面朝的方向，让角色向前翻出一段距离而不是原地翻滚。
+        Vector3 rollDirection = moveSpeedVector.sqrMagnitude > 0.01f ? moveSpeedVector.normalized : PlayerModel.transform.forward;
+        // 按当前负重档位读取Inspector配置，设置本次翻滚的前进速度。
+        // 翻滚期间移动更新被锁定，这里设置的值会一直沿用到翻滚结束。
+        moveSpeedVector = rollDirection * GetRollForwardSpeed(CurrentLoadLevel);
         thrustVector = new Vector3(0, RollVelocity, 0);
         trackDirection = true;
     }
@@ -652,4 +756,3 @@ public class ActorController : MonoBehaviour
         isMovementLocked = false;
     }*/
 }
-

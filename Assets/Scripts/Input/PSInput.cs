@@ -212,7 +212,8 @@ public class PSInput : UserInputInterface
         SwitchRightHandRequest = rightPressed && !modifierHeld;
         SwitchSpellRequest = upPressed && !modifierHeld;
         QuickbarCycleRequest = downPressed && !modifierHeld;
-        QuickbarUseRequest = Input.GetButtonDown(Square);
+        // 长按三角键进入随身包模式后，方块键不使用主栏物品；玩家松开三角键后需要重新按方块键才会使用。
+        QuickbarUseRequest = Input.GetButtonDown(Square) && !PouchMode;
 
         // 上1、下2、左3、右4；另外两格不分配方向快捷键。
         pouchUse1 = PouchMode && upPressed;

@@ -22,7 +22,7 @@ public class InventoryDebugger : MonoBehaviour
     [Min(0)] public int sourceSlotIndex;
     /// <summary>调试移动操作的目标格子下标，只允许在同一锁定分区内移动。</summary>
     [Min(0)] public int targetSlotIndex;
-    /// <summary>调试切换锁定操作的格子下标，只接受关键道具格子。</summary>
+    /// <summary>调试切换锁定操作的库存格下标，所有物品类型都可以锁定。</summary>
     [Min(0)] public int lockSlotIndex;
     /// <summary>调试按钮要装备或卸下的位置；装备时从sourceSlotIndex指定的库存格取物品，并检查该格物品与testItem一致。</summary>
     public EquipSlotType equipmentSlot = EquipSlotType.WeaponR;
@@ -342,8 +342,8 @@ public class InventoryDebugger : MonoBehaviour
             r.Equal("锁定道具仍能消耗", 1, f.Manager.RemoveItem(b, 1));
             r.Equal("锁定道具归零也删格", "lock_material,lock_a,lock_c", f.ItemIds());
             f.ResetEvents();
-            material.itemType = ItemCategory.KeyItem; // 显示分类不改变具体C#类型资格。
-            r.Equal("材料伪装分类不能锁定", false, f.Manager.ToggleLockSlot(0));
+            r.Equal("材料也可以锁定", true, f.Manager.ToggleLockSlot(0));
+            f.ResetEvents();
             r.Equal("锁定负下标拒绝", false, f.Manager.ToggleLockSlot(-1));
             r.Equal("锁定越界下标拒绝", false, f.Manager.ToggleLockSlot(3));
             r.Equal("拒绝锁定无整体通知", 0, f.InventoryEvents);

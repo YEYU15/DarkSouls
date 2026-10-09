@@ -15,6 +15,13 @@ public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
     /// <summary>交互物体版本</summary>
     public ExposedReference<InteractiveObjectController> interactiveObjectController;
 
+    /// <summary>宝箱奖励物品；只在OpenBox的Player Script末尾Clip上配置，处决和拉杆Clip不配置。</summary>
+    public ExposedReference<ItemData> rewardItem;
+    /// <summary>宝箱奖励物品数量，默认1；未配置或小于等于0时不发奖。</summary>
+    public int rewardCount = 1;
+    /// <summary>标记此Clip为宝箱奖励末尾Clip；只有勾选的Clip才在自然完成时发奖一次。</summary>
+    public bool isRewardClip = false;
+
     /// <summary>片段声明支持Timeline混合，不保存角色状态。</summary>
     public ClipCaps clipCaps
     {
@@ -36,6 +43,11 @@ public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
         // 这就是为什么给 template.MyCamera 赋值不生效，而 Myfloat 能生效。
         clone.actorManager = actorManager.Resolve(graph.GetResolver());
         clone.interactiveObjectController = interactiveObjectController.Resolve(graph.GetResolver());
+        // DirectorManager先绑定奖励物品，这里解析引用并交给本次播放的行为。
+        clone.rewardItem = rewardItem.Resolve(graph.GetResolver());
+        // 数量和奖励开关配置在Clip上，不在template里；这里必须分别赋值，否则运行时仍为0和false。
+        clone.rewardCount = rewardCount;
+        clone.isRewardClip = isRewardClip;
 
         return playable;
     }

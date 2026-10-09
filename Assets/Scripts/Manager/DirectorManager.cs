@@ -270,6 +270,16 @@ public class DirectorManager : ActorManagerInterface
                         stabPlayableClip.actorManager.exposedName = new PropertyName($"StabActor_{GUID.Generate()}");
 
                         playableDirector.SetReferenceValue(stabPlayableClip.actorManager.exposedName, attacker);
+
+                        // 奖励Clip：把模板上配置的奖励物品绑定到运行时引用，CreatePlayable解析后传给Behaviour发奖。
+                        // 先取模板上配置的物品值，再生成唯一exposedName并设置ReferenceValue；只给勾选了isRewardClip的Clip绑定。
+                        if (stabPlayableClip.isRewardClip)
+                        {
+                            // defaultValue在序列化上是Object，运行时按ItemData强转；未配置时为null，发奖条件会拦截。
+                            ItemData rewardItemValue = stabPlayableClip.rewardItem.defaultValue as ItemData;
+                            stabPlayableClip.rewardItem.exposedName = new PropertyName($"RewardItem_{GUID.Generate()}");
+                            playableDirector.SetReferenceValue(stabPlayableClip.rewardItem.exposedName, rewardItemValue);
+                        }
                     }
                 }
                 else if (track.name == "Box Script")

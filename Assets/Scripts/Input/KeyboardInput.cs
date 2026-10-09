@@ -170,8 +170,8 @@ public class KeyboardInput : UserInputInterface
         SwitchSpellRequest = upPressed && !modifierHeld;
         QuickbarCycleRequest = downPressed && !modifierHeld;
 
-        // F 键独立于 E 修饰键，按下即请求使用当前快捷栏道具。
-        QuickbarUseRequest = Input.GetKeyDown(KeyCode.F);
+        // 长按E进入随身包模式后，F不使用主栏物品；玩家松开E后需要重新按F才会使用。
+        QuickbarUseRequest = Input.GetKeyDown(KeyCode.F) && !PouchMode;
 
         // 上1、下2、左3、右4：只认模式中的新按下，进入模式不补发已按住的方向。
         pouchUse1 = PouchMode && upPressed;

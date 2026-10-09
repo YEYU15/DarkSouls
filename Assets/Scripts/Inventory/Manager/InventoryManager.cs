@@ -11,6 +11,10 @@ public class InventoryManager : ActorManagerInterface
     [Header("背包面板（在Unity中手动绑定）")]
     public InventoryPanelUI panelUI;
 
+    /// <summary>丢弃时复制的Pickup预制体组件；生成后写入实际物品和数量，沿用原来的E或△拾取流程，不改变共享物品资产。</summary>
+    [Header("地面掉落物")]
+    public EventCasterManager dropPickupPrefab;
+
     /// <summary>背包是否实际打开；不等同于输入源本帧的开合请求。</summary>
     public bool IsOpen { get; private set; }
     /// <summary>背包上一次成功打开或关闭的帧号；角色控制器据此停止同帧普通动作。</summary>
@@ -165,12 +169,86 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>切换关键道具格的锁定；锁定置顶但不禁止消耗，返回是否成功切换。</summary>
     public bool ToggleLockSlot(int index) => Storage.ToggleLockSlot(index);
 
+    /// <summary>确认丢弃时调用；背包必须打开且配置了地面拾取物，库存辅助类检查指定格与数量，先生成掉落物再扣除。</summary>
+    public bool TryDrop(int slotIndex, int count)
+    {
+        if (!IsOpen || dropPickupPrefab == null) return false;
+        return Storage.TryDrop(slotIndex, count, CreateDroppedPickup);
+    }
+
+    /// <summary>TryDrop把本方法交给库存辅助类；在人物前方向下寻找地面，复制Pickup并写入物品和数量，方法返回后库存才扣量。</summary>
+    private void CreateDroppedPickup(ItemData item, int count)
+    {
+        // 人物模型会独立转向，掉落方向使用模型当前的朝向。
+        Vector3 position = actorManager.actorController.transform.position + actorManager.actorController.PlayerModel.transform.forward;
+        if (Physics.Raycast(position + Vector3.up, Vector3.down, out RaycastHit hit, 3f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            position = hit.point;
+        EventCasterManager pickup = Instantiate(dropPickupPrefab, position + Vector3.up * 0.3f, Quaternion.identity);
+        pickup.pickupItem = item;
+        pickup.pickupCount = count;
+        pickup.Active = true;
+    }
+
     /// <summary>主快捷栏的五个物品绑定；只保存消耗品定义，不保存库存数量或库存格下标。</summary>
     private readonly ItemData[] _quickbar = new ItemData[5];
     /// <summary>随身包的六个物品绑定；和主快捷栏一样只允许消耗品，数量归零时保留绑定。</summary>
     private readonly ItemData[] _pouch = new ItemData[6];
     /// <summary>某个绑定实际改变后通知栏类型和栏内下标；库存数量变化不执行这个事件。</summary>
     public event Action<QuickUseBarType, int> OnQuickbarChanged;
+
+    /// <summary>主快捷栏当前选中的位置；HUD下方显示这个位置绑定的道具，初始从第一个位置开始。</summary>
+    public int CurrentQuickbarIndex { get; private set; }
+    /// <summary>主栏选中位置改变后通知HUD刷新当前道具，不表示物品绑定或库存数量改变。</summary>
+    public event Action OnCurrentQuickbarChanged;
+    /// <summary>玩家尝试使用已经没有库存的绑定物品时，通知HUD显示“物品已用完”；不解除绑定。</summary>
+    public event Action OnItemDepleted;
+
+    /// <summary>使用主栏指定位置绑定的消耗品；角色控制器传入CurrentQuickbarIndex，数量仍从背包扣除。</summary>
+    public bool UseQuickbarSlot(int index) => UseItem(_quickbar[index]);
+
+    /// <summary>使用随身包指定位置绑定的消耗品；方向键对应前四格，效果和扣数量都交给已有UseItem。</summary>
+    public bool UsePouchSlot(int index) => UseItem(_pouch[index]);
+
+    /// <summary>角色能够用药且库存有数量时，执行消耗品效果，再扣除一个；空物品、动作受限或效果报错时不扣库存。</summary>
+    public bool UseItem(ItemData item)
+    {
+        if (IsOpen || !actorManager.actorController.CanUseItem()) return false;
+        ConsumableData consumable = item as ConsumableData;
+        if (consumable == null) return false;
+        if (GetItemCount(item) == 0)
+        {
+            OnItemDepleted?.Invoke();
+            return false;
+        }
+
+        // 原素瓶先执行已有回血方法；配置错误抛出异常时，管理器记录错误并保留库存。
+        try
+        {
+            consumable.Use(actorManager);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            return false;
+        }
+
+        // 库存辅助类扣除一个并发送原有库存事件，HUD会重新查询所有绑定位置的数量。
+        return RemoveItem(item, 1) == 1;
+    }
+
+    /// <summary>按主栏顺序选择下一个已绑定位置，跳过空格；数量为0的绑定仍参与轮换，不使用或扣除物品。</summary>
+    public void CycleQuickbar()
+    {
+        for (int offset = 1; offset < _quickbar.Length; offset++)
+        {
+            int nextIndex = (CurrentQuickbarIndex + offset) % _quickbar.Length;
+            if (_quickbar[nextIndex] == null) continue;
+            CurrentQuickbarIndex = nextIndex;
+            OnCurrentQuickbarChanged?.Invoke();
+            return;
+        }
+    }
 
     /// <summary>查询主快捷栏指定格的物品定义；下标为0到4，空格返回null。</summary>
     public ItemData GetQuickbarSlot(int index) => _quickbar[index];
@@ -189,6 +267,8 @@ public class InventoryManager : ActorManagerInterface
         if (slots[index] == item) return true;
         slots[index] = item;
         OnQuickbarChanged?.Invoke(barType, index);
+        // 首次绑定或解除当前道具的绑定后，主栏自动选择仍有绑定的位置，避免停在空格上。
+        if (barType == QuickUseBarType.Main && _quickbar[CurrentQuickbarIndex] == null) CycleQuickbar();
         return true;
     }
 
@@ -198,8 +278,26 @@ public class InventoryManager : ActorManagerInterface
     private InventoryEquipment Equipment => _equipment ?? (_equipment = new InventoryEquipment(this, Storage));
     /// <summary>初始左右手模型和装备记录都准备好后为true；换装和切换持握之前必须完成初始化。</summary>
     public bool EquipmentInitialized => Equipment.Initialized;
-    /// <summary>当前实际装备的重量总和，不含库存，不在本批改变翻滚或奔跑。</summary>
+    /// <summary>当前实际装备的重量总和，包含双手持时隐藏的左手装备，不含库存。</summary>
     public double EquipWeight => Equipment.EquipWeight;
+    /// <summary>计算装备重量比时使用的上限，默认30；可在Inspector调整，不阻止玩家穿成超重。</summary>
+    [Header("装备负重")]
+    [Min(0.01f)]
+    public float equipLoadMax = 30;
+    /// <summary>装备总重量除以上限得到的比例，例如0.5表示50%；每次读取都使用当前装备记录。</summary>
+    public double EquipLoadRatio => EquipWeight / equipLoadMax;
+    /// <summary>按当前重量比返回轻、中、重或超重；30%属于中档，70%和100%属于重档。</summary>
+    public EquipLoadLevel LoadLevel
+    {
+        get
+        {
+            double ratio = EquipLoadRatio;
+            if (ratio < 0.3) return EquipLoadLevel.Light;
+            if (ratio < 0.7) return EquipLoadLevel.Medium;
+            if (ratio <= 1) return EquipLoadLevel.Heavy;
+            return EquipLoadLevel.Overloaded;
+        }
+    }
     /// <summary>其他脚本使用+=时，把方法登记到InventoryEquipment.OnEquipmentChanged；人物模型、装备记录和库存都改好后，由InventoryEquipment执行这些方法。</summary>
     public event Action<EquipSlotType, EquipmentData, EquipmentData> OnEquipmentChanged
     {

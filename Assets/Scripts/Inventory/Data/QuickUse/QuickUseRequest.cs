@@ -3,7 +3,7 @@ using System;
 /// <summary>
 /// 一条快捷使用意图：请求使用哪一栏的哪一格。
 /// 普通不可变数据对象，不挂到GameObject，不创建资产，也不执行物品效果。
-/// 不保存ItemData副本或背包格下标；一次性消费和动作缓冲留后续输入/使用流程。
+/// 不保存ItemData副本或背包格下标；当前使用流程直接传入栏内下标，本类型尚无生产调用方，用户已取消道具动作缓冲。
 /// </summary>
 public sealed class QuickUseRequest
 {

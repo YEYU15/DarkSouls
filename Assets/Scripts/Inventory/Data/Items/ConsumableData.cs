@@ -15,7 +15,7 @@ public abstract class ConsumableData : ItemData
     }
 
     /// <summary>
-    /// 对指定角色产生使用效果。具体效果由子类实现；数量扣减留给后续背包管理器。
+    /// 对指定角色产生使用效果。具体效果由子类实现；InventoryManager.UseItem在效果执行成功后扣除背包数量。
     /// </summary>
     public abstract void Use(ActorManager user);
 }

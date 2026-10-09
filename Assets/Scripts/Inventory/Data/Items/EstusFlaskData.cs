@@ -16,7 +16,7 @@ public class EstusFlaskData : ConsumableData
 
     /// <summary>
     /// 调用现有ChangeHP执行回血，由它限制生命值不超过MaxHP。
-    /// 满血也会调用一次；扣数量由后续使用流程处理。
+    /// 满血也会调用一次；执行成功后，InventoryManager.UseItem会扣除一个原素瓶。
     /// 缺少角色、生命组件或有效治疗量时明确报错，不把失败伪装成使用成功。
     /// </summary>
     public override void Use(ActorManager user)

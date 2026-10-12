@@ -8,7 +8,7 @@ public sealed class InventoryInputBuffer
     /// <summary>请求辅助类独占待领取快照；null表示没有请求，InputManager不再保存第二份。</summary>
     private InventoryInputSnapshot pendingInventorySnapshot;
 
-    /// <summary>请求辅助类用这组标记筛选背包请求：OpenInventory来自Tab/Options开合，CloseInventory来自Esc只关闭。</summary>
+    /// <summary>请求辅助类用这组标记筛选背包请求：OpenInventory来自Tab/Options开合，CloseInventory来自Esc或暂停时的手柄圆圈键返回。</summary>
     private const InventoryInputRequest InventoryOpenMask =
         InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory;
 
@@ -21,7 +21,7 @@ public sealed class InventoryInputBuffer
         InventoryInputRequest.UsePouch4 | InventoryInputRequest.UsePouch5 | InventoryInputRequest.UsePouch6;
 
     /// <summary>请求辅助类只合并有效输入源的本帧请求；该方法不读取原始按键、不执行物品逻辑。</summary>
-    private InventoryInputRequest ReadInventoryRequests(UserInputInterface source)
+    private InventoryInputRequest ReadInventoryRequests(PlayerInputInterface source)
     {
         // 输入源为空或组件已停用：请求辅助类不读取该输入源的旧字段，返回“没有请求”。
         if (source == null || !source.isActiveAndEnabled) return InventoryInputRequest.None;
@@ -34,7 +34,7 @@ public sealed class InventoryInputBuffer
         if (source.InventoryOpenRequested)
             requests |= InventoryInputRequest.OpenInventory;
 
-        // 输入源发Esc只关闭：请求辅助类另记CloseInventory，不把它当成Tab/Options来源。
+        // 输入源发Esc或手柄圆圈键返回：请求辅助类另记CloseInventory，不把它当成Tab/Options来源。
         if (source.InventoryCloseRequested) requests |= InventoryInputRequest.CloseInventory;
 
         // 输入源在暂停中采集：请求辅助类只返回上面的开合请求，跳过下面的普通请求。
@@ -81,7 +81,7 @@ public sealed class InventoryInputBuffer
     }
 
     /// <summary>请求辅助类每帧替换待领取快照；两个输入源发出的同种请求经位或去重，不积累跨帧队列。</summary>
-    public void Capture(UserInputInterface keyboardInput, UserInputInterface psInput, int frame,
+    public void Capture(PlayerInputInterface keyboardInput, PlayerInputInterface psInput, int frame,
         bool isPaused, bool inputEnabled, bool gameplayResetThisFrame)
     {
         // 请求辅助类读取两个输入源已经采集的字段，再用位或合并；相同请求只保留一份。

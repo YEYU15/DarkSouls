@@ -162,5 +162,6 @@ MonoBehaviour:
   offset: {x: 0, y: 0, z: 1.5}
   pickupItem: {fileID: 11400000, guid: 3aec2d13d3abcba47817757780811747, type: 2}
   pickupCount: 3
+  pickupSaveId:
   actorManager: {fileID: 0}
   interactiveObjectController: {fileID: 0}

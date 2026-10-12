@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class PSInput : UserInputInterface
+public class PSInput : PlayerInputInterface
 {
     /// <summary>左摇杆水平移动轴在旧Input Manager中的名称。</summary>
     [Header("手柄设置")]
@@ -19,7 +19,7 @@ public class PSInput : UserInputInterface
     public string Square = "Square";
     /// <summary>叉号键的按钮名，当前由按键状态机区分翻滚、奔跑和跳跃。</summary>
     public string Cross = "Cross";
-    /// <summary>圆圈键的按钮名；当前跳跃尚未迁移到这个按钮。</summary>
+    /// <summary>圆圈键的按钮名；游戏暂停时请求返回背包上一层，普通状态下不请求关闭背包。</summary>
     public string Circle = "Circle";
     /// <summary>三角键的按钮名，用于短按交互、长按随身包及与R1组合请求双手持。</summary>
     public string Triangle = "Triangle";
@@ -139,8 +139,8 @@ public class PSInput : UserInputInterface
         // 手柄输入源在Options新按下时设置InventoryOpenRequested；该请求仍用于背包开合，不是只打开。
         InventoryOpenRequested = Input.GetKeyDown(InventoryToggleKey);
 
-        // 当前只处理“切换背包”这一种请求，关闭背包的独立请求暂不支持，固定为 false。
-        InventoryCloseRequested = false;
+        // 打开背包会暂停游戏；圆圈键只在暂停期间发送返回请求，沿已有入口先取消窗口，再关闭背包。
+        InventoryCloseRequested = InventoryRequestsCapturedWhilePaused && Input.GetButtonDown(Circle);
 
         // 将“切换背包”请求直接映射为统一的 InventoryToggleRequest。
         // 上层只需要读取 InventoryToggleRequest 即可知道本帧是否有背包开关操作，无需关心具体来源。

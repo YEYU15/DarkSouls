@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 /// 从右侧库存拖到左侧装备格时，这个装备格是接收位置：
 /// EquipmentSlotUI.OnDrop → InventoryPanelUI.OnItemDroppedToEquip → 已有TryEquip。
 /// 面板把库存中的装备装到这个装备位置。
+/// 装备格上的原生Button把手柄确认或鼠标左键点击交给ConfirmSelection，再由面板决定换装或打开卸下菜单。
 /// </summary>
 public class EquipmentSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandler,
     IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -16,6 +17,15 @@ public class EquipmentSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandl
     /// <summary>这个视图显示的装备位置；面板用它查询当前装备，数组中的排列顺序不决定装备位置。</summary>
     [Header("装备位置")]
     public EquipSlotType slotId;
+
+    /// <summary>
+    /// 装备格上的原生Button通过Inspector中的On Click调用本方法；手柄按叉号确认或鼠标左键点击都会执行。
+    /// 面板正在选择装备部位时，本方法请求把库存装备装到slotId；平时本方法请求打开这个位置的卸下菜单。
+    /// </summary>
+    public void ConfirmSelection()
+    {
+        GetComponentInParent<InventoryPanelUI>().SubmitEquipmentSlot(this);
+    }
 
     /// <summary>玩家右键点击装备格时，EquipmentSlotUI把自己的装备位置交给面板，请求卸下该位置的装备。</summary>
     public void OnPointerClick(PointerEventData eventData)

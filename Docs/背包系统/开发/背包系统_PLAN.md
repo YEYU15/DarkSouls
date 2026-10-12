@@ -26,7 +26,7 @@
 | F2 | 当前项目脚本未提供体力系统（StateManager数值字段为HP/ATK，已搜索脚本） | 【StateManager.cs:7-9】 | 用户已确认本期不做体力；WT-03只验重翻滚，不加恢复倍率或耐力前置（A3） |
 | F3 | 当前PSInput用Triangle的短按松开产生InteractRequest，不是Cross | `PSInput.ReadInventoryRequests`（S2b-3） | 长按进入随身包不交互；Cross仍短按滚/长按跑，Circle跳跃迁移后续。△先按/同帧R1组合已抑制InteractRequest/RB和本轮随身包，真正持械及与独立使用请求的最终仲裁留S6/S7 |
 | F4 | `WeaponData` 是MonoBehaviour，只有ATK，无weight；预制体可以自带，工厂复用已有组件，没有才AddComponent；S6a-2也给场景已有盾补齐数据 | WeaponData、WeaponFactory.InitializeWeapon、WeaponManager.TryInitializeWeapons | 重量放EquipmentData，不给WeaponData增加重量字段（§2.9） |
-| F5 | 输入链固有 1 帧延迟：源输入 `Update` 写字段 → `InputManager.LateUpdate` 复制 → **下一帧** `ActorController.Update` 才读到 | 【InputManager.cs:50-80】+【ActorController.cs:89-117】 | PRD §4.2.1 已承认该延迟，plan 按此设计时序（§3.4） |
+| F5 | 输入链固有 1 帧延迟：源输入 `Update` 写字段 → `InputManager.LateUpdate` 复制 → **下一帧** `PlayerController.Update` 才读到 | InputManager.LateUpdate + PlayerController.Update | PRD §4.2.1 已承认该延迟，plan 按此设计时序（§3.4） |
 
 另一个关键机制事实：`KeyboardInput.inputEnabled` 与 `InputManager.inputEnabled` 是**两个独立实例字段**（`PI` 指向 InputManager）。背包暂停只设 `PI.inputEnabled=false`，源设备脚本仍在 `Update` 里持续产生边沿信号——这正是"暂停期仍能检测到 Tab"的通路基础（§3.4）。
 
@@ -51,7 +51,7 @@
 | `KeyItemData.cs` / `MaterialData.cs` / `OtherData.cs` | 占位子类（KeyItem `maxStack=1`） | 无 | 资产 | 数据层 |
 | `InventorySlot.cs` | 运行时格子：`ItemData item`、`int count`、`bool locked`；`IsEmpty/RemainingSpace/Matches(ItemData)`；可序列化纯类；当前顺序由List排列保存，不保存取得顺序号 | 见左 | 非组件（纯类） | InventoryStorage、只读视图 |
 | `EquipSlotType.cs` | WeaponL / WeaponR / Head / Body / Hands / Legs / Talisman；默认护符1槽时共7槽。WeaponL/R是手槽，不是限定武器类型；各接受武器或盾牌。盾按所在手槽计重一次，双手持时原左手装备仍计重 | — | — | EquipmentData、InventoryManager |
-| `QuickUseRequest.cs` | 栏类型+0起始槽下标的快捷使用标识，不含帧号或库存；S7解析当前主栏选择后用于玩法消费/动作缓冲。输入快照使用InventoryInputRequest标记，不使用此类 | 只读BarType、SlotIndex，构造时校验 | 普通类，非组件 | 当前尚无生产消费方；S7规划ActorController/背包玩法消费 |
+| `QuickUseRequest.cs` | 栏类型和从0开始的格子下标，不含帧号或库存；当前生产流程没有使用，不能当作已实现的动作缓冲 | 只读BarType、SlotIndex，构造时校验 | 普通类，非组件 | 当前无生产调用方；PlayerController直接从InventoryInputSnapshot分发实际使用请求 |
 
 ### 1.2 逻辑层（Manager/）
 
@@ -72,12 +72,12 @@
 - **互放规则**（PRD §3.4 铁律，UI 编辑时硬约束，不写进 ItemData）：主快键栏只接受 `ConsumableData`；随身包同样只接受ConsumableData（用户2026-10-08确认Q-06），拒绝装备、关键道具、材料和Other。
 - **库存修改归口**：拾取和同编号消耗使用AddItem/RemoveItem；增删直接修改格子，全部修改结束后发送事件，不再建立StackChange计划。装备来源由TryEquip检查，内部TryExchangeEquipment直接取指定格，不用RemoveItem从前面扣同编号，也不重复核对来源。先检查返还定义并准备返还格，模型和装备记录成功后提交库存，完整提交后通知。S6b界面把装备格保存的库存下标和定义交给TryEquip。指定格丢弃留S10。
 - **事件标识**：库存只发送OnInventoryChanged，界面与HUD重新查询；快捷绑定变化使用OnQuickbarChanged(栏类型,槽下标)，不把背包下标当快捷下标。
-- **当前主栏道具**：CurrentQuickbarIndex初始为0；CycleQuickbar向后轮换，跳过未绑定空格，数量0的绑定仍可选中，选中位置变化时执行OnCurrentQuickbarChanged。首次绑定或解除当前绑定后，当前为空时自动选择已有绑定。ActorController从已有快照分发普通↓请求；HUD.RefreshCurrentItem显示当前道具。选择不执行Use或扣量。
+- **当前主栏道具**：CurrentQuickbarIndex初始为0；CycleQuickbar向后轮换，跳过未绑定空格，数量0的绑定仍可选中，选中位置变化时执行OnCurrentQuickbarChanged。首次绑定或解除当前绑定后，当前为空时自动选择已有绑定。PlayerController从已有快照分发普通↓请求；HUD.RefreshCurrentItem显示当前道具。选择不执行Use或扣量。
 - **装备事务**：类型、物品存量、返还定义和模型资源先校验；新模型准备成功才卸旧模型。首次装备与替换共用TryEquip，卸下使用TryUnequip，不做容量满拒绝。可预期的配置、引用和模型准备失败不改原装备/库存、不发成功事件；内存耗尽及提交过程中外部任意破坏对象不承诺通用回滚。仅在完整提交后通知。
 
 ### 1.3 UI 逻辑层（UI/，区分已实现与后续接口契约）
 
-锁定与丢弃：InventoryItemDragUI.OnPointerClick把真实库存下标交给InventoryPanelUI.OpenItemMenu；所有物品显示锁定按钮；关键道具灰显丢弃按钮，其他物品允许丢弃。ToggleSelectedItemLock调用已有ToggleLockSlot，刷新时给锁定格名称加标记。普通物品的OpenDropDialog调用SelectDropQuantity，支持一个或本格全部；ConfirmDrop才调用InventoryManager.TryDrop。库存辅助类的internal TryDrop(int,int,Action<ItemData,int>)检查指定格与数量，在_isMutating期间执行管理器传入的CreateDroppedPickup，生成成功返回后扣量并通知；不使用按同种物品从前往后扣的RemoveItem。共用全屏遮罩拦住下层编辑，CloseItemActions取消窗口；ActorController.TryCloseInventory先调用TryCancelItemActions，Esc取消优先于关闭背包，强制Close仍通过OnDisable清理窗口。
+锁定与丢弃：InventoryItemDragUI.OnPointerClick把真实库存下标交给InventoryPanelUI.OpenItemMenu；所有物品显示锁定按钮；关键道具灰显丢弃按钮，其他物品允许丢弃。ToggleSelectedItemLock调用已有ToggleLockSlot，刷新时给锁定格名称加标记。普通物品的OpenDropDialog调用SelectDropQuantity，支持一个或本格全部；ConfirmDrop才调用InventoryManager.TryDrop。库存辅助类的internal TryDrop(int,int,Action<ItemData,int>)检查指定格与数量，在_isMutating期间执行管理器传入的CreateDroppedPickup，生成成功返回后扣量并通知；不使用按同种物品从前往后扣的RemoveItem。共用全屏遮罩拦住下层编辑，CloseItemActions取消窗口；PlayerController.TryCloseInventory先调用TryCancelItemActions，Esc取消优先于关闭背包，强制Close仍通过OnDisable清理窗口。
 
 | 脚本 | 职责 | 关键接口 | 挂载点 |
 | --- | --- | --- | --- |
@@ -103,12 +103,24 @@
 ### 2.2 `KeyboardInput.cs` —— 写入新字段（边沿）
 
 - Update末尾ReadInventoryRequests采集Tab/Esc来源、普通←/→/↑/↓、F和R的Down；独立buttonClassAction读取KeyC（默认E），用Time.unscaledDeltaTime计时。短按松开且未参与方向组合时InteractRequest为true一帧；默认0.3秒进入PouchMode，模式下方向Down映射pouchUse1–4（上1下2左3右4），5/6保持false。按住E始终屏蔽普通方向；早按/预先按住方向不在模式进入时补使用，早期方向组合也不补交互。Tab/Esc来源、R守卫边界不变，不引用InventoryManager/UI。
-- 后续消费约束：Esc用于确认窗取消时先由弹窗消费，不得取消弹窗后又关闭背包；Esc不用作关闭状态下打开背包键。弹窗取消与关闭必须消费同一份一次性请求，不能在两个Update时序重复响应。S4a已由ActorController消费开合快照；确认窗尚未实现，弹窗仲裁不能当作已有功能。
+- 返回请求的消费约束：Esc用于操作菜单或丢弃确认窗取消时，不得取消窗口后又关闭背包；Esc不用作关闭状态下打开背包键。PlayerController.TryCloseInventory已先调用TryCancelItemActions，没有操作窗口时才关闭背包。弹窗取消与关闭共用同一份一次性请求，不在两个Update中重复响应。
 - 方向/F/Tab/Esc/R用GetKeyDown；交互用ButtonClass.OnReleased结合IsDelaying和组合标记，PouchMode由IsPressing且不在延迟区间计算，不能把OnLongPress单帧脉冲当持续模式。
 
 - S2b-2同时为ButtonClass.Tick(bool,float)/TimerClass.Tick(float)增加显式时间步长；旧Tick(bool)/Tick()仍用Time.deltaTime，旧跑跳滚/锁定不迁移。两个输入源OnDisable清InteractRequest/模式/随身包请求并设置忽略标记，恢复后先等修饰键松开再接受新一轮，防幽灵交互。鼠标滚轮/跑跳滚未改。
 
 ### 2.3 `PSInput.cs` —— 手柄背包开合与双手持组合（已实现）
+
+手柄快捷绑定：QuickbarHUD预制体只给BindingEditor的11个编辑格增加原生Button，On Click登记同格QuickbarSlotUI.ConfirmSelection，通过所属HUD的inventory.panelUI转交SubmitQuickbarSlot。InventoryPanelUI新增quickbarHUD及快捷操作按钮引用，消耗品菜单默认选绑定，SelectQuickbarAction保留物品定义并调用RebuildQuickbarNavigation；两栏按画面顺序左右连接，选择期间不向上离开，确认目标后沿已有HUD.BindSlot调用原BindQuickbar/BindPouch。平时确认已有绑定由OpenQuickbarMenu显示解绑/取消，SelectQuickbarAction沿BindSlot传null清空绑定。原导航补快捷区入口、向上返回与焦点保留，CloseItemActions恢复选择导航和来源焦点，关闭面板清除独立HUD编辑区焦点；不修改绑定规则、库存数量、消耗品效果或输入动作。
+
+手柄换装：EquipmentSlot预制体增加原生Button，On Click登记同物体EquipmentSlotUI.ConfirmSelection，再转交InventoryPanelUI.SubmitEquipmentSlot。库存菜单增加equipmentActionButton及文字引用，装备物品默认选中装备按钮；SelectEquipmentAction设置部位选择状态并调用RebuildEquipmentNavigation，只连接CanEquipIn允许的装备格，确认目标时沿已有TryEquip换装。平时确认装备格由OpenEquipmentMenu显示卸下/取消，SelectEquipmentAction沿已有UnequipEquipment卸下。CloseItemActions恢复装备导航、遮罩颜色和来源焦点；RebuildNavigation补库存/分类与装备区域之间的连接，并在卸下刷新时保留装备格焦点。equipmentSlots按画面从上到下遍历，slotId仍决定真正部位，不增加排序、输入动作或库存业务。
+
+手柄物品窗口：InventoryItemDragUI增加ISubmitHandler.OnSubmit，复用OpenItemMenu。窗口原生Button的OnSubmit执行场景已有On Click，不重复AddListener或业务方法；七个窗口按钮的Navigation设为Explicit，只指向本窗口的按钮。OpenItemMenu把焦点交给锁定按钮，并在关键道具禁止丢弃时重接锁定向下、取消向上的两个目标；新增itemMenuCancelButton引用由SampleScene绑定。OpenDropDialog默认数量1并选中dropOneButton。SelectDropQuantity修改ColorBlock普通/悬浮颜色，保留较亮金色的焦点色，背景图为白色。圆圈键、Esc和取消继续走已有CloseItemActions；锁定、丢弃与库存刷新沿原入口，不增加第二套返回处理或物品身份追踪。
+
+手柄库存排序：InventoryItemDragUI.OnSubmit改为调用InventoryPanelUI.SubmitInventorySlot，平时复用OpenItemMenu。菜单新增moveItemButton，On Click调用SelectMoveAction，保留已有来源下标与副本并设置_choosingInventorySlot；RebuildNavigation暂时把库存边缘通往其他区域的连接设为null。目标确认使用view.SourceIndex与_actionSlotIndex，先CloseItemActions恢复导航，再调用原MoveSlot，不重复验证库存状态。成功沿原事件刷新并保留目标显示位置；取消返回来源、不调用MoveSlot。装备卸下与快捷解绑菜单隐藏移动按钮。Content的GridLayoutGroup使用Flexible，格子尺寸保持200×180，每行排列尽可能多的完整格子。GetInventoryColumns按Content可用宽度计算列数，与Unity原生公式一致；LateUpdate仅在列数改变后完成布局并重建导航，保持当前焦点和窗口操作，不重新生成库存格。ScrollRect的Vertical Scrollbar Visibility使用Auto Hide，Viewport的Size Delta X固定为-17，避免Auto Hide And Expand Viewport在滚动条出现时缩窄库存、减少列数。Scroll View向右扩宽17，Size Delta X为17、Anchored Position X为8.5，左边界不动，补回滚动条预留的宽度，让当前窗口原本可容纳的7列保持不变；窗口改变大小后仍自动计算列数。
+
+手柄返回：游戏暂停时，ReadInventoryRequests读取已有Circle按钮的按下，设置InventoryCloseRequested。输入辅助类继续保留CloseInventory，PlayerController.TryCloseInventory先取消操作窗口，没有窗口时才关闭背包；不另写暂停恢复或绕过现有快照。
+
+手柄界面导航：复用SampleScene已有InputSystemUIInputModule与默认UI动作。InventoryItemDragUI继承Selectable，Bind配置背景颜色；RefreshInventory完成布局后调用RebuildNavigation，为库存网格与分类按钮设置明确的相邻目标；场景按钮数组和画面统一按全部、消耗品、装备、关键道具、材料、其他排列，按钮下标减1即分类编号，导航直接遍历数组，保留分类确认时的焦点，首次打开选中首格。OnSelect调用面板ScrollToInventorySlot，只在格子超出Viewport时移动Content。分类按钮仍由原生Button执行现有SelectCategory登记，焦点与当前筛选用不同亮度显示。关闭面板清理焦点，鼠标打开操作窗口清掉下层库存焦点、取消后选回；场景关闭背景点击取消焦点。第一批不接装备/快捷区、库存格确认、排序或完整窗口导航，不建立自己的方向计时器。
 
 - InventoryToggleKey用于已确认的PS手柄Options，默认KeyCode.JoystickButton9；该默认值依据项目现有PS原生编号映射，实机识别仍需验证。源用GetKeyDown产生单帧开合请求，不修改Input设置；已有组件若保存None，玩家需在Inspector手动改为JoystickButton9，None仍可显式禁用该键。
 - Triangle与D-pad规则沿用S2b-2；按住Triangle再新按R1（同帧也算）产生ToggleTwoHandRequest且RB=false。R1先按正常轻击，随后Triangle不撤回攻击、不补组合；尝试组合不补释放交互。
@@ -125,22 +137,24 @@
 - 新增Input/InventoryInputSnapshot.cs：InventoryInputRequest是15种请求的Flags枚举；InventoryInputSnapshot是不可变Frame+Requests，HasRequest查询任一指定标记。它不是13个PI bool或物品库存，PouchMode不进快照。
 - 当前枚举为OpenInventory（1 << 0，Tab/Options开合）和CloseInventory（1 << 1，Esc只关闭）。对应来源属性为InventoryOpenRequested和InventoryCloseRequested，聚合字段InventoryToggleRequest不变；Open枚举及属性仍表达Tab/Options开合，不是只打开。最新属性改名与编译回归见阶段任务§23。
 - InputManager.TryConsumeInventorySnapshot(out snapshot)把领取时最新状态交给辅助类TryConsume；辅助类一次领取整批请求，随后内部引用清空；采集帧或下一帧可领，之后过期、下一次LateUpdate替换、失活时拒绝。领取时再次按当前暂停/输入状态过滤，防先采集后打开背包。同一请求不得再从兼容PI bool重复消费。
-- DiscardInventorySnapshot供未来S4/S7在背包开关、死亡、CG开始主动丢弃；代理OnDisable也清快照/输出。S4a ActorController开合消费与开关时丢弃已接；完整死亡/CG动作缓冲仍留后期。
+- DiscardInventorySnapshot由InputManager在背包改变可见状态或组件停用时清理快照；PlayerController也会在背包本帧刚改变可见状态时丢弃重复请求。道具动作缓冲已按用户要求取消，没有待执行的道具队列。
 - 快照保留UseQuickbarCurrent意图，不伪造主栏槽下标；未来S7依据选中格解析为QuickUseRequest，随身包1–6对应0起始下标0–5。输入层不调用Use/换装/扣量，快照不是跨帧动作缓冲队列。
-- 单帧不同方向和跨设备不同意图都保留，最终使用顺序/优先级留S7。交互快照来自已仲裁的短按松开InteractRequest，不按原始E/Triangle Down抢先拾取；现有OnAction仍按当前源PI.InteractRequest运行，S5统一消费时不重复执行。
+- 输入辅助类保留同一帧的不同方向和两个输入源的不同请求，由PlayerController.ProcessInventoryInput判断优先级。交互字段来自已判断为短按的松开请求，不在原始E/Triangle按下时提前拾取；PlayerController仍读取当前输入源转发的PlayerInputInterface.InteractRequest，通过继承的InvokeInteraction执行OnAction，不从快照重复执行交互。
 - 验证分层：独立编译、离线回归、Unity Play与实体按键分别记录；输入验证证据见阶段任务§20–24，开合验证见§26–28。真实Use、装备和死亡或CG缓冲在相应玩法阶段验收。
 
-### 2.5 `ActorController.cs` —— 统一领取快照，逐项接入实际消费
+### 2.5 `PlayerController.cs` —— 统一领取快照并分发玩家操作
 
-- S4a现状：玩家Update先ProcessInventoryInput统一领取快照/开合，背包已开或本帧改变则返回；其余情况下才走原UpdateLockOn → UpdateCombatActions → PI.InteractRequest/OnAction链。原行号是实施前线索，当前以实际方法为准。
+2026-10-10控制器拆分后，本节的玩家操作位于PlayerController。ActorController保留运动、动画回调和公共virtual入口；管理器通过基类引用调用时，会执行PlayerController的覆盖方法。拆分没有改变原请求顺序或玩法规则，详见[第一批学习文档](../../敌人AI/角色控制器_拆分第一批_分节学习.md)。
+
+- S4a现状：玩家Update先ProcessInventoryInput统一领取快照/开合，背包已开或本帧改变则返回；其余情况下才走原UpdateLockOn → UpdateCombatActions → PlayerInputInterface.InteractRequest/OnAction链。原行号是实施前线索，当前以实际方法为准。
 - S5b前插入的攻击输入修复：攻击开始不再关闭PI.inputEnabled，后续轻攻击和方向输入保留；ActorController.IsInAttackState直接检查当前及过渡目标AttackTagL/R，限制普通走路、跳跃、翻滚、扳机动作、防御及交互。同帧刚提交轻攻击时Update不分发交互，DoAction也共用攻击守卫。攻击状态不等于inputEnabled=false；后续装备和道具消费必须检查实际状态，不能只依赖输入关闭。原ResetTrigger事件、过渡及攻击位移代码不改，不新增连段缓冲；进度与验证见阶段任务§39。
 - S4a先在玩家分支统一调用TryConsumeInventorySnapshot，每帧领取一次整批请求，并在UpdateLockOn / UpdateCombatActions / OnAction **之前**处理背包开合。此路径不再读取兼容的背包开合bool；后续S6/S7沿用同一入口分发，不让各系统分别领取同一批快照。
-- S4a已检查生产调用位置并删除InputManager开合重复转发；保留KeyboardInput/PSInput的原始采集字段。由于源与代理共用UserInputInterface，不直接删除仍被输入源使用的基类字段。现有PI.InteractRequest消费暂时保留，实际交互迁移时再替换，移动/视角持续输入不迁移到快照。
+- S4a已检查生产调用位置并删除InputManager开合重复转发；保留KeyboardInput/PSInput的原始采集字段。由于输入源与代理共用PlayerInputInterface，不直接删除仍被输入源使用的基类字段。现有PlayerInputInterface.InteractRequest消费暂时保留，实际交互迁移时再替换，移动/视角持续输入不迁移到快照。
 - 开合与后续消费顺序：
-  1. **先处理开合**：已打开背包时允许关闭；关闭成功的本帧停止玩家动作处理、丢弃快捷快照（S7实现动作缓冲后也须清理），不消费暂停期间残留输入。关闭后下一次正常复制才恢复完整输入。关闭路径不能被 inputEnabled=false 挡住。
-  2. **开启守卫**：要求未死亡、输入允许、无播放中的 Timeline、无 Animator Lock/处决状态、未处于跳跃/翻滚/后跳/下落或 movement lock、无外部暂停（timeScale=0且不是本背包），并拒绝本帧已请求的 jump/roll。已有输入关闭回调见【ActorController.cs:403,411,463,491,505,512,524】与【ActorManager.cs:208】，只是部分证据，不足以证明过渡帧或CG全覆盖。下落使用实际 Animator/FSM 状态，不使用未接通 IsFall。成功打开背包后本帧停止战斗/InteractRequest/快捷处理，立即丢弃快捷快照（S7道具动作缓冲已取消），不依赖稍后的 LateUpdate 清零。
+  1. **先处理开合**：已打开背包时允许关闭；关闭成功的本帧停止玩家动作处理、丢弃快捷快照（不保存待执行动作），不消费暂停期间残留输入。关闭后下一次正常复制才恢复完整输入。关闭路径不能被 inputEnabled=false 挡住。
+  2. **开启守卫**：PlayerController.CanOpenInventory要求角色存活、组件与引用有效、普通输入允许、没有外部暂停、没有移动锁、本帧没有jump/roll请求、Animator Lock为false，且Timeline没有播放。Animator必须处于地面Ground状态，不能正在过渡到非Ground状态；不使用未接通的IsFall。成功打开背包后，ProcessInventoryInput停止本帧后续战斗、交互和移动，ResetGameplayForInventory立即清位移、输入与快照，不依赖稍后的LateUpdate。
   3. **已打开背包分支**：只允许有效UI操作和背包关闭，不接受双手持；S6不提供背包内双手持菜单。角色控制器开关闭背包同帧应停止普通动作并DiscardInventorySnapshot，不能依赖稍后LateUpdate清值。
-  - **双手持消费（S6c，仅背包关闭后）**：ProcessInventoryInput从同一快照处理ToggleTwoHand，调用管理器转交的装备入口；装备辅助类复用CanOpenInventory的正常地面、死亡、暂停及动作锁限制。out参数twoHandRequested使本帧跳过轻攻击、弹反和交互，成功失败都不缓冲；背包开合仍优先，移动及跳跃/翻滚保持原流程。快捷使用留S7，并须沿同一批快照处理优先级。
+  - **双手持消费（S6c，仅背包关闭后）**：ProcessInventoryInput从同一快照处理ToggleTwoHand，调用管理器转交的装备入口；装备辅助类复用CanOpenInventory的正常地面、死亡、暂停及动作锁限制。out参数twoHandRequested使本帧跳过轻攻击、弹反和交互，成功失败都不缓冲；背包开合仍优先，移动及跳跃/翻滚保持原流程。快捷使用已在S7沿同一份快照接入，处理顺序见下一项。
   4. **正常态快捷仲裁（S7）**：从 §2.4 的一次性快照读取请求，复用S4a统一领取入口。2026-10-09用户取消S7c动作缓冲：本帧请求攻击/跳跃/翻滚或正在动作中时，不使用道具，直接丢弃请求；恢复后需要重新按键。其它禁止使用状态同样不保存请求，没有待执行队列，也不新增队列清理。
 - S4a已新增ActorController的ActorManager缓存，ActorManager.inventoryManager及仅Player的Bind已接通。ActorController不在Awake读取尚未初始化的背包字段，InventoryManager不在Awake假设反向引用已就绪；两种Awake顺序有离线证据，原生绑定已验证。
 
@@ -210,7 +224,7 @@
 [此前]   PickupBeacon(Collider+EventCasterManager{EventName="Pickup",
          pickupItem=X}) ←玩家 Sensor 进入
          → InteractionManager.OnTriggerEnter → overlapEvents.Add（当前方法；旧行号不作依据）
-[帧 N+1] ActorController.Update → 先开合/锁定守卫；可交互时走现有OnAction 【ActorController.cs:89-117】
+[帧 N+1] PlayerController.Update → 先ProcessInventoryInput，再锁定/战斗判断；可交互时调用继承的InvokeInteraction执行OnAction
          → ActorManager.DoAction()                                    【ActorManager.cs:48】
            优先级扫描：StabFront > OpenBox > LeverUp > Pickup（§2.6-C）
            → Pickup需要已仲裁的单次交互请求；选择最近有效光点，打开背包/攻击/输入锁定时拒绝（S5b代码已接）
@@ -248,7 +262,7 @@
 
 S7b已实现主栏与随身包前四格实际使用。输入源采集主栏请求时要求!PouchMode，长按E/△进入随身包模式后，F/□不使用任何物品；松开修饰键后需要重新按F/□。
 
-ActorController.ProcessInventoryInput领取一次快照，依次处理背包开合、双手持、普通↓轮换、随身包使用、主栏使用。↓与主栏使用同帧只切换。随身包多个方向同帧时不使用任何物品；随身包请求优先于主栏，使用失败也不改用主栏。
+PlayerController.ProcessInventoryInput领取一次快照，依次处理背包开合、双手持、普通↓轮换、随身包使用、主栏使用。↓与主栏使用同帧只切换。随身包多个方向同帧时不使用任何物品；随身包请求优先于主栏，使用失败也不改用主栏。
 
 2026-10-09用户取消S7c道具动作缓冲：攻击、翻滚、死亡、过场、背包打开或其他受限状态不能使用时，请求直接丢弃；恢复后重新按键，不保存请求或新增队列清理。
 
@@ -269,7 +283,7 @@ ActorController.ProcessInventoryInput领取一次快照，依次处理背包开�
 ```
 [帧 N]   玩家按 Tab/Options → 原始输入源Update产生开合请求
 [帧 N]   InputManager.LateUpdate → 合并两个输入源 → 保存一次性快照
-[帧 N+1] ActorController.Update → 统一领取帧N快照，仅领取一次
+[帧 N+1] PlayerController.Update → 统一领取帧N快照，仅领取一次
          → 先处理OpenInventory（Tab/Options开合）或CloseInventory（Esc只关闭）
          → 完整开启守卫通过（§2.5）后调用InventoryManager打开入口
            1. 保存原时间缩放、输入开关和鼠标状态，Time.timeScale = 0
@@ -284,7 +298,7 @@ ActorController.ProcessInventoryInput领取一次快照，依次处理背包开�
            → CopyCameraInput仍可复制数值，但不驱动暂停镜头
 [帧 M]   玩家按Tab/Options/Esc → 原始输入源Update采集
          → InputManager.LateUpdate保存关闭相关快照
-[帧 M+1] ActorController.Update统一领取快照，IsOpen==true时允许关闭
+[帧 M+1] PlayerController.Update统一领取快照，IsOpen==true时允许关闭
          → InventoryManager关闭入口
            1. panel.SetActive(false)
            2. 更新IsOpen与开合帧号，立即清角色旧动作/视角与快照
@@ -295,7 +309,7 @@ ActorController.ProcessInventoryInput领取一次快照，依次处理背包开�
          不补执行暂停期间的旧动作，不补转旧视角
 ```
 
-暂停期间：打开背包成功本帧由动作仲裁停止新战斗/Timeline，后续PI输出由ClearOutput清零；DoAction另有IsOpen守卫，不能仅靠LateUpdate清零阻止同帧新Timeline。已播Timeline冻结依赖Director的scaled更新配置，不依赖Lock方法直接关输入。死亡早退见【ActorController.cs:94】，S4验证正常状态、进入状态过渡帧、外部暂停CG、打开背包+InteractRequest、打开背包+攻击/跳跃/翻滚、跨设备关闭及关闭残留输入。S4b规划的滚动重置等待下一渲染帧，不能在timeScale=0时等待scaled秒数或FixedUpdate。
+暂停期间：打开背包成功本帧由动作仲裁停止新战斗/Timeline，后续PI输出由ClearOutput清零；DoAction另有IsOpen守卫，不能仅靠LateUpdate清零阻止同帧新Timeline。已播Timeline冻结依赖Director的scaled更新配置，不依赖Lock方法直接关输入。死亡早退位于PlayerController.Update，背包请求处理在死亡早退之前，S4验证正常状态、进入状态过渡帧、外部暂停CG、打开背包+InteractRequest、打开背包+攻击/跳跃/翻滚、跨设备关闭及关闭残留输入。S4b规划的滚动重置等待下一渲染帧，不能在timeScale=0时等待scaled秒数或FixedUpdate。
 
 ---
 
@@ -345,7 +359,7 @@ S4b学习拆批：S4b-1显示单格并提供临时预览；S4b-2在打开时生�
 
 ### 4.2 库存与输入的职责边界
 
-输入职责：InventoryInputBuffer负责请求转换、合并、过滤和一次性快照；InputManager负责设备选择、持续输入与同帧清理，公共领取和丢弃入口供ActorController使用。库存职责：InventoryStorage保存唯一库存、当前排列、修改保护和数据事件；InventoryManager负责玩家绑定、面板开合及暂停恢复，六个库存方法与事件订阅直接转交，不依赖Awake或Bind初始化库存。
+输入职责：InventoryInputBuffer负责请求转换、合并、过滤和一次性快照；InputManager负责设备选择、持续输入与同帧清理，公共领取和丢弃入口供PlayerController使用。库存职责：InventoryStorage保存唯一库存、当前排列、修改保护和数据事件；InventoryManager负责玩家绑定、面板开合及暂停恢复，六个库存方法与事件订阅直接转交，不依赖Awake或Bind初始化库存。
 
 拆分交付、验证证据及用户确认见阶段任务§29–31；当前API和调用关系见[脚本架构文档](../背包系统_脚本架构文档.md)。
 
@@ -402,9 +416,9 @@ S4b学习拆批：S4b-1显示单格并提供临时预览；S4b-2在打开时生�
 | AC-INT-06 | S4打开背包停止玩家动作分支，后续清移动，物理暂停 | 手测 |
 | AC-INT-07 | S4锁定态打开背包保留有效目标锁定，镜头保持静止 | 手测 |
 | AC-INT-08 | S4关闭背包锁定状态连续，恢复正常转向/跟随 | 手测 |
-| AC-ED-01 | S4 Timeline播放/Animator Lock/处决状态及输入锁守卫；OnExecuteEnter【ActorController.cs:430】只是回调证据 | 高成本联调（进入状态过渡帧及已在处决中） |
-| AC-ED-02 | S4（IsDead 早退【ActorController.cs:94】） | 手测 |
-| AC-ED-03 | S4实际跳跃/翻滚/下落状态及同帧请求守卫；进入回调见【ActorController.cs:309,317,370】，不用IsFall | 手测（含过渡帧） |
+| AC-ED-01 | PlayerController.CanOpenInventory检查Timeline播放、Animator Lock及普通输入；ActorController.OnExecuteEnter仅是关闭输入的回调证据 | 手动检查进入状态过渡帧及已在处决中的情况 |
+| AC-ED-02 | PlayerController.Update的死亡早退，以及ProcessInventoryInput先处理已打开背包的关闭请求 | 手测 |
+| AC-ED-03 | PlayerController.CanOpenInventory检查Ground当前状态、过渡目标、移动锁和本帧jump/roll请求；ActorController保留原动画回调，不用IsFall | 手测（含过渡帧） |
 | AC-ED-04 | S4非背包外部timeScale=0拒绝开启；核查CG锁来源，不假定只设Animator Lock就已关PI | 手测（用外部暂停夹具，不新增CG功能） |
 | AC-ED-05 | S10 Close() 里强制 Hide tooltip | 手测 |
 | AC-ED-06 | S7两栏归零保留绑定/显示0、重新获得恢复；S10丢弃最后一个的真实入口复验，丢弃未批准不得标通过 | 数据回归 + S10丢弃/HUD手测 |

@@ -16,6 +16,9 @@ public class StabPlayableBehaviour : PlayableBehaviour
     public InteractiveObjectController interactiveObjectController;
     /// <summary>宝箱奖励物品；运行时由片段的场景引用解析后传入，未配置时为null。</summary>
     public ItemData rewardItem;
+    /// <summary>本次开箱的OpenBox事件；DirectorManager写入运行时模板，CreatePlayable传给行为，奖励成功入库后用它记录宝箱编号，不写回Timeline资产。</summary>
+    [NonSerialized]
+    public EventCasterManager rewardChest;
     /// <summary>本次播放的奖励数量；CreatePlayable从Clip的Reward Count配置赋值，小于等于0时不发奖励。</summary>
     public int rewardCount;
     /// <summary>本次播放是否允许发放宝箱奖励；CreatePlayable从Clip的Is Reward Clip配置赋值。</summary>
@@ -54,8 +57,10 @@ public class StabPlayableBehaviour : PlayableBehaviour
         if (isRewardClip && !_rewarded && rewardItem != null && rewardCount > 0
             && actorManager != null && actorManager.inventoryManager != null)
         {
-            actorManager.inventoryManager.AddItem(rewardItem, rewardCount);
+            int added = actorManager.inventoryManager.AddItem(rewardItem, rewardCount);
             _rewarded = true;
+            // 奖励确实加入库存后才记录宝箱，避免存档只保存打开状态却没有奖励。
+            if (added > 0) actorManager.inventoryManager.ChestSave.RecordOpened(rewardChest);
         }
     }
 

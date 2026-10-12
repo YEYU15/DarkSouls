@@ -421,6 +421,17 @@ public sealed class InventoryStorage
         }
     }
 
+    /// <summary>
+    /// InventoryManager.TryRestoreContents在装备恢复的提交方法中调用，外层TryExchangeEquipment已经限制其他库存修改。
+    /// 直接用存档转换出的格子替换库存，保留数量、顺序和锁定状态；不合并、不插入新物品，最后发送一次库存变化通知。
+    /// </summary>
+    internal void RestoreSlots(List<InventorySlot> slots)
+    {
+        _slots.Clear();
+        _slots.AddRange(slots);
+        NotifyChanges();
+    }
+
     // 同itemId的定义必须维持相同具体类型与堆叠上限，避免错误合并或半途拒绝。
     private bool CanAccept(ItemData item)
     {

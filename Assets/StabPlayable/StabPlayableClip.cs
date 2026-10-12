@@ -45,6 +45,8 @@ public class StabPlayableClip : PlayableAsset, ITimelineClipAsset
         clone.interactiveObjectController = interactiveObjectController.Resolve(graph.GetResolver());
         // DirectorManager先绑定奖励物品，这里解析引用并交给本次播放的行为。
         clone.rewardItem = rewardItem.Resolve(graph.GetResolver());
+        // 宝箱引用只用于本次播放，不参与模板序列化，因此显式传给运行时行为。
+        clone.rewardChest = template.rewardChest;
         // 数量和奖励开关配置在Clip上，不在template里；这里必须分别赋值，否则运行时仍为0和false。
         clone.rewardCount = rewardCount;
         clone.isRewardClip = isRewardClip;

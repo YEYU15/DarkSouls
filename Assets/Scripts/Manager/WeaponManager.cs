@@ -119,6 +119,55 @@ public class WeaponManager : ActorManagerInterface
     }
 
     /// <summary>
+    /// InventoryEquipment.TryRestore读档时调用；先创建并隐藏需要的左右手模型，两只手都准备好后才卸下旧模型。
+    /// 任一模型准备失败时清理本次新模型并返回false，保留原来两只手；空装备不创建模型，成功时对应手保持空手。
+    /// 沿用AttachModel放置模型与右手盾的对称姿态，再恢复单手持握；本方法不改库存或装备记录，也不执行变化监听方法。
+    /// </summary>
+    internal bool TryRestoreWeapons(EquipmentData left, EquipmentData right, WeaponFactory factory)
+    {
+        GameObject leftModel = null;
+        GameObject rightModel = null;
+        bool prepared = false;
+        try
+        {
+            if (left != null)
+            {
+                leftModel = factory.CreateWeapon(left.weaponName, Vector3.zero, Quaternion.identity);
+                if (leftModel == null) return false;
+                leftModel.SetActive(false);
+            }
+            if (right != null)
+            {
+                rightModel = factory.CreateWeapon(right.weaponName, Vector3.zero, Quaternion.identity);
+                if (rightModel == null) return false;
+                rightModel.SetActive(false);
+            }
+            prepared = true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("读档装备模型准备失败，保留原装备：" + exception, this);
+            return false;
+        }
+        finally
+        {
+            // 右手准备失败时，左手的新模型也必须清理；旧模型在准备期间始终没有卸下。
+            if (!prepared)
+            {
+                if (leftModel != null) { leftModel.SetActive(false); Destroy(leftModel); }
+                if (rightModel != null) { rightModel.SetActive(false); Destroy(rightModel); }
+            }
+        }
+
+        UnloadWeapon("L");
+        UnloadWeapon("R");
+        if (leftModel != null) AttachModel("L", leftModel, left);
+        if (rightModel != null) AttachModel("R", rightModel, right);
+        UpdateHandState("L", left);
+        return true;
+    }
+
+    /// <summary>
     /// TryInitializeWeapons在游戏启动时准备左右手模型；先检查挂点、控制器、资源和已有模型，没有模型的手才需要创建。
     /// 场景已有的有效模型继续使用并保留原姿态，例如左手Cube盾；创建失败时隐藏并请求销毁本次已经新建的模型，返回false。
     /// 两只手都准备好后，为模型写入WeaponData攻击力及Weapon标签、关闭伤害碰撞体，再把数据交给对应控制器并更新单手动画和防御状态。
@@ -280,10 +329,14 @@ public class WeaponManager : ActorManagerInterface
     }
 
 
-    /// <summary>动画事件开启当前攻击手的伤害碰撞体；选中手为空或角色引用未就绪时不执行，不借用另一只手的碰撞体。</summary>
+    /// <summary>动画事件开启当前攻击手的伤害碰撞体；角色死亡、控制器或输入组件停用、Timeline锁定、引用未就绪或选中手为空时不执行。</summary>
     public void WeaponEnable()
     {
         if (actorManager == null || actorManager.actorController == null || actorManager.actorController.animator == null) return;
+
+        // 旧攻击动画在过渡时仍可能发送WeaponEnable；角色已经死亡、停用或被Timeline锁定时，不能重新打开伤害碰撞体。
+        ActorController actor = actorManager.actorController;
+        if (!actor.isActiveAndEnabled || actor.IsDead || !actor.PI.isActiveAndEnabled || actor.animator.GetBool("Lock")) return;
 
         // 武器管理器沿用原判断：AttackTagL选择左手，其他状态选择右手。
         bool leftAttack = actorManager.actorController.CheckStateTag("AttackTagL");

@@ -81,14 +81,19 @@ public class CameraController : MonoBehaviour
 
         if (lockTarget == null)
         {
+            // 玩家输入提供镜头方向；敌人没有这组字段，按原来没有视角输入的情况使用0。
+            PlayerInputInterface playerInput = PI as PlayerInputInterface;
+            float horizontalInput = playerInput != null ? playerInput.JRight : 0;
+            float verticalInput = playerInput != null ? playerInput.JForward : 0;
+
             // 避免视角转动导致模型转动
             Vector3 tempModelEuler = model.transform.eulerAngles;
 
             // 左右旋转身体 
-            playerHandle.transform.Rotate(Vector3.up, PI.JRight * HorizontalSpeed * Time.fixedDeltaTime);
+            playerHandle.transform.Rotate(Vector3.up, horizontalInput * HorizontalSpeed * Time.fixedDeltaTime);
 
             // 计算上下旋转 (X轴)
-            tempEulerX += PI.JForward * VerticalSpeed * Time.fixedDeltaTime;
+            tempEulerX += verticalInput * VerticalSpeed * Time.fixedDeltaTime;
 
             // 安全地限制角度
             tempEulerX = Mathf.Clamp(tempEulerX, -40f, 30f);
@@ -163,17 +168,21 @@ public class CameraController : MonoBehaviour
             }
         }
 
+        // 上面的目标死亡和距离检查仍供玩家与敌人共用；下面的滚轮、右摇杆切换只读取玩家输入。
+        PlayerInputInterface playerInput = PI as PlayerInputInterface;
+        if (playerInput == null) return;
+
         // 鼠标滚轮切换锁定目标（仅在锁定状态下，滚轮向上为下一个，向下为上一个）
-        if (PI != null && LockState && Mathf.Abs(PI.lockOnSwitch) > 0.01f)
+        if (LockState && Mathf.Abs(playerInput.lockOnSwitch) > 0.01f)
         {
-            SwitchLockTargetByKeyboard(PI.lockOnSwitch > 0 ? 1 : -1);
+            SwitchLockTargetByKeyboard(playerInput.lockOnSwitch > 0 ? 1 : -1);
         }
 
         // 右摇杆切换锁定目标（仅在锁定状态、使用手柄输入、且水平推过阈值 RStickSwitchThreshold 时触发一次）
-        if (PI != null && LockState && PI.UseRightStickLockSwitch)
+        if (LockState && playerInput.UseRightStickLockSwitch)
         {
             // 只取水平输入，避免上下推杆误触发切换
-            float absX = Mathf.Abs(PI.JRight);
+            float absX = Mathf.Abs(playerInput.JRight);
 
             // 摇杆水平推过触发阈值
             if (absX > RStickSwitchThreshold)
@@ -184,7 +193,7 @@ public class CameraController : MonoBehaviour
                     // 标记为已触发，松手回中前不再重复触发
                     rStickSwitchTriggered = true;
                     // 按右摇杆水平方向切换一次锁定目标（向右为下一个，向左为上一个）
-                    SwitchLockTargetByController(new Vector2(PI.JRight, PI.JForward));
+                    SwitchLockTargetByController(new Vector2(playerInput.JRight, playerInput.JForward));
                 }
             }
             // 摇杆水平回中到死区以内（松手），重置标志，允许下次再触发

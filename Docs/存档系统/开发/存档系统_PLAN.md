@@ -1,0 +1,84 @@
+# 存档系统 PLAN
+
+需求见[PRD](存档系统_PRD.md)，当前交付与验证见[阶段任务](存档系统_阶段开发任务.md)。
+
+## 数据与物品定义
+
+`Assets/Scripts/Save/SaveData.cs`保存可序列化普通类。根类SaveData记录版本、玩家、检查点、库存、装备、两栏绑定与场景进度。库存列表顺序就是存档顺序；装备使用明确的EquipSlotType标识位置。按用户要求不记录主栏当前下标或持握状态；后续恢复默认选主栏第一个已绑定位置，无绑定时空显示，装备默认单手持握。
+
+PlayerSaveData的位置来自角色根物体，旋转来自实际转向的PlayerModel。CheckpointSaveData独立记录复活场景和朝向。DroppedItemSaveData的dropId区分同种物品的不同掉落，scenePath表明掉落物属于哪个场景。
+
+`ItemCatalog`是ScriptableObject，持有ItemData数组，Find按itemId直接遍历查询。现有五个物品已配置到`Assets/Data/Inventory/ItemCatalog.asset`。物品数量少，沿用数组，不维护额外字典、资源扫描器或运行时数据库。
+
+原DataBase保存武器资源与攻击力，不是全部ItemData的编号目录，不能直接替代ItemCatalog。
+
+## 文件读写
+
+SaveFile是静态普通类，提供TrySave与TryLoad；两个入口共用TryRead和ValidateData。使用JsonUtility序列化SaveData，文件放在Application.persistentDataPath，正式档为save.json、备份为save.json.bak、临时文件为save.json.tmp。
+
+TrySave先检查传入的基本结构，再读取旧正式档判断能否用作备份。写临时文件后Flush(true)并关闭，正式档存在时File.Replace，不存在时File.Move。旧正式档格式正常才替换备份，损坏时保留已有备份。失败返回false与说明，不通过删除正式档再复制降级；遗留临时文件下次保存覆盖。
+
+TryLoad先尝试正式档，再尝试备份，返回普通SaveData；使用备份时成功结果仍带提示，全部失败时data为null。未知版本停止读取或保存，不退回旧备份后覆盖其他版本。TryRead用FromJsonOverwrite写入预先清空必要字段的SaveData，识别缺版本或缺主要记录的文件。ValidateData仅检查版本、根记录与两栏长度；恢复入口保留找不到物品编号和模型准备失败的处理，不复查正常玩法已经保证的数量、顺序、装备资格或绑定类型。
+
+当前顺序同步执行，没有正式游戏调用方、线程或事件总线。自动保存接入之前不读取或写入实际进度；保存频率在SAVE-5确定。异步保存已列入[开发路线图的性能优化章节](../../项目/后续开发路线图.md#32-系统性优化项)，先测量采集、JSON转换与磁盘写入耗时，确认造成明显卡顿后再实施，不作为SAVE-5默认实现。
+
+不存在的必要物品定义明确报错，禁止静默删物品后自动覆盖文件。第一版只支持版本1，不提前编写没有旧格式可迁移的版本转换。按用户要求以项目正常生成的存档为恢复前提，不为手动改写的数量或位置逐项增加异常分支。
+
+## 背包采集与恢复
+
+SAVE-3a新增静态普通类InventorySave，Capture(inventory, data)复用InventoryManager已有快照与查询，把当前结果写入调用方传入的SaveData。按真实下标逐格复制库存编号、数量、锁定状态；遍历EquipSlotType记录全部七个位置，空装备写空编号；两栏按原位置复制绑定编号，空绑定写空编号，数量为0的绑定仍保留。不读取ItemCatalog、不修改真实库存、不发送事件、不调用文件读写。再次采集前清空旧库存和装备记录，其他SaveData字段保持原值。
+
+Capture使用正常创建的SaveData（主栏五格、随身包六格）；保存协调脚本负责在装备初始化完成、当前物品操作结束后调用，当前尚未接入正式调用方。读取文件后需要的业务检查留在恢复入口，不在采集方法中重复检查内部查询结果。
+
+SAVE-3b新增InventorySave.TryRestore(inventory, data, catalog, out message)。调用方先取得SaveFile.TryLoad成功返回的数据，再在玩家初始装备准备完成后恢复。文件类已经检查主要字段和两栏长度，恢复入口把物品编号转换成定义，编号找不到时明确失败，不动玩家数据、不改文件。数量、锁定顺序、七个装备位置和快捷绑定类型沿用正常玩法操作及Capture产生的结果，按用户要求不在读档重复检查；也不重复检查调用方负责的装备初始化时机。先转换成临时列表、字典和数组，再提交恢复。
+
+InventoryManager.TryRestoreContents调用InventoryEquipment.TryRestore。装备辅助类复用TryExchangeEquipment限制其他修改；WeaponManager.TryRestoreWeapons使用现有WeaponFactory创建所需的两只手模型，全部准备好才卸下旧模型；失败时清理新模型，保留旧装备。AttachModel沿用右手盾对称姿态，UpdateHandState恢复单手持握。空装备直接卸下对应手，不创建模型。
+
+模型准备成功后覆盖七个装备记录，再执行管理器传入的恢复方法：复制两栏数组、选择主栏第一个非空绑定（没有绑定时为0），InventoryStorage.RestoreSlots直接替换全部库存格并执行一次库存通知。不能调用AddItem或TryEquip恢复，否则会受到背包开合限制、合并与重排，甚至把初始装备再次放进库存。之后执行当前主栏选择通知和七个位置原有的装备通知；所有通知都在模型、装备、绑定和库存改好后发生，HUD复用库存通知刷新两栏。
+
+ValidEquipment保持private static，仅由装备辅助类在初始化和玩家换装时检查资格，读档不调用。恢复入口按正常生成的存档执行，不为手动改写的库存或装备记录逐项提供错误处理；SaveFile的文件读取、JSON解析、版本及主要字段检查保留。正式继续游戏与自动保存调用方尚未接入，不在恢复方法中读写文件。提交后的程序异常或监听方法异常不做自动回滚，沿用现有换装约定；不能把模型准备失败时保留旧装备理解为任意异常都能恢复原状。
+
+## 场景拾取物：SAVE-4a
+
+EventCasterManager新增pickupSaveId与PickupSaveKey。预放置的Pickup在场景实例上手动填写同场景唯一的固定编号，存档键为场景路径加冒号加固定编号；不依赖物品名称、物体名称、列表下标或运行时实例编号。SampleScene的PickUp_Test已配置upgrade-stone-01，共用PickUp_Test预制体保持空编号，玩家丢弃时复制出的实例也保持空编号。
+
+InventoryManager.PickupSave持有一个普通ScenePickupSave，每个玩家分别保存HashSet<string>。ActorManager.DoAction只在库存AddItem成功后调用RecordCollected，再沿原流程关闭交互、移出重叠列表、隐藏物体。编号为空表示动态丢弃物，不记录到场景拾取集合；不增加重复编号检查、对象注册表或新的事件。
+
+后续保存协调脚本在完整拾取结束后调用PickupSave.Capture，替换SaveData.collectedPickupIds；集合保留其他场景历史，不按当前场景扫描结果重新生成。继续游戏入口在目标场景刚加载且背包恢复成功后调用PickupSave.Restore，读取集合并扫描已加载场景的EventCasterManager，只隐藏编号已记录的Pickup，不重新发放库存物品，也不主动显示原本停用的物体。进入其他场景后同样需要由协调入口应用记录；当前没有增加场景切换框架。
+
+RecordCollected已接正常拾取流程；Capture与Restore的正式保存、继续游戏调用方仍留在SAVE-5。这个批次不读写文件，不表示跨退出恢复已经可用。
+
+## 宝箱状态：SAVE-4b
+
+EventCasterManager新增chestSaveId与ChestSaveKey，宝箱OpenBox事件在场景实例上配置固定编号。SampleScene的TreasureBoxHandle/Caster已配置treasure-box-01，存档编号同样由场景路径与固定编号组成；普通Pickup、拉杆和处决不用填写。
+
+InventoryManager.ChestSave持有普通SceneChestSave，使用HashSet保存全部已打开编号。DirectorManager在OpenBox的交互物体重载中，把当前宝箱事件写入本次Timeline副本的奖励行为模板；rewardChest不序列化，StabPlayableClip.CreatePlayable显式传给运行时行为。OnBehaviourPause沿用原发奖规则与_rewarded，AddItem返回数量大于0后调用RecordOpened；不在开箱开始或Box Script较早结束时记录，不增加重复配置检查。
+
+ChestSave.Capture替换SaveData.openedChestIds，保留其他场景历史；Restore在目标场景加载、初始化和背包恢复完成后扫描OpenBox事件，按记录关闭Active，并调用InteractiveObjectController.RestoreOpenedChest。后者直接显示现有Animator的Base Layer.Open状态末尾并Update(0f)，不重播Timeline、不发奖、不增加动画资源。未记录宝箱保持场景原样。正式采集与继续游戏调用仍在SAVE-5接入，本批没有文件写入或退出恢复流程。
+
+## 动态丢弃物：SAVE-4c
+
+InventoryManager.DropSave持有普通DroppedItemSave，用List保存所有场景尚未拾回的DroppedItemSaveData。CreateDroppedPickup沿原Ground层探测生成物体，归属玩家所在场景、写好物品和数量后调用RecordDropped，再由原库存辅助类扣量。RecordDropped使用Guid.NewGuid生成dropId，记录实际场景路径、itemId、数量、位置与旋转；同种物品多次丢弃各有独立记录，不合并、不引用库存下标。
+
+EventCasterManager新增不序列化的dropId运行字段，不在Inspector或预制体配置；动态掉落的pickupSaveId仍为空。ActorManager.DoAction在AddItem成功后按dropId选择：空编号走原预放置拾取记录，非空编号调用DropSave.RecordCollected，按编号移除这一份掉落。添加失败时不移除，原隐藏与移出交互列表流程保留。当前AddItem完整成功或返回0，不增加部分拾取规则。
+
+Capture替换SaveData.droppedItems，保留所有场景尚未拾回的记录。当前Pickup没有移动或物理散落，保存生成位置，不新增对象注册表或每帧位置追踪；以后增加物理散落后再更新采集位置。
+
+TryRestore(inventory, data, catalog, out message)由后续继续游戏入口在目标场景刚加载、玩家初始化与背包恢复成功后调用一次。先找齐全部itemId，未知编号返回false且不改记录或生成物体；全部找到后替换完整运行列表，仅生成玩家当前场景的记录。复用已配置Pickup预制体，直接使用存档位置、旋转、数量与原dropId，不找地面、不调用RecordDropped或AddItem。其他场景记录继续保留；不在同一场景重复调用，不增加场景切换框架或任意异常回滚。正式存读档调用仍在SAVE-5接入，本批不写文件。
+
+## 自动保存（后续批次）
+
+保存协调脚本在一次玩法操作结束后采集一致状态，再调用文件类；位置定期保存和正常退出另有入口。初始化完成前、读档期间及一项操作尚未结束时不保存。接入点以操作完成为准，不能简单把文件写入挂在每个库存事件上。
+
+## 存读档反馈：随SAVE-5接入
+
+保存协调入口在开始写入时显示“正在保存”，TrySave成功后结束提示；返回false时展示message，不显示保存成功。TryLoad返回true且message非空时，展示使用备份的提示；读取或后续恢复失败时展示原因并停止继续恢复和覆盖文件。没有存档按正常新游戏处理，不当作损坏提示。
+
+文件类继续只返回结果和说明，不直接操作界面；反馈由正式存读档调用方展示。优先使用当前UI组件完成提示，不引入额外消息框架。第一版同步执行，异步写入在性能优化阶段按测量结果决定。
+
+## 并行开发职责
+
+- 本会话：Save目录、ItemCatalog资产、存档文档；后续负责InventoryManager、InventoryStorage、InventoryEquipment的存档采集与恢复。
+- 敌人AI会话：PlayerController、EnemyController、ActorController及敌人行为，存档先不修改它们。
+- GameManager、ActorManager、EventCasterManager、场景与死亡回调有交叉，进入集成批次前再核对当时最新代码。没有用户授权，不主动向另一个对话发送消息。
+- 存档文件读写、数据恢复与自动保存分批实现；场景进度完成前不宣称继续游戏功能可用。

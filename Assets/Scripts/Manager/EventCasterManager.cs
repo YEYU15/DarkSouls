@@ -19,6 +19,22 @@ public class EventCasterManager : MonoBehaviour
     [Min(1)]
     public int pickupCount = 1;
 
+    /// <summary>预放置场景拾取物的固定编号，同一场景内各不相同；在场景实例上填写，预制体和动态丢弃物保持为空，发布后不随意修改。</summary>
+    [Header("场景拾取物存档")]
+    public string pickupSaveId = string.Empty;
+    /// <summary>把场景路径和固定编号组成存档中的拾取物编号；没有固定编号时返回空字符串，不把动态丢弃物当作场景拾取物。</summary>
+    public string PickupSaveKey => string.IsNullOrEmpty(pickupSaveId) ? string.Empty : gameObject.scene.path + ":" + pickupSaveId;
+
+    /// <summary>场景宝箱的固定编号，在OpenBox事件的场景实例上填写，同一场景内各宝箱不同；拾取物、拉杆和处决事件不使用。</summary>
+    [Header("场景宝箱存档")]
+    public string chestSaveId = string.Empty;
+    /// <summary>把场景路径和宝箱固定编号组成存档编号；编号为空时不保存这个宝箱的打开状态。</summary>
+    public string ChestSaveKey => string.IsNullOrEmpty(chestSaveId) ? string.Empty : gameObject.scene.path + ":" + chestSaveId;
+
+    /// <summary>玩家这一次丢弃物品的编号，由丢弃流程生成、读档时恢复；预放置拾取物保持为空，不在Inspector或预制体中配置。</summary>
+    [System.NonSerialized]
+    public string dropId = string.Empty;
+
     /// <summary>
     /// 当事件挂载在角色/敌人上时，指向其 ActorManager
     /// </summary>

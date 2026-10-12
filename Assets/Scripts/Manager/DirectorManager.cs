@@ -275,6 +275,8 @@ public class DirectorManager : ActorManagerInterface
                         // 先取模板上配置的物品值，再生成唯一exposedName并设置ReferenceValue；只给勾选了isRewardClip的Clip绑定。
                         if (stabPlayableClip.isRewardClip)
                         {
+                            // 奖励回调需要知道这次打开的是哪个宝箱；只写本次实例化的Timeline模板，不修改原资产。
+                            stabPlayableBehaviour.rewardChest = victim.GetComponentInChildren<EventCasterManager>();
                             // defaultValue在序列化上是Object，运行时按ItemData强转；未配置时为null，发奖条件会拦截。
                             ItemData rewardItemValue = stabPlayableClip.rewardItem.defaultValue as ItemData;
                             stabPlayableClip.rewardItem.exposedName = new PropertyName($"RewardItem_{GUID.Generate()}");

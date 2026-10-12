@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 背包管理器负责玩家绑定、面板开合、暂停与恢复；库存查询、增删和整理交给InventoryStorage，不是单例。
@@ -14,6 +16,15 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>丢弃时复制的Pickup预制体组件；生成后写入实际物品和数量，沿用原来的E或△拾取流程，不改变共享物品资产。</summary>
     [Header("地面掉落物")]
     public EventCasterManager dropPickupPrefab;
+
+    /// <summary>这个玩家已经拾取的场景物品记录；拾取成功后更新，后续保存与继续游戏入口用它采集和恢复场景拾取状态。</summary>
+    public ScenePickupSave PickupSave { get; } = new ScenePickupSave();
+
+    /// <summary>这个玩家已经领取奖励的宝箱记录；奖励入库后更新，后续保存与继续游戏入口用它采集和恢复宝箱打开状态。</summary>
+    public SceneChestSave ChestSave { get; } = new SceneChestSave();
+
+    /// <summary>这个玩家尚未拾回的地面丢弃物记录；生成后登记，拾回成功后移除，后续存读档入口负责采集和恢复。</summary>
+    public DroppedItemSave DropSave { get; } = new DroppedItemSave();
 
     /// <summary>背包是否实际打开；不等同于输入源本帧的开合请求。</summary>
     public bool IsOpen { get; private set; }
@@ -166,7 +177,7 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>在同一锁定分区内插入移动；返回是否实际移动，不交换或合并格子。</summary>
     public bool MoveSlot(int sourceIndex, int targetIndex) => Storage.MoveSlot(sourceIndex, targetIndex);
 
-    /// <summary>切换关键道具格的锁定；锁定置顶但不禁止消耗，返回是否成功切换。</summary>
+    /// <summary>切换指定库存格的锁定，所有物品类型均可锁定；锁定置顶但不禁止消耗，返回是否成功切换。</summary>
     public bool ToggleLockSlot(int index) => Storage.ToggleLockSlot(index);
 
     /// <summary>确认丢弃时调用；背包必须打开且配置了地面拾取物，库存辅助类检查指定格与数量，先生成掉落物再扣除。</summary>
@@ -176,18 +187,31 @@ public class InventoryManager : ActorManagerInterface
         return Storage.TryDrop(slotIndex, count, CreateDroppedPickup);
     }
 
-    /// <summary>TryDrop把本方法交给库存辅助类；在人物前方向下寻找地面，复制Pickup并写入物品和数量，方法返回后库存才扣量。</summary>
+    /// <summary>
+    /// InventoryManager.TryDrop把本方法传给InventoryStorage.TryDrop，库存辅助类检查通过后才调用本方法。
+    /// 本方法在人物前方只检测Ground层的地面，生成拾取物并写入要丢弃的物品和数量，再登记掉落编号与位置。
+    /// 本方法执行结束后，InventoryStorage.TryDrop才从所选库存格扣除数量。
+    /// </summary>
     private void CreateDroppedPickup(ItemData item, int count)
     {
         // 人物模型会独立转向，掉落方向使用模型当前的朝向。
+        // 先取人物当前位置前方约1米的位置；如果下面的射线没有命中地面，就继续使用这个位置。
         Vector3 position = actorManager.actorController.transform.position + actorManager.actorController.PlayerModel.transform.forward;
+        // 从这个位置上方1米处，向下发射长度为3米的射线。
+        // 只检测Ground层的非触发碰撞体；其他层的物体和触发器都不会被这条射线命中。
         if (Physics.Raycast(position + Vector3.up, Vector3.down, out RaycastHit hit, 3f,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore))
+            // 命中地面后，用命中点替换原来的前方位置。
             position = hit.point;
+        // 在确定的位置上方0.3米处生成拾取物，再设置物品定义、数量和可拾取状态。
         EventCasterManager pickup = Instantiate(dropPickupPrefab, position + Vector3.up * 0.3f, Quaternion.identity);
+        // 让掉落物属于玩家所在场景，后续存档记录这个场景路径。
+        SceneManager.MoveGameObjectToScene(pickup.gameObject, gameObject.scene);
         pickup.pickupItem = item;
         pickup.pickupCount = count;
         pickup.Active = true;
+        // 地面物品配置完成后登记；返回库存辅助类后才扣库存，后续自动保存要等整个TryDrop结束。
+        DropSave.RecordDropped(pickup);
     }
 
     /// <summary>主快捷栏的五个物品绑定；只保存消耗品定义，不保存库存数量或库存格下标。</summary>
@@ -317,4 +341,23 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>GameManager.Start调用本方法，再由Equipment.Initialize准备初始左右手模型并记录装备；启动初始化不要求打开背包，也不扣库存。</summary>
     internal bool InitializeEquipment(EquipmentData left, EquipmentData right, WeaponFactory factory) =>
         Equipment.Initialize(left, right, factory);
+
+    /// <summary>
+    /// InventorySave.TryRestore把编号转换成物品定义后调用本方法；装备辅助类先准备模型，成功后才执行这里传入的方法，恢复两栏绑定和库存。
+    /// 本方法不要求打开背包，也不调用玩家换装或添加物品入口；主栏选择第一个已绑定位置，没有绑定时使用空的第0格。
+    /// 全部记录改好后，库存和装备辅助类执行原有变化监听方法，界面重新读取恢复后的结果。
+    /// </summary>
+    internal bool TryRestoreContents(List<InventorySlot> slots, Dictionary<EquipSlotType, EquipmentData> equipped,
+        ItemData[] quickbar, ItemData[] pouch)
+    {
+        return Equipment.TryRestore(equipped, () =>
+        {
+            Array.Copy(quickbar, _quickbar, _quickbar.Length);
+            Array.Copy(pouch, _pouch, _pouch.Length);
+            CurrentQuickbarIndex = Math.Max(0, Array.FindIndex(_quickbar, item => item != null));
+            // 绑定和当前下标先改好，再通知库存变化；HUD的RefreshAll会同时刷新绑定、数量和当前道具。
+            Storage.RestoreSlots(slots);
+            OnCurrentQuickbarChanged?.Invoke();
+        });
+    }
 }

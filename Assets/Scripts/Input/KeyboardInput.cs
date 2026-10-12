@@ -4,7 +4,7 @@ using UnityEngine;
 /// 玩家输入控制脚本
 /// 负责读取键盘输入，进行平滑处理，并输出给其他组件（如动画控制器、移动控制）使用
 /// </summary>
-public class KeyboardInput : UserInputInterface
+public class KeyboardInput : PlayerInputInterface
 {
     /// <summary>角色向前移动的键名，默认W。</summary>
     [Header("键盘设置")]

@@ -4,7 +4,7 @@ using UnityEngine;
 public enum InputSource { Keyboard, Gamepad }
 
 // 输入管理器：统一管理键鼠和手柄两套输入，自动检测当前使用的输入源并复制对应输入
-public class InputManager : UserInputInterface
+public class InputManager : PlayerInputInterface
 {
     /// <summary>键鼠输入组件</summary>
     public KeyboardInput keyboardInput;
@@ -111,11 +111,11 @@ public class InputManager : UserInputInterface
     /// <summary>清输入代理上的背包开合字段和随身包长按状态；一次性请求只通过快照传递。</summary>
     private void ClearInventoryRequests()
     {
-        // 输入代理先清基类遗留的聚合开合信号，再清随身包长按状态。
+        // 输入代理先清玩家输入基类中的聚合开合信号，再清随身包长按状态。
         InventoryToggleRequest = false;
         PouchMode = false;
 
-        // 输入代理不再对外转发开合bool；基类与输入源共享，所以保留字段但让代理上的值为false。
+        // 输入代理不再对外转发开合bool；玩家输入基类与输入源共享，所以保留字段但让代理上的值为false。
         InventoryOpenRequested = false;
         InventoryCloseRequested = false;
     }
@@ -163,10 +163,10 @@ public class InputManager : UserInputInterface
 
     /// <summary>
     /// 汇总检查某个输入源当前是否有任何物品栏/装备/随身包相关请求。
-    /// 键盘和手柄都继承自 UserInputInterface，各自已经把原始按键转成统一字段，
+    /// 键盘和手柄都继承自PlayerInputInterface，各自已经把原始按键转成统一字段，
     /// 这里直接复用这些字段，不直接读取原始按键，避免重复查询输入系统。
     /// </summary>
-    private bool HasInventoryRequest(UserInputInterface source)
+    private bool HasInventoryRequest(PlayerInputInterface source)
     {
         return source.InventoryToggleRequest || source.ToggleTwoHandRequest || source.PouchMode ||
             source.SwitchLeftHandRequest || source.SwitchRightHandRequest ||
@@ -262,7 +262,7 @@ public class InputManager : UserInputInterface
     // 用于 inputEnabled = false 时仍然保留转视角能力
     void CopyCameraInput()
     {
-        UserInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
+        PlayerInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
         if (source == null || !source.isActiveAndEnabled)
         {
             JForward = 0;
@@ -278,7 +278,7 @@ public class InputManager : UserInputInterface
     void CopyActiveInput()
     {
         // 根据当前输入源选择对应的输入组件
-        UserInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
+        PlayerInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
 
         // 失效源不能沿用旧动作/请求或视角；不自动代替用户修改组件引用。
         if (source == null || !source.isActiveAndEnabled)

@@ -4,12 +4,12 @@ using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 /// <summary>
-/// 角色控制器脚本
-/// 负责将 PlayerInput（玩家输入）的数据传递给角色的动画和模型，控制最终的视觉表现
+/// 玩家和敌人共用的动作执行：动画、朝向、刚体移动、根运动及动画回调。
+/// 玩家操作由PlayerController处理，敌人状态和追击判断由EnemyController处理。
 /// </summary>
 public class ActorController : MonoBehaviour
 {
-    /// <summary>玩家的视觉模型（通常作为当前物体的子物体，只负责显示和播放动画）</summary>
+    /// <summary>角色的视觉模型；字段保留PlayerModel旧名称，玩家和敌人都通过它播放动画和调整模型朝向。</summary>
     public GameObject PlayerModel;
     /// <summary>角色使用的镜头控制器，在Inspector中绑定。</summary>
     public CameraController cameraController;
@@ -46,11 +46,11 @@ public class ActorController : MonoBehaviour
     /// <summary>角色在地面状态使用的正常摩擦物理材质。</summary>
     public PhysicsMaterial FrictionOne;
 
-    /// <summary>负责处理玩家输入的脚本组件</summary>
+    /// <summary>角色方向与动作输入；玩家指向InputManager，敌人指向EnemyInput，两者由各自控制器指定。</summary>
     public UserInputInterface PI;
 
     /// <summary>角色控制器缓存同物体的角色管理器，背包开合通过它访问玩家背包。</summary>
-    private ActorManager actorManager;
+    protected ActorManager actorManager;
 
     /// <summary>动画控制器，用于驱动角色走、跑、待机等动画</summary>
     public Animator animator;
@@ -66,11 +66,11 @@ public class ActorController : MonoBehaviour
     private Vector3 deltaPosition;
 
     /// <summary>锁定角色移动输入，禁止玩家方向/奔跑覆盖 moveSpeedVector（用于跳跃、翻滚、后跳、下落等动画接管移动的状态）</summary>
-    private bool isMovementLocked = false;
+    protected bool isMovementLocked = false;
     /// <summary>使锁定时翻滚和跳跃能朝向正常的方向</summary>
     private bool trackDirection = false;
     /// <summary>禁止空中攻击</summary>
-    private bool canAttack;
+    protected bool canAttack;
 
     /// <summary>左手当前是否能按盾牌处理，影响防御与前臂修正；双手持时为false，恢复单手后根据左手装备恢复。</summary>
     public bool leftIsShield = true;
@@ -78,24 +78,13 @@ public class ActorController : MonoBehaviour
     public bool IsDead = false;
     // 定义委托类型,能挂到它上面的方法，必须是无参、无返回的
     public delegate void OnActionDelegate();
-    /// <summary>定义事件,事件的类型用委托 OnActionDelegate</summary>
+    /// <summary>保留原交互事件；ActorManager登记DoAction，玩家控制器确认请求后通过InvokeInteraction执行监听方法。</summary>
     public event OnActionDelegate OnAction;
 
-    void Awake()
+    /// <summary>缓存角色共用组件；玩家和敌人控制器提前指定PI，旧场景未指定时读取已启用的输入组件。</summary>
+    protected virtual void Awake()
     {
         actorManager = GetComponent<ActorManager>();
-        // 按标签分流输入源：玩家使用 InputManager，敌人使用 EnemyInput
-        if (CompareTag("Player"))
-        {
-            // InputManager 是 KeyboardInput / PSInput 的代理层，负责自动切换输入源
-            PI = GetComponent<InputManager>();
-        }
-        else if (CompareTag("Enemy"))
-        {
-            // 敌人由 AI 输入脚本驱动，不走玩家输入层
-            PI = GetComponent<EnemyInput>();
-        }
-
         // 兜底：兼容没有按标签区分或没有对应输入组件的旧场景
         if (PI == null)
         {
@@ -116,195 +105,38 @@ public class ActorController : MonoBehaviour
         collider = GetComponent<CapsuleCollider>();
     }
 
-    void Update()
+    /// <summary>共用角色每帧只更新动画、朝向和普通移动；玩家和敌人控制器分别覆盖Update，先处理各自操作。</summary>
+    protected virtual void Update()
     {
-        // 玩家先领取一次快照并处理背包开合；关闭路径放在死亡早退前，不让世界卡在暂停。
-        bool twoHandRequested = false;
-        if (CompareTag("Player") && ProcessInventoryInput(out twoHandRequested)) return;
-
-        if (IsDead || gameObject.CompareTag("TreasureBox"))
-        {
-            return;
-        }
-
-        // 玩家专属：锁定、战斗动作、交互
-        if (CompareTag("Player"))
-        {
-            UpdateLockOn();
-            // 角色控制器记录本帧是否提交轻攻击，只用于防止同帧启动交互，不保存连段请求。
-            bool lightAttackSubmitted = UpdateCombatActions(twoHandRequested);
-
-            // 角色控制器收到交互请求后，沿用现有OnAction事件分发；该事件名称和处理逻辑不变。
-            // 本帧刚提交轻攻击但Animator尚未进入攻击状态：角色控制器也不同时提交交互。
-            if (PI.InteractRequest && !lightAttackSubmitted && !twoHandRequested)
-            {
-                OnAction.Invoke();
-            }
-        }
-
-        // 玩家和敌人都需要的基础逻辑：动画驱动、模型朝向、移动速度
-        UpdateAnimatorMovement();
-        UpdateModelRotation();
-        UpdateMovementVelocity();
+        if (IsDead || gameObject.CompareTag("TreasureBox")) return;
+        UpdateCommonMovement();
     }
 
-    /// <summary>
-    /// 每帧读取一次输入快照，依次处理背包开合、持握切换、道具轮换、随身包使用和主栏使用。
-    /// 返回true时，角色控制器停止本帧后面的操作。
-    /// 本帧处理了持握切换请求时，把twoHandRequested设为true，
-    /// 让后面的代码跳过攻击、弹反和交互。
-    /// </summary>
-    private bool ProcessInventoryInput(out bool twoHandRequested)
+    /// <summary>Unity按固定的物理时间步调用，把已计算的速度和根运动位移交给刚体；角色实际的位置移动由这里执行。</summary>
+    protected virtual void FixedUpdate()
     {
-        twoHandRequested = false;
-        // 取输入管理器和背包管理器；任一缺失都不处理。
-        InputManager inputManager = PI as InputManager;
-        InventoryManager inventory = actorManager == null ? null : actorManager.inventoryManager;
-        if (inputManager == null || inventory == null) return false;
-
-        // 背包刚开关过：角色控制器丢弃本帧重复请求，不再执行普通动作。
-        if (inventory.LastVisibilityChangeFrame == Time.frameCount)
-        {
-            inputManager.DiscardInventorySnapshot();
-            return true;
-        }
-
-        if (inputManager.TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot))
-        {
-            // Esc只关闭优先；同批还有Tab/Options时，也不把Esc解释成打开背包。
-            if (snapshot.HasRequest(InventoryInputRequest.CloseInventory)) TryCloseInventory();
-            else if (snapshot.HasRequest(InventoryInputRequest.OpenInventory)) TryToggleInventory();
-            else if (snapshot.HasRequest(InventoryInputRequest.ToggleTwoHand))
-            {
-                // 成功或失败都消费本次请求，不在同一帧退回轻击、弹反或交互，也不保存到动作结束后。
-                twoHandRequested = true;
-                inventory.ToggleTwoHand();
-            }
-            else if (snapshot.HasRequest(InventoryInputRequest.CycleQuickbar) &&
-                !inventory.IsOpen && inputManager.inputEnabled && !IsDead)
-            {
-                // 普通方向下键只轮换当前道具；输入源在长按随身包模式中不会生成这个请求。
-                inventory.CycleQuickbar();
-            }
-            else if (snapshot.HasRequest(InventoryInputRequest.UsePouch1 | InventoryInputRequest.UsePouch2 |
-                InventoryInputRequest.UsePouch3 | InventoryInputRequest.UsePouch4))
-            {
-                // 快照已经记录了长按后的方向请求；这里不再查询当前是否仍按住E或三角键。
-                bool up = snapshot.HasRequest(InventoryInputRequest.UsePouch1);
-                bool down = snapshot.HasRequest(InventoryInputRequest.UsePouch2);
-                bool left = snapshot.HasRequest(InventoryInputRequest.UsePouch3);
-                bool right = snapshot.HasRequest(InventoryInputRequest.UsePouch4);
-                int directionCount = (up ? 1 : 0) + (down ? 1 : 0) + (left ? 1 : 0) + (right ? 1 : 0);
-
-                // 玩家同时按多个方向时不使用任何物品；只按一个方向时，按上、下、左、右对应下标0、1、2、3。
-                // 这个分支排在F/方块键之前；即使随身包为空或物品用完，也不改用主栏物品。
-                if (directionCount == 1)
-                {
-                    int index = up ? 0 : down ? 1 : left ? 2 : 3;
-                    if (inventory.UsePouchSlot(index)) return true;
-                }
-            }
-            else if (snapshot.HasRequest(InventoryInputRequest.UseQuickbarCurrent))
-            {
-                // 读取实际选中位置，不写死第一格；成功用药后结束本帧操作，不同时执行交互等其他动作。
-                if (inventory.UseQuickbarSlot(inventory.CurrentQuickbarIndex)) return true;
-            }
-            // 用户已取消道具动作缓冲；当前动作受限时直接结束这次使用请求，不在动作结束后补用。
-        }
-
-        // 背包已打开或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
-        return inventory.IsOpen || inventory.LastVisibilityChangeFrame == Time.frameCount;
-    }
-
-    /// <summary>游戏输入和调试按钮共用的背包开合入口；打开受状态限制，已打开时允许关闭。</summary>
-    public bool TryToggleInventory()
-    {
-        if (actorManager == null || actorManager.inventoryManager == null) return false;
-        return actorManager.inventoryManager.ToggleOpen();
-    }
-
-    /// <summary>Esc请求先取消库存操作菜单或丢弃确认窗，没有窗口时才关闭背包；背包已关闭时不反过来打开。</summary>
-    public bool TryCloseInventory()
-    {
-        if (actorManager == null || actorManager.inventoryManager == null) return false;
-        // Esc先取消库存操作菜单或丢弃确认；玩家下一次按Esc时才关闭背包。
-        InventoryManager inventory = actorManager.inventoryManager;
-        if (inventory.IsOpen && inventory.panelUI.TryCancelItemActions()) return true;
-        return inventory.Close();
-    }
-
-    /// <summary>
-    /// 角色控制器判断玩家当前能否打开背包；正常地面站立、行走和奔跑都允许打开。
-    /// 以下情况拒绝打开：
-    /// 1. 角色不是玩家，角色控制器或输入代理停用，普通输入关闭，或者角色已经死亡（IsDead、HP小于等于0或IsDie）。
-    /// 2. 输入代理、Animator、ActorManager、StateManager、DirectorManager或PlayableDirector引用未就绪。
-    /// 3. 游戏被外部暂停（timeScale小于等于0），角色移动被动画锁定，本帧有跳跃或翻滚请求，Animator的Lock为true，或者Timeline正在播放。
-    /// 4. Animator缺少Base Layer、IsGround为false、当前状态不是Ground，或者正在从Ground过渡到其它状态。
-    /// 角色控制器直接读取Animator当前状态和过渡目标，不使用可能尚未同步的StateManager.IsFall。
-    /// </summary>
-    public bool CanOpenInventory()
-    {
-        // 角色不是玩家、已经死亡、引用未就绪或输入代理停用：拒绝打开。
-        InputManager inputManager = PI as InputManager;
-        if (!CompareTag("Player") || !isActiveAndEnabled || IsDead || inputManager == null || !inputManager.isActiveAndEnabled ||
-            animator == null || actorManager == null || !PI.inputEnabled) return false;
-
-        // 外部暂停、动画移动锁、跳跃/翻滚本帧请求或Timeline锁：拒绝打开。
-        if (Time.timeScale <= 0 || isMovementLocked || PI.jump || PI.roll || animator.GetBool("Lock")) return false;
-        if (actorManager.stateManager == null || actorManager.stateManager.HP <= 0 || actorManager.stateManager.IsDie) return false;
-        if (actorManager.directorManager == null || actorManager.directorManager.playableDirector == null ||
-            actorManager.directorManager.IsPlaying()) return false;
-
-        // 角色必须在地面正常状态；直接读Animator，避免StateManager尚未同步的过渡帧漏过守卫。
-        int baseLayer = animator.GetLayerIndex("Base Layer");
-        if (baseLayer < 0 || !animator.GetBool("IsGround")) return false;
-        if (!animator.GetCurrentAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
-        if (animator.IsInTransition(baseLayer) && !animator.GetNextAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
-        return true;
-    }
-
-    /// <summary>沿用正常地面操作条件判断能否用药；同帧已请求攻击或弹反时优先处理战斗，跳跃与翻滚由已有条件拒绝。</summary>
-    public bool CanUseItem()
-    {
-        return CanOpenInventory() && !PI.LB && !PI.RB && !PI.LT && !PI.RT;
-    }
-
-    /// <summary>背包状态改变时清理角色的旧动作与位移；相机仍保持原有FixedUpdate逻辑。</summary>
-    public void ResetGameplayForInventory()
-    {
-        // 角色控制器清缓存位移，避免关背包后延续开包前的水平速度或Root Motion增量。
-        moveSpeedVector = Vector3.zero;
+        // 刚体（Rigidbody）在物理世界中瞬间移动到了新位置。
+        // 物理引擎自动把这个新位置“写入”了同物体的 Transform.position。
+        // Transform 位置变了，子物体也就跟着一起移动了。
+        playerRigidbody.position += deltaPosition;
+        // 直接设置刚体的速度，改变水平移动，同时加上跳跃时的推力向量
+        playerRigidbody.linearVelocity = new Vector3(moveSpeedVector.x, playerRigidbody.linearVelocity.y, moveSpeedVector.z) + thrustVector;
+        // 推力向量只在一帧内生效，下一帧就清零
         thrustVector = Vector3.zero;
         deltaPosition = Vector3.zero;
-        // 清空 Rigidbody 的水平速度
-        if (playerRigidbody != null)
-        {
-            Vector3 velocity = playerRigidbody.linearVelocity;
-            playerRigidbody.linearVelocity = new Vector3(0, velocity.y, 0);
-        }
-        // 如果 PI 实际指向的是一个 InputManager 对象，就把它转成 InputManager 类型
-        if (PI is InputManager inputManager) inputManager.ResetGameplayInputForInventory();
     }
 
     /// <summary>
-    /// 处理锁定输入：短按锁定/切换，长按取消锁定（仅玩家使用）
+    /// 根据PI中已有的移动方向更新走跑动画、调整模型朝向，并计算普通移动速度。
+    /// 玩家的方向由输入代理提供，敌人的方向由EnemyController计算并交给EnemyInput保存。
+    /// 本方法只准备动画、模型朝向和moveSpeedVector，不把移动速度或位移写入刚体，因此不会直接改变角色的刚体位置。
+    /// FixedUpdate随后读取这些已准备的数据并应用到刚体；两个方法不是各移动一次。本方法也不读取原始按键。
     /// </summary>
-    private void UpdateLockOn()
+    protected void UpdateCommonMovement()
     {
-        // 锁定系统目前只给玩家使用
-        if (!CompareTag("Player")) return;
-
-        // 短按 Q / R3：未锁定时锁定最佳敌人，已锁定时不做任何事
-        if (PI.lockOn)
-        {
-            cameraController.LockOn();
-        }
-
-        // 长按 Q / R3：取消锁定
-        if (PI.lockOnLongPress)
-        {
-            cameraController.LockOff();
-        }
+        UpdateAnimatorMovement(); // 更新走跑动画参数。
+        UpdateModelRotation(); // 调整视觉模型朝向，不移动刚体位置。
+        UpdateMovementVelocity(); // 计算并保存普通移动速度，交给FixedUpdate使用。
     }
 
     /// <summary>
@@ -339,117 +171,9 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 处理玩家战斗输入；攻击期间只接受后续轻攻击，不执行跳跃、翻滚、重攻击、弹反或防御。
-    /// twoHandRequested为true表示本帧处理了单手或双手持切换请求，跳过轻攻击和弹反，跳跃及翻滚仍按原规则处理。
-    /// 返回本帧是否已提交轻攻击，供Update阻止同帧交互；这个结果不保存到下一帧。
-    /// </summary>
-    private bool UpdateCombatActions(bool twoHandRequested)
-    {
-        // 角色控制器直接读当前动画和过渡目标，避免Ground刚开始过渡到攻击时仍执行其他动作。
-        bool isAttacking = IsInAttackState();
-        bool lightAttackSubmitted = false;
-
-        if (!isAttacking && PI.roll && CheckState("Ground") && CurrentLoadLevel != EquipLoadLevel.Overloaded)
-        {
-            // 超重时角色控制器拒绝翻滚请求，玩家需要先卸下装备降低负重。
-            // RollSpeed按当前档位设置，轻档动画加快、重档减慢；中档为1表示原速。
-            animator.SetFloat("RollSpeed", GetRollAnimationSpeed(CurrentLoadLevel));
-            animator.SetTrigger("Roll");
-            canAttack = false;
-        }
-
-        if (!isAttacking && PI.jump)
-        {
-            animator.SetTrigger("Jump");
-            canAttack = false;
-        }
-
-        // 普通输入允许且游戏未暂停：角色可以从地面起手，或在攻击期间提交后续轻攻击。
-        // 动画事件仍会清除提前输入的Attack；这里不保存另一份连段缓冲。
-        if (!twoHandRequested && PI.inputEnabled && Time.timeScale > 0 && !animator.GetBool("Lock") && (PI.LB || PI.RB) &&
-            (CheckState("Ground") || isAttacking) && canAttack)
-        {
-            // 判断左右手攻击
-            // 在 ABC 攻击的转换中也要设置一遍, 否则会导致按 L1 后按 R1, 仍然进行左手攻击
-            if (PI.LB)
-            {
-                if (leftIsShield == false && CanAttackWithHand("L"))
-                {
-                    animator.SetBool("L1R0", true);
-                    animator.SetTrigger("Attack");
-                    lightAttackSubmitted = true;
-                }
-            }
-            else if (CanAttackWithHand("R"))
-            {
-                animator.SetBool("L1R0", false);
-                animator.SetTrigger("Attack");
-                lightAttackSubmitted = true;
-            }
-        }
-
-        // 角色攻击期间不执行扳机动作；地面状态继续沿用原弹反入口，右手重攻击仍未实现。
-        if (!twoHandRequested && !isAttacking && (PI.LT || PI.RT) && CheckState("Ground"))
-        {
-            if (PI.LT)
-            {
-                if (leftIsShield == false)
-                {
-
-                }
-                else
-                {
-                    animator.SetTrigger("CounterBack");
-                }
-            }
-            else
-            {
-
-            }
-        }
-
-        if (!isAttacking && (CheckState("Ground") || CheckState("Block")) && leftIsShield == true)
-        {
-            // 不能写在 if 里面, 否则 Defense 将一直为 true, 导致下一次举盾时没有任何动画过渡
-            animator.SetBool("Defense", PI.defense);
-            if (PI.defense)
-            {
-                animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 1);
-            }
-            else
-            {
-                animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
-            }
-        }
-        else
-        {
-            // 角色不能举盾时，把Defense设为false；否则只隐藏防御层，Animator仍可能保留之前的防御状态。
-            animator.SetBool("Defense", false);
-            animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
-        }
-
-        return lightAttackSubmitted;
-    }
-
-    /// <summary>
-    /// 指定手必须有WeaponData才能触发轻击动画；没有背包或尚未记录初始装备的角色，只检查这一项。
-    /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时不允许左手武器攻击。
-    /// </summary>
-    private bool CanAttackWithHand(string side)
-    {
-        if (actorManager == null || actorManager.weaponManager == null || actorManager.weaponManager.GetWeaponData(side) == null)
-            return false;
-        if (side == "L" && actorManager.weaponManager.IsTwoHanded) return false;
-        InventoryManager inventory = actorManager.inventoryManager;
-        if (inventory == null || !inventory.EquipmentInitialized) return true;
-        EquipmentData item = inventory.GetEquipped(side == "L" ? EquipSlotType.WeaponL : EquipSlotType.WeaponR);
-        return item != null && item.handEquipmentType == HandEquipmentType.Weapon;
-    }
-
-    /// <summary>
     /// 更新模型朝向：非锁定时跟随输入方向，锁定时面向锁定目标（翻滚/跳跃时面向移动方向）
     /// </summary>
-    private void UpdateModelRotation()
+    protected virtual void UpdateModelRotation()
     {
         if (cameraController.LockState == false)
         {
@@ -485,10 +209,100 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
+    /// 攻击及其过渡期间清零普通走路速度，不影响攻击推力或根运动；其他移动锁仍保持原有速度。
+    /// </summary>
+    private void UpdateMovementVelocity()
+    {
+        // 角色攻击期间仍读取方向来转向，但不把方向输入转换成普通走路速度。
+        if (IsInAttackState())
+        {
+            moveSpeedVector = Vector3.zero;
+            return;
+        }
+
+        // 只有当角色未被锁定时，才允许玩家输入实时改变速度
+        if (isMovementLocked == false)
+        {
+            // 实时计算最终的移动速度向量：
+            // 输入方向向量 (含平滑进度) * 基础步速 * 当前档位倍率（奔跑倍率或超重慢走倍率，见GetMoveMultiplier）
+            moveSpeedVector = PI.DirectionVector * MoveSpeed * GetMoveMultiplier();
+        }
+    }
+
+    /// <summary>玩家控制器确认交互请求后调用，执行ActorManager已登记的OnAction监听方法。</summary>
+    protected void InvokeInteraction()
+    {
+        OnAction.Invoke();
+    }
+
+    /// <summary>保留背包开合公共入口；共用角色默认不处理，玩家控制器覆盖该方法。</summary>
+    public virtual bool TryToggleInventory()
+    {
+        return false;
+    }
+
+    /// <summary>保留关闭背包公共入口；共用角色默认不处理，玩家控制器覆盖该方法。</summary>
+    public virtual bool TryCloseInventory()
+    {
+        return false;
+    }
+
+    /// <summary>共用角色默认不能打开背包；玩家控制器覆盖该方法并检查原有打开条件。</summary>
+    public virtual bool CanOpenInventory()
+    {
+        return false;
+    }
+
+    /// <summary>共用角色默认不能使用背包道具；玩家控制器覆盖该方法并检查原有使用条件。</summary>
+    public virtual bool CanUseItem()
+    {
+        return false;
+    }
+
+    /// <summary>清除角色缓存位移和刚体水平速度；玩家控制器在调用本方法后，再清理玩家输入。</summary>
+    public virtual void ResetGameplayForInventory()
+    {
+        // 角色控制器清缓存位移，避免关背包后延续开包前的水平速度或Root Motion增量。
+        moveSpeedVector = Vector3.zero;
+        thrustVector = Vector3.zero;
+        deltaPosition = Vector3.zero;
+        // 清空 Rigidbody 的水平速度
+        if (playerRigidbody != null)
+        {
+            Vector3 velocity = playerRigidbody.linearVelocity;
+            playerRigidbody.linearVelocity = new Vector3(0, velocity.y, 0);
+        }
+    }
+
+    /// <summary>
+    /// 指定手必须有WeaponData才能触发轻击动画；没有背包或尚未记录初始装备的角色，只检查这一项。
+    /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时不允许左手武器攻击。
+    /// </summary>
+    protected bool CanAttackWithHand(string side)
+    {
+        if (actorManager == null || actorManager.weaponManager == null || actorManager.weaponManager.GetWeaponData(side) == null)
+            return false;
+        if (side == "L" && actorManager.weaponManager.IsTwoHanded) return false;
+        InventoryManager inventory = actorManager.inventoryManager;
+        if (inventory == null || !inventory.EquipmentInitialized) return true;
+        EquipmentData item = inventory.GetEquipped(side == "L" ? EquipSlotType.WeaponL : EquipSlotType.WeaponR);
+        return item != null && item.handEquipmentType == HandEquipmentType.Weapon;
+    }
+
+    /// <summary>指定手有可攻击的武器时，设置左右手参数并提交一次轻攻击；玩家和敌人各自判断何时允许调用。</summary>
+    protected bool TryLightAttack(string side)
+    {
+        if (!CanAttackWithHand(side)) return false;
+        animator.SetBool("L1R0", side == "L");
+        animator.SetTrigger("Attack");
+        return true;
+    }
+
+    /// <summary>
     /// 玩家当前的装备负重档位，每次读取都从背包的装备记录实时计算。
     /// 敌人没有背包、背包组件未就绪或角色管理器缺失时返回轻档，不限制任何动作。
     /// </summary>
-    private EquipLoadLevel CurrentLoadLevel
+    protected EquipLoadLevel CurrentLoadLevel
     {
         get
         {
@@ -518,43 +332,24 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>按负重档位返回翻滚动画播放速度：轻档加快、重档减慢，让三档翻滚的敏捷程度肉眼可辨。</summary>
-    private float GetRollAnimationSpeed(EquipLoadLevel level)
+    protected float GetRollAnimationSpeed(EquipLoadLevel level)
     {
         if (level == EquipLoadLevel.Light) return lightRollAnimationSpeed;
         if (level == EquipLoadLevel.Medium) return mediumRollAnimationSpeed;
         return heavyRollAnimationSpeed;
     }
 
-    /// <summary>
-    /// 攻击及其过渡期间清零普通走路速度，不影响攻击推力或根运动；其他移动锁仍保持原有速度。
-    /// </summary>
-    private void UpdateMovementVelocity()
+    /// <summary>停止普通移动并清除刚体水平速度；保留纵向速度、动画根运动和推力，供敌人暂停追击或停用控制器时调用。</summary>
+    protected void StopOrdinaryMovement()
     {
-        // 角色攻击期间仍读取方向来转向，但不把方向输入转换成普通走路速度。
-        if (IsInAttackState())
-        {
-            moveSpeedVector = Vector3.zero;
-            return;
-        }
-
-        // 只有当角色未被锁定时，才允许玩家输入实时改变速度
-        if (isMovementLocked == false)
-        {
-            // 实时计算最终的移动速度向量：
-            // 输入方向向量 (含平滑进度) * 基础步速 * 当前档位倍率（奔跑倍率或超重慢走倍率，见GetMoveMultiplier）
-            moveSpeedVector = PI.DirectionVector * MoveSpeed * GetMoveMultiplier();
-        }
+        moveSpeedVector = Vector3.zero;
+        Vector3 velocity = playerRigidbody.linearVelocity;
+        playerRigidbody.linearVelocity = new Vector3(0, velocity.y, 0);
     }
 
-    void FixedUpdate()
+    /// <summary>清除尚未交给刚体的攻击推力和根运动；敌人取消攻击后调用，避免下一次物理更新仍向前冲。</summary>
+    protected void ClearAttackMotion()
     {
-        // 刚体（Rigidbody）在物理世界中瞬间移动到了新位置。
-        // 物理引擎自动把这个新位置“写入”了同物体的 Transform.position。
-        // Transform 位置变了，子物体也就跟着一起移动了。
-        playerRigidbody.position += deltaPosition;
-        // 直接设置刚体的速度，改变水平移动，同时加上跳跃时的推力向量
-        playerRigidbody.linearVelocity = new Vector3(moveSpeedVector.x, playerRigidbody.linearVelocity.y, moveSpeedVector.z) + thrustVector;
-        // 推力向量只在一帧内生效，下一帧就清零
         thrustVector = Vector3.zero;
         deltaPosition = Vector3.zero;
     }
@@ -681,9 +476,14 @@ public class ActorController : MonoBehaviour
         thrustVector = PlayerModel.transform.forward * animator.GetFloat("AttackVelocity");
     }
 
-    // 在攻击时受到攻击, 该次攻击是否生效
-    public void OnAttackExit()
+    /// <summary>
+    /// Animator退出攻击时，FSMOnExit通过OnAttackExit消息调用角色控制器的同名方法。
+    /// PlayerController没有重写此方法，玩家直接使用这里的实现，只关闭武器伤害碰撞体。
+    /// EnemyController重写了此方法，敌人先调用这里关闭碰撞体，再进入攻击后的等待。
+    /// </summary>
+    public virtual void OnAttackExit()
     {
+        // 角色控制器向模型发送WeaponDisable消息，让模型上的WeaponManager关闭左右手伤害碰撞体。
         PlayerModel.SendMessage("WeaponDisable");
     }
 
@@ -739,12 +539,14 @@ public class ActorController : MonoBehaviour
         }
     }
 
-    public void IssueTrigger(string triggerName)
+    /// <summary>角色管理器提交受击、弹反硬直、格挡或死亡触发器；敌人重写此方法，在提交动画前取消旧动作。</summary>
+    public virtual void IssueTrigger(string triggerName)
     {
         animator.SetTrigger(triggerName);
     }
 
-    public void IssueBool(string boolName, bool value)
+    /// <summary>角色管理器设置动画布尔参数；敌人重写此方法，在Timeline设置Lock时立即取消旧动作。</summary>
+    public virtual void IssueBool(string boolName, bool value)
     {
         animator.SetBool(boolName, value);
     }

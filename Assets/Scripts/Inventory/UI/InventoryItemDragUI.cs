@@ -1,12 +1,15 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 /// <summary>
 /// 每个库存格都可以拖动，也可以接收其他库存格放下的物品。
 /// 来源格的OnBeginDrag、OnDrag、OnEndDrag负责预览；接收格的OnDrop通知面板调整库存顺序。
 /// 拖到装备位置时由装备格请求换装，拖到快捷位置时由快捷格请求绑定。
+/// 同时继承Unity的Selectable，让原生界面输入模块移动选中位置并显示高亮。
+/// 手柄确认键通过OnSubmit请求面板打开菜单，或确认库存移动的目标位置。
 /// </summary>
-public class InventoryItemDragUI : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler, IPointerClickHandler
+public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler, IPointerClickHandler, ISubmitHandler
 {
     /// <summary>生成这个库存格子的面板；来源格把预览请求交给面板，接收格把库存排序请求交给面板。</summary>
     private InventoryPanelUI _panel;
@@ -21,6 +24,34 @@ public class InventoryItemDragUI : MonoBehaviour, IBeginDragHandler, IDragHandle
         _panel = panel;
         SourceIndex = sourceIndex;
         Item = item;
+        // 原格子背景为黑色；背景图片改为白色，由Selectable的颜色状态显示黑底或金色高亮。
+        targetGraphic = GetComponent<Image>();
+        ColorBlock slotColors = colors;
+        slotColors.normalColor = targetGraphic.color;
+        slotColors.highlightedColor = new Color(0.16f, 0.19f, 0.25f);
+        slotColors.selectedColor = new Color(0.5f, 0.39f, 0.2f);
+        slotColors.pressedColor = slotColors.selectedColor;
+        slotColors.fadeDuration = 0;
+        targetGraphic.color = Color.white;
+        colors = slotColors;
+    }
+
+    /// <summary>手柄方向移动或鼠标左键选中这个格子时，Unity调用；原生Selectable显示高亮，面板把格子滚动到可见区域。</summary>
+    public override void OnSelect(BaseEventData eventData)
+    {
+        base.OnSelect(eventData);
+        _panel.ScrollToInventorySlot((RectTransform)transform);
+    }
+
+    /// <summary>
+    /// Submit表示“确认操作”；OnSubmit是当前选中的UI收到确认操作后，由Unity调用的方法。
+    /// 当前场景使用Unity的默认UI输入配置：PS手柄叉号键（×）是手柄下方的buttonSouth按钮，Unity给它标记了Submit用途。
+    /// 玩家选中这个库存格并按叉号后，EventSystem的UI输入模块通过ISubmitHandler接口调用本方法，不需要我们手动调用。
+    /// 本方法把当前格子交给面板的SubmitInventorySlot；平时打开操作菜单，正在移动物品时把这个格子作为目标位置。
+    /// </summary>
+    public void OnSubmit(BaseEventData eventData)
+    {
+        _panel.SubmitInventorySlot(this);
     }
 
     /// <summary>Unity在左键拖动超过距离阈值时调用这个方法，来源格通知面板显示物品预览。</summary>

@@ -60,6 +60,24 @@ public class BattleManager : ActorManagerInterface
         return counterBackAngle1 < LimitAngle && Mathf.Abs(counterBackAngle2 - 180) < LimitAngle;
     }
 
+    /// <summary>
+    /// 检查攻击者与目标身体之间有没有墙：没有检测到遮挡返回true，检测到遮挡返回false。
+    /// 本角色是攻击者，target是目标的根物体；检查Ground和Obstacle层的非触发碰撞体。
+    /// 敌人出招前调用；玩家或敌人的武器实际命中时，再调用一次。
+    /// 本方法不计算导航路径，也不判断攻击者是否看见目标。
+    /// </summary>
+    public bool HasClearAttackPath(Transform target)
+    {
+        // 双方根物体在脚下，加上Vector3.up后，检测线从攻击者脚下上方1米连到目标脚下上方1米。
+        // 这样检查的是两人身体之间的遮挡，避免沿脚底检测时把地面算成挡住攻击的墙。
+        // Ground层包括地面和墙，Obstacle层包括箱体和拉杆底座；Ignore表示忽略触发器，角色和武器不参与检测。
+        // Physics.Linecast碰到遮挡时返回true，前面的!将结果反过来：没有遮挡才返回true。
+        // 这里读取当前碰撞体的位置，不读取导航地图，因此移动墙后不需要重新Bake就能影响这个判断。
+        // ponytail: 只检查身体之间的一条线，不模拟整段刀刃轨迹；低于检测线的箱体不一定挡住攻击。
+        return !Physics.Linecast(actorManager.transform.position + Vector3.up, target.position + Vector3.up,
+            LayerMask.GetMask("Ground", "Obstacle"), QueryTriggerInteraction.Ignore);
+    }
+
     void OnTriggerEnter(Collider collider)
     {
         // 获取攻击来源：碰撞体通常挂载在武器模型上，所以向父节点查找 WeaponController。

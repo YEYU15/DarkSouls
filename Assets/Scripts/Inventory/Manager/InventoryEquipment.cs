@@ -174,6 +174,37 @@ public sealed class InventoryEquipment
         });
     }
 
+    /// <summary>
+    /// InventoryManager.TryRestoreContents传入按存档编号找到的七个装备位置和恢复库存、绑定的方法。
+    /// 沿用TryExchangeEquipment限制其他修改；先准备两只手的模型，成功后覆盖装备记录，再调用restoreContents恢复绑定与库存，最后执行装备变化监听方法。
+    /// 不从库存逐件取装备，也不把场景的初始装备放回库存；模型准备失败时保留原来的数据和装备。
+    /// </summary>
+    internal bool TryRestore(Dictionary<EquipSlotType, EquipmentData> equipped, Action restoreContents)
+    {
+        WeaponManager weapons = _owner.actorManager.weaponManager;
+        var previous = new Dictionary<EquipSlotType, EquipmentData>(_equipped);
+        WeaponData oldLeft = weapons.GetWeaponData("L");
+        WeaponData oldRight = weapons.GetWeaponData("R");
+        return _storage.TryExchangeEquipment(-1, null, () =>
+        {
+            if (!weapons.TryRestoreWeapons(equipped[EquipSlotType.WeaponL], equipped[EquipSlotType.WeaponR], _factory))
+                return false;
+            foreach (var entry in equipped) _equipped[entry.Key] = entry.Value;
+            restoreContents();
+            return true;
+        }, () =>
+        {
+            foreach (var entry in equipped)
+            {
+                WeaponData oldWeapon = entry.Key == EquipSlotType.WeaponL ? oldLeft :
+                    entry.Key == EquipSlotType.WeaponR ? oldRight : null;
+                WeaponData newWeapon = entry.Key == EquipSlotType.WeaponL ? weapons.GetWeaponData("L") :
+                    entry.Key == EquipSlotType.WeaponR ? weapons.GetWeaponData("R") : null;
+                NotifyEquipment(entry.Key, previous[entry.Key], entry.Value, weapons, oldWeapon, newWeapon);
+            }
+        });
+    }
+
     /// <summary>初始化时检查玩家组件和绑定关系，并确认Animator存在；缺少任何一项就返回false。</summary>
     private bool HasBoundPlayer()
     {
@@ -196,7 +227,7 @@ public sealed class InventoryEquipment
             actor.stateManager.HP > 0 && !actor.stateManager.IsDie && !actor.directorManager.IsPlaying();
     }
 
-    /// <summary>检查装备编号不为空、maxStack为1、重量是有限非负数，并且CanEquipIn允许放到指定位置；有一项不满足就返回false。</summary>
+    /// <summary>初始化和玩家换装时检查装备编号不为空、maxStack为1、重量是有限非负数，并且CanEquipIn允许放到指定位置。</summary>
     private static bool ValidEquipment(EquipmentData item, EquipSlotType slot)
     {
         return item != null && !string.IsNullOrWhiteSpace(item.itemId) && item.maxStack == 1 &&

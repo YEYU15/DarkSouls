@@ -21,11 +21,11 @@ Unity执行StabPlayableBehaviour.OnBehaviourPause【沿用原奖励回调】
 ### 采集与恢复入口
 
 ```text
-后续保存协调入口【SAVE-5尚未接入】
+SaveGameManager.CaptureCurrentData【SaveNow、休息与死亡共用】
 → inventory.ChestSave.Capture(data)
   → 把全部已打开编号复制到data.openedChestIds
 
-后续继续游戏入口【SAVE-5尚未接入】
+SaveGameManager.LoadGame【加载场景并完成初始化、背包恢复后】
 → inventory.ChestSave.Restore(data)
   → 从data.openedChestIds恢复集合
   → 扫描已加载场景的OpenBox事件，按ChestSaveKey匹配
@@ -50,7 +50,7 @@ stabPlayableBehaviour.rewardChest = victim.GetComponentInChildren<EventCasterMan
 
 DirectorManager原本就会实例化OpenBox Timeline，所以赋值作用于本次播放的副本，不会把场景宝箱写回原Timeline资产。当前宝箱的Caster子物体只有一个OpenBox事件。
 
-再看[StabPlayableBehaviour.rewardChest](../../../Assets/StabPlayable/StabPlayableBehaviour.cs)和[StabPlayableClip.CreatePlayable](../../../Assets/StabPlayable/StabPlayableClip.cs)。rewardChest使用`[NonSerialized]`，不保存到模板资产，因此CreatePlayable显式把模板中的引用交给本次播放的行为：
+再看[StabPlayableBehaviour.rewardChest](../../../Assets/Scripts/Timeline/StabPlayable/StabPlayableBehaviour.cs)和[StabPlayableClip.CreatePlayable](../../../Assets/Scripts/Timeline/StabPlayable/StabPlayableClip.cs)。rewardChest使用`[NonSerialized]`，不保存到模板资产，因此CreatePlayable显式把模板中的引用交给本次播放的行为：
 
 ```csharp
 clone.rewardChest = template.rewardChest;
@@ -62,7 +62,7 @@ clone.rewardChest = template.rewardChest;
 
 调用关系：OnBehaviourPause中的AddItem成功 → SceneChestSave.RecordOpened → EventCasterManager.ChestSaveKey。
 
-看[StabPlayableBehaviour.OnBehaviourPause](../../../Assets/StabPlayable/StabPlayableBehaviour.cs)的原奖励分支。本批把AddItem返回值保存为added，只有数量大于0才记录宝箱：
+看[StabPlayableBehaviour.OnBehaviourPause](../../../Assets/Scripts/Timeline/StabPlayable/StabPlayableBehaviour.cs)的原奖励分支。本批把AddItem返回值保存为added，只有数量大于0才记录宝箱：
 
 ```csharp
 int added = actorManager.inventoryManager.AddItem(rewardItem, rewardCount);
@@ -80,17 +80,17 @@ Assets/UnityDefaults/Scenes/SampleScene.unity:treasure-box-01
 
 chestSaveId辨认某一个宝箱，itemId辨认奖励的物品种类。两个宝箱可以给相同原素瓶，但必须使用不同chestSaveId。编号为空的宝箱不参与存档。
 
-AddItem发送库存通知时，RecordOpened尚未执行。后续自动保存需要等本次奖励与宝箱记录全部完成后采集，不能在AddItem的库存通知里立即保存。
+AddItem发送库存通知时，RecordOpened尚未执行。现有自动保存在本次奖励与宝箱记录全部完成后采集，不能在AddItem的库存通知里立即保存。
 
 本批沿用现有OnBehaviourPause发奖规则，没有增加自然结束判定或改写Timeline的暂停、停止行为。此前奖励回调的运行验证范围仍按背包阶段记录处理。
 
 ## 3. Capture：复制宝箱编号
 
-调用关系：后续保存协调入口 → SceneChestSave.Capture。
+调用关系：SaveGameManager.CaptureCurrentData → SceneChestSave.Capture。
 
 看[SceneChestSave.Capture](../../../Assets/Scripts/Save/SceneChestSave.cs)。方法先清空data.openedChestIds，再复制整个集合；清空的是本次SaveData中的旧列表，不清空运行中的宝箱记录。
 
-后续保存协调入口会在同一次操作完成后，把库存奖励与宝箱状态采集到同一个SaveData：
+CaptureCurrentData在同一次操作完成后，把库存奖励与宝箱状态采集到同一个SaveData：
 
 ```csharp
 InventorySave.Capture(inventory, data);
@@ -98,11 +98,11 @@ inventory.PickupSave.Capture(data);
 inventory.ChestSave.Capture(data);
 ```
 
-这里是未来协调入口的调用示例，当前尚未接入正式保存流程。Capture不修改真实库存、不扫描场景、不发送事件、不写文件。
+这里展示现有CaptureCurrentData中的部分调用，完整方法还包含玩家及其他场景进度。Capture不修改真实库存、不扫描场景、不发送事件、不写文件。
 
 ## 4. Restore → RestoreOpenedChest：恢复外观与交互状态
 
-调用关系：后续继续游戏入口 → SceneChestSave.Restore → InteractiveObjectController.RestoreOpenedChest。
+调用关系：SaveGameManager.LoadGame → SceneChestSave.Restore → InteractiveObjectController.RestoreOpenedChest。
 
 看[SceneChestSave.Restore](../../../Assets/Scripts/Save/SceneChestSave.cs)。调用方先加载场景、完成玩家初始化与背包恢复；Restore再导入全部宝箱编号，扫描当前已加载场景的EventCasterManager，包含停用物体。
 
@@ -120,7 +120,7 @@ animator.Play("Base Layer.Open", 0, 1f);
 animator.Update(0f);
 ```
 
-现有[TreasureBox.controller](../../../Assets/Animator/TreasureBox.controller)的Open状态已经引用boxOpened动画。Play把Animator放到该状态末尾，Update(0f)立刻计算外观。这里没有调用DirectorManager，也没有运行奖励片段，因此不会重复触发AddItem。
+现有[TreasureBox.controller](../../../Assets/Art/Animator/TreasureBox.controller)的Open状态已经引用boxOpened动画。Play把Animator放到该状态末尾，Update(0f)立刻计算外观。这里没有调用DirectorManager，也没有运行奖励片段，因此不会重复触发AddItem。
 
 玩家之前获得的奖励由InventorySave恢复；SceneChestSave只恢复宝箱外观与能否交互。Restore不会自行加载场景，后续进入其他场景仍需由协调入口应用记录。
 
@@ -132,8 +132,8 @@ animator.Update(0f);
 
 ## 验证范围与下一步
 
-本批独立Unity引用编译与静态调用、场景配置、文档链接核对结果见[阶段任务](../开发/存档系统_阶段开发任务.md#save-4b交付记录)。没有新增或运行功能测试，没有进入Unity Play，没有读写实际存档。
+原批次交付记录及当前运行结果统一见[阶段任务](../开发/存档系统_阶段开发任务.md#当前进度)。原始编译记录不能代替后续Unity运行反馈。
 
-奖励入库后的记录已接入玩法，Capture与Restore的正式调用方仍在SAVE-5接入。当前还不能靠退出重进验证宝箱恢复；接入继续游戏后再验证已打开宝箱外观、无法重复交互，以及奖励数量不增加。
+奖励入库记录、Capture与Restore均已接入玩法及SaveGameManager。已开奖宝箱恢复外观并关闭交互，奖励物品由InventorySave恢复；实际运行范围统一见阶段任务。
 
-下一小批是SAVE-4c：玩家动态丢弃物的记录与恢复。
+相关学习：[SAVE-4c：玩家动态丢弃物的记录与恢复](存档系统_SAVE-4c_分节学习.md)。

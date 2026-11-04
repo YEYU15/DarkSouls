@@ -3,7 +3,7 @@
 ## 先看本批新增方法的调用关系
 
 ```text
-后续继续游戏入口【尚未接入】
+SaveGameManager.LoadGame【加载场景并完成初始化、背包恢复后】
 → InventorySave.TryRestore(inventory, data, catalog, out message)
   → ItemCatalog.Find【已有】：把编号找到的物品定义用于库存和装备记录
   → TryResolveBindings：分别转换主栏和随身包
@@ -23,11 +23,11 @@
 
 本批的方法都是普通调用，不是Unity自动执行的回调。TryExchangeEquipment接收到匿名方法时还没有执行它；只有代码走到commitEquipment()和notifyEquipment?.Invoke()时，才分别执行上图中的两个匿名方法。
 
-事件的Invoke执行此前登记的监听方法。恢复流程不重新登记事件；HUD和背包面板沿用原来的订阅。正式继续游戏入口还没接入，启动或退出Play不会自动执行TryRestore。
+事件的Invoke执行此前登记的监听方法。恢复流程不重新登记事件；HUD和背包面板沿用原来的订阅。现有LoadGame在场景加载、初始化完成后调用TryRestore，继续游戏、休息与死亡重载共用这条恢复流程。
 
 ## 1. TryRestore → Find：先转换文件记录
 
-从[InventorySave.TryRestore](../../../Assets/Scripts/Save/InventorySave.cs)开始读。调用方传入已由SaveFile.TryLoad成功读取的SaveData、玩家InventoryManager和ItemCatalog；玩家装备需要先完成原有初始化。
+从[InventorySave.TryRestore](../../../Assets/Scripts/Save/InventorySave.cs)开始读。调用方传入从文件成功读取或休息、死亡时完整采集的SaveData、玩家InventoryManager和ItemCatalog；玩家装备需要先完成原有初始化。
 
 TryRestore先创建临时库存列表，逐格用itemId查找物品。找到后就创建新的InventorySlot，按存档原样复制数量和locked；不调用AddItem，不合并、不重排。数量和锁定顺序由正常库存操作保证，读档不重新检查。
 
@@ -81,7 +81,7 @@ TryRestore先创建临时库存列表，逐格用itemId查找物品。找到后�
 
 按TryRestore → TryResolveBindings → TryRestoreContents → InventoryEquipment.TryRestore → TryRestoreWeapons阅读，然后回到管理器匿名方法和RestoreSlots。重点分清“把方法传进去”和“实际调用这个方法”。
 
-这些入口只恢复背包，不恢复人物位置、生命或地面掉落。后续继续游戏协调脚本需要负责读取、恢复时机与是否允许自动保存；本批没有接按钮、启动回调或退出回调，不需要挂组件或改Inspector。
+这些入口只恢复背包，不恢复人物位置、生命或地面掉落。SaveGameManager负责读取、恢复时机及普通自动保存许可；本文方法只负责背包恢复，不需要另外挂组件或配置按钮。
 
 物品编号找不到或模型准备失败会保留原背包；提交后的程序异常、监听方法异常不自动回滚，沿用现有换装约定。这里没有把运行时异常全部转成成功或继续写档。
 
@@ -89,4 +89,4 @@ TryRestore先创建临时库存列表，逐格用itemId查找物品。找到后�
 
 独立Unity引用编译通过；静态核对编号转换、缺失物品返回、两只手准备和失败清理、数据替换与事件执行顺序，以及文档调用关系。按用户要求删除了读档对正常库存和绑定规则的重复检查。
 
-没有新增或运行功能测试，没有进入Unity Play，没有读写实际存档。模型恢复、界面刷新和完整存读档往返仍待运行验证；本批不要求用户测试按键，因为正式调用方尚未接入。
+原批次交付记录及当前运行结果统一见[阶段任务](../开发/存档系统_阶段开发任务.md#当前进度)。原始编译记录不能代替后续Unity运行反馈。

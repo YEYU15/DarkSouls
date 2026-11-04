@@ -18,9 +18,9 @@ SaveFile是静态普通类，提供TrySave与TryLoad；两个入口共用TryRead
 
 TrySave先检查传入的基本结构，再读取旧正式档判断能否用作备份。写临时文件后Flush(true)并关闭，正式档存在时File.Replace，不存在时File.Move。旧正式档格式正常才替换备份，损坏时保留已有备份。失败返回false与说明，不通过删除正式档再复制降级；遗留临时文件下次保存覆盖。
 
-TryLoad先尝试正式档，再尝试备份，返回普通SaveData；使用备份时成功结果仍带提示，全部失败时data为null。未知版本停止读取或保存，不退回旧备份后覆盖其他版本。TryRead用FromJsonOverwrite写入预先清空必要字段的SaveData，识别缺版本或缺主要记录的文件。ValidateData仅检查版本、根记录与两栏长度；恢复入口保留找不到物品编号和模型准备失败的处理，不复查正常玩法已经保证的数量、顺序、装备资格或绑定类型。
+TryLoad先尝试正式档，再尝试备份，返回普通SaveData；使用备份时成功结果仍带提示，全部失败时data为null。未知版本停止读取或保存，不退回旧备份后覆盖其他版本。TryRead用FromJsonOverwrite写入预先清空必要字段的SaveData，识别缺版本或缺主要记录的文件。ValidateData检查版本、根记录、玩家场景路径非空与两栏长度；默认未采集的空记录不可读写，正式档此项失败会尝试备份；恢复入口保留找不到物品编号和模型准备失败的处理，不复查正常玩法已经保证的数量、顺序、装备资格或绑定类型。
 
-当前顺序同步执行，没有正式游戏调用方、线程或事件总线。自动保存接入之前不读取或写入实际进度；保存频率在SAVE-5确定。异步保存已列入[开发路线图的性能优化章节](../../项目/后续开发路线图.md#32-系统性优化项)，先测量采集、JSON转换与磁盘写入耗时，确认造成明显卡顿后再实施，不作为SAVE-5默认实现。
+文件操作同步执行，SaveGameManager.LoadGame调用TryLoad，SaveNow调用TrySave；位置默认每30秒保存，可在Inspector调整，物品操作与正常退出也会保存。没有线程或事件总线。异步保存已列入[开发路线图的性能优化章节](../../项目/后续开发路线图.md#32-系统性优化项)，先测量采集、JSON转换与磁盘写入耗时，确认造成明显卡顿后再实施，不作为SAVE-5默认实现。
 
 不存在的必要物品定义明确报错，禁止静默删物品后自动覆盖文件。第一版只支持版本1，不提前编写没有旧格式可迁移的版本转换。按用户要求以项目正常生成的存档为恢复前提，不为手动改写的数量或位置逐项增加异常分支。
 
@@ -28,7 +28,7 @@ TryLoad先尝试正式档，再尝试备份，返回普通SaveData；使用备�
 
 SAVE-3a新增静态普通类InventorySave，Capture(inventory, data)复用InventoryManager已有快照与查询，把当前结果写入调用方传入的SaveData。按真实下标逐格复制库存编号、数量、锁定状态；遍历EquipSlotType记录全部七个位置，空装备写空编号；两栏按原位置复制绑定编号，空绑定写空编号，数量为0的绑定仍保留。不读取ItemCatalog、不修改真实库存、不发送事件、不调用文件读写。再次采集前清空旧库存和装备记录，其他SaveData字段保持原值。
 
-Capture使用正常创建的SaveData（主栏五格、随身包六格）；保存协调脚本负责在装备初始化完成、当前物品操作结束后调用，当前尚未接入正式调用方。读取文件后需要的业务检查留在恢复入口，不在采集方法中重复检查内部查询结果。
+Capture使用正常创建的SaveData（主栏五格、随身包六格）；SaveGameManager.SaveNow在装备初始化完成、当前物品操作结束后调用。读取文件后需要的业务检查留在恢复入口，不在采集方法中重复检查内部查询结果。
 
 SAVE-3b新增InventorySave.TryRestore(inventory, data, catalog, out message)。调用方先取得SaveFile.TryLoad成功返回的数据，再在玩家初始装备准备完成后恢复。文件类已经检查主要字段和两栏长度，恢复入口把物品编号转换成定义，编号找不到时明确失败，不动玩家数据、不改文件。数量、锁定顺序、七个装备位置和快捷绑定类型沿用正常玩法操作及Capture产生的结果，按用户要求不在读档重复检查；也不重复检查调用方负责的装备初始化时机。先转换成临时列表、字典和数组，再提交恢复。
 
@@ -36,7 +36,7 @@ InventoryManager.TryRestoreContents调用InventoryEquipment.TryRestore。装备�
 
 模型准备成功后覆盖七个装备记录，再执行管理器传入的恢复方法：复制两栏数组、选择主栏第一个非空绑定（没有绑定时为0），InventoryStorage.RestoreSlots直接替换全部库存格并执行一次库存通知。不能调用AddItem或TryEquip恢复，否则会受到背包开合限制、合并与重排，甚至把初始装备再次放进库存。之后执行当前主栏选择通知和七个位置原有的装备通知；所有通知都在模型、装备、绑定和库存改好后发生，HUD复用库存通知刷新两栏。
 
-ValidEquipment保持private static，仅由装备辅助类在初始化和玩家换装时检查资格，读档不调用。恢复入口按正常生成的存档执行，不为手动改写的库存或装备记录逐项提供错误处理；SaveFile的文件读取、JSON解析、版本及主要字段检查保留。正式继续游戏与自动保存调用方尚未接入，不在恢复方法中读写文件。提交后的程序异常或监听方法异常不做自动回滚，沿用现有换装约定；不能把模型准备失败时保留旧装备理解为任意异常都能恢复原状。
+ValidEquipment保持private static，仅由装备辅助类在初始化和玩家换装时检查资格，读档不调用。恢复入口按正常生成的存档执行，不为手动改写的库存或装备记录逐项提供错误处理；SaveFile的文件读取、JSON解析、版本及主要字段检查保留。正式继续与自动保存均由SaveGameManager协调，不在恢复方法中读写文件。提交后的程序异常或监听方法异常不做自动回滚，沿用现有换装约定；不能把模型准备失败时保留旧装备理解为任意异常都能恢复原状。
 
 ## 场景拾取物：SAVE-4a
 
@@ -44,9 +44,9 @@ EventCasterManager新增pickupSaveId与PickupSaveKey。预放置的Pickup在场�
 
 InventoryManager.PickupSave持有一个普通ScenePickupSave，每个玩家分别保存HashSet<string>。ActorManager.DoAction只在库存AddItem成功后调用RecordCollected，再沿原流程关闭交互、移出重叠列表、隐藏物体。编号为空表示动态丢弃物，不记录到场景拾取集合；不增加重复编号检查、对象注册表或新的事件。
 
-后续保存协调脚本在完整拾取结束后调用PickupSave.Capture，替换SaveData.collectedPickupIds；集合保留其他场景历史，不按当前场景扫描结果重新生成。继续游戏入口在目标场景刚加载且背包恢复成功后调用PickupSave.Restore，读取集合并扫描已加载场景的EventCasterManager，只隐藏编号已记录的Pickup，不重新发放库存物品，也不主动显示原本停用的物体。进入其他场景后同样需要由协调入口应用记录；当前没有增加场景切换框架。
+SaveGameManager.SaveNow在完整拾取结束后调用PickupSave.Capture，替换SaveData.collectedPickupIds；集合保留其他场景历史，不按当前场景扫描结果重新生成。继续游戏入口在目标场景刚加载且背包恢复成功后调用PickupSave.Restore，读取集合并扫描已加载场景的EventCasterManager，只隐藏编号已记录的Pickup，不重新发放库存物品，也不主动显示原本停用的物体。进入其他场景后同样需要由协调入口应用记录；当前没有增加场景切换框架。
 
-RecordCollected已接正常拾取流程；Capture与Restore的正式保存、继续游戏调用方仍留在SAVE-5。这个批次不读写文件，不表示跨退出恢复已经可用。
+RecordCollected已接正常拾取流程，Restore由SaveGameManager.LoadGame调用，Capture由SaveNow在完整操作返回后调用。辅助类本身不读写文件。
 
 ## 宝箱状态：SAVE-4b
 
@@ -54,9 +54,11 @@ EventCasterManager新增chestSaveId与ChestSaveKey，宝箱OpenBox事件在场�
 
 InventoryManager.ChestSave持有普通SceneChestSave，使用HashSet保存全部已打开编号。DirectorManager在OpenBox的交互物体重载中，把当前宝箱事件写入本次Timeline副本的奖励行为模板；rewardChest不序列化，StabPlayableClip.CreatePlayable显式传给运行时行为。OnBehaviourPause沿用原发奖规则与_rewarded，AddItem返回数量大于0后调用RecordOpened；不在开箱开始或Box Script较早结束时记录，不增加重复配置检查。
 
-ChestSave.Capture替换SaveData.openedChestIds，保留其他场景历史；Restore在目标场景加载、初始化和背包恢复完成后扫描OpenBox事件，按记录关闭Active，并调用InteractiveObjectController.RestoreOpenedChest。后者直接显示现有Animator的Base Layer.Open状态末尾并Update(0f)，不重播Timeline、不发奖、不增加动画资源。未记录宝箱保持场景原样。正式采集与继续游戏调用仍在SAVE-5接入，本批没有文件写入或退出恢复流程。
+ChestSave.Capture替换SaveData.openedChestIds，保留其他场景历史；Restore在目标场景加载、初始化和背包恢复完成后扫描OpenBox事件，按记录关闭Active，并调用InteractiveObjectController.RestoreOpenedChest。后者直接显示现有Animator的Base Layer.Open状态末尾并Update(0f)，不重播Timeline、不发奖、不增加动画资源。未记录宝箱保持场景原样。Restore由SaveGameManager.LoadGame调用，Capture由SaveNow调用；辅助类本身不读写文件。
 
 ## 动态丢弃物：SAVE-4c
+
+拉杆状态另见本文末尾的补充方案，拉杆不走物品入库或宝箱奖励流程。
 
 InventoryManager.DropSave持有普通DroppedItemSave，用List保存所有场景尚未拾回的DroppedItemSaveData。CreateDroppedPickup沿原Ground层探测生成物体，归属玩家所在场景、写好物品和数量后调用RecordDropped，再由原库存辅助类扣量。RecordDropped使用Guid.NewGuid生成dropId，记录实际场景路径、itemId、数量、位置与旋转；同种物品多次丢弃各有独立记录，不合并、不引用库存下标。
 
@@ -64,21 +66,81 @@ EventCasterManager新增不序列化的dropId运行字段，不在Inspector或�
 
 Capture替换SaveData.droppedItems，保留所有场景尚未拾回的记录。当前Pickup没有移动或物理散落，保存生成位置，不新增对象注册表或每帧位置追踪；以后增加物理散落后再更新采集位置。
 
-TryRestore(inventory, data, catalog, out message)由后续继续游戏入口在目标场景刚加载、玩家初始化与背包恢复成功后调用一次。先找齐全部itemId，未知编号返回false且不改记录或生成物体；全部找到后替换完整运行列表，仅生成玩家当前场景的记录。复用已配置Pickup预制体，直接使用存档位置、旋转、数量与原dropId，不找地面、不调用RecordDropped或AddItem。其他场景记录继续保留；不在同一场景重复调用，不增加场景切换框架或任意异常回滚。正式存读档调用仍在SAVE-5接入，本批不写文件。
+TryRestore(inventory, data, catalog, out message)由SaveGameManager在目标场景刚加载、玩家初始化与背包恢复成功后调用一次。先找齐全部itemId，未知编号返回false且不改记录或生成物体；全部找到后替换完整运行列表，仅生成玩家当前场景的记录。复用已配置Pickup预制体，直接使用存档位置、旋转、数量与原dropId，不找地面、不调用RecordDropped或AddItem。其他场景记录继续保留；不在同一场景重复调用，不增加场景切换框架或任意异常回滚。Capture由SaveGameManager.SaveNow调用。
 
-## 自动保存（后续批次）
+## 玩家状态：SAVE-5a
 
-保存协调脚本在一次玩法操作结束后采集一致状态，再调用文件类；位置定期保存和正常退出另有入口。初始化完成前、读档期间及一项操作尚未结束时不保存。接入点以操作完成为准，不能简单把文件写入挂在每个库存事件上。
+新增静态普通类PlayerSave，只有Capture(player, data)与Restore(player, data)两个入口，player为玩家根物体的ActorManager。Capture读取gameObject.scene.path、根物体世界位置、PlayerModel世界旋转和StateManager.HP，只更新data.player，不保存速度、动画、MaxHP或输入状态。
+
+SaveGameManager先按scenePath加载场景，等玩家初始化完成、StateManager.Start执行完并且背包恢复成功后调用Restore。StateManager.Start会把HP设为MaxHP，因此恢复必须安排在它之后。Restore设置根物体Rigidbody.position并清零linearVelocity、angularVelocity，再直接恢复PlayerModel旋转与HP；不加载场景、不恢复战斗或死亡过程，不重复检查调用方负责的初始化顺序。方法面向刚加载的场景，不用于战斗中反复恢复。
+
+PlayerSave不改角色控制器，也不挂组件。Restore由SaveGameManager.LoadGame接继续游戏，Capture由SaveNow接自动保存；检查点休息由SAVE-6a接入，死亡恢复由SAVE-6b复用同一加载和恢复流程。
+
+## 检查点休息：SAVE-6a
+
+复用EventCasterManager，增加checkpointSpawnPoint引用，EventName为Checkpoint。InteractionManager在原目标选择中识别此事件，优先级为处决、开箱、拉杆、检查点、拾取；同类检查点沿列表顺序，原各类事件之间的相对顺序与最近拾取规则保持。ActorManager.DoAction新增Checkpoint分支，把该引用传给SaveGameManager.RestAtCheckpoint，不经过Timeline、不关闭Active，允许重复休息。
+
+RestAtCheckpoint复用CanSave限制正常休息，把spawnPoint场景路径、世界位置和旋转写入CurrentData.checkpoint并恢复满血。SAVE-6b按用户补充改为CaptureCurrentData后启动ReloadCurrentGame(false)，重载当前场景刷新敌人，恢复玩家休息时实际站立位置与物品进度；成功后请求原自动保存。SaveNow保留检查点，普通位置保存不会重写复活位置；没有新增存档字段、编号目录、辅助类或事件。
+
+SampleScene新增独立Checkpoint_Test，位于玩家原始出生点旁（-20.92, 0, 10.82）。根物体使用Caster层的BoxCollider触发器与Checkpoint事件，子物体CheckpointMarker复用已有方块网格和材质，RespawnPoint为空物体，位置（-19.42, 0, 10.82），朝向为世界正Z方向。触发器与视觉标记分开，标记不参与物理阻挡；已有玩家、敌人、导航和地面对象保持原样。
+
+S6a最初只记录检查点和回血；当前死亡复活与休息刷新敌人已由SAVE-6b接入，原素瓶补充仍未加入。
+
+## 死亡复活与休息刷新敌人：SAVE-6b
+
+ActorManager.Die保持原死亡逻辑，最后只对Player调用SaveGameManager.Respawn；敌人死亡不触发玩家恢复。Respawn先通过CaptureCurrentData采集本次真实进度，再把player记录改为最近检查点的场景、位置、朝向和满血；没有检查点则使用OnSceneLoaded在恢复退出位置之前记录的_sceneSpawnPoint。
+
+CaptureCurrentData提取原SaveNow中的五类采集，不写文件，供普通保存、休息和死亡共用。ReloadCurrentGame保留_reloadData并禁止普通自动采集；该字段使用[SerializeReference, HideInInspector]保留null和运行数据，防止热重载把空引用恢复成默认记录。ReloadCurrentGame在死亡时等待3秒，休息时直接暂停并显示原加载菜单，然后yield return LoadGame(_reloadData)。LoadGame新增可选SaveData参数：无参数读文件，有参数直接恢复当次进度；原场景加载、初始化和恢复顺序不变。新场景中的敌人自然重新创建，不修改EnemyController。
+
+恢复成功后EnterGame清除_reloadData，RequestSave交给原保存协程写文件，沿用保存提示和失败处理。恢复失败按钮仍用_reloadData重新加载，不读旧文件回退。OnApplicationQuit在等待或加载期间直接写完整_reloadData，不采集尸体或半恢复场景；正常继续失败时没有_reloadData，仍不覆盖文件。没有新增存档格式、复活管理组件、敌人重生接口或原素瓶补充规则。
+
+## 继续游戏：SAVE-5b
+
+SaveGameManager是新增的MonoBehaviour，挂在SampleScene的独立根物体，持有ItemCatalog、继续界面、提示文字与按钮引用。Awake登记唯一实例并DontDestroyOnLoad保留整个对象，暂停时间、显示鼠标，登记sceneLoaded与按钮onClick；新场景中的重复对象在Awake删除。原GameManager、玩家与敌人仍随场景重建。
+
+sceneLoaded在场景Awake之后、Start之前执行。OnSceneLoaded取得新GameManager关联的玩家，保存原inputEnabled并关闭普通输入，复用ResetGameplayForInventory清理输入与位移。角色组件保持启用，避免破坏现有初始装备登记。Start协程等一帧，让原初始化完成：没有正式档及备份就创建CurrentData并EnterGame；存在任一文件则显示继续按钮并选中它。
+
+按钮调用ContinueGame，再启动LoadGame协程。先TryLoad并保存备份提示；检查场景可加载后LoadSceneAsync以Single模式重载存档场景，再等一帧让StateManager.Start与GameManager.Start完成。初始装备登记失败明确停止，不无限等待。之后依次调用InventorySave.TryRestore、PlayerSave.Restore、PickupSave.Restore、ChestSave.Restore、RestoreActivatedLevers与DropSave.TryRestore。
+
+全部恢复成功后CurrentData保留原SaveData，自动保存继续更新它并保留检查点记录。正式档恢复成功直接EnterGame；使用备份则保持暂停，显示message，玩家确认后只调用EnterGame。EnterGame清除菜单期间的输入与选中对象，恢复原inputEnabled、时间缩放和鼠标，最后设置_hasEnteredGame。CanSave还要求初始装备登记成功且HP大于0。
+
+明确失败时ShowLoadFailure显示原因并允许重试，世界和普通输入继续暂停，CanSave保持false。后续步骤失败可能已有部分状态应用，不承诺整个场景回滚；普通继续重试重新读文件；休息或死亡失败时保留_reloadData，重试同一份进度并重载全新场景，避免重复生成掉落物。LoadGame不直接写文件；正常保存受CanSave限制。休息或死亡过程中退出只写预先完整采集的_reloadData，不采集失败过程中的临时场景。
+
+界面使用现有UGUI、EventSystem与NotoSansSC SDF中文字体，按钮兼容鼠标点击和手柄Submit。没有增加标题场景、手动保存界面或跨关卡框架。
+
+## 自动保存：SAVE-5c
+
+OnSceneLoaded登记OnInventoryChanged到RequestSave、OnQuickbarChanged到HandleBindingChanged。库存事件只登记_saveRequested，绑定回调也转交RequestSave；拾取和宝箱的库存通知早于地面记录更新，不能在事件中直接采集写文件。换装与卸下已有库存通知，不再重复监听装备事件。
+
+LateUpdate在收到请求或位置保存到期时启动SaveAfterFrame，先显示提示并yield return null，下一帧确认CanSave后调用SaveNow。SaveNow通过CaptureCurrentData同步依次采集玩家、库存装备绑定、预放置拾取、宝箱、动态丢弃物到CurrentData，再调用TrySave；RestAtCheckpoint写入的检查点记录保持原值。同批多个通知共用一次采集，等待期间完成的修改一并包含。
+
+首次新游戏进入后请求一次保存。位置间隔默认30秒，以Time.unscaledTime计时；世界暂停时不单独定期写入，但背包里的实际物品操作仍保存。每次尝试后重设下一次时间，文件失败等待下次操作或间隔，不每帧重试。正常退出与停止Play的OnApplicationQuit通常直接SaveNow；休息或死亡重载期间直接TrySave(_reloadData)，不等待下一帧；强制终止只能恢复最后成功写入的记录。
+
+CanSave要求已经进入游戏、装备初始化成功且HP大于0，初始化、读档、恢复失败、备份确认期间均禁止保存。死亡复活单独准备满血复活记录，不使用普通自动保存采集零血玩家。UnsubscribeInventory在更换玩家或销毁协调组件时取消旧背包监听。
 
 ## 存读档反馈：随SAVE-5接入
 
-保存协调入口在开始写入时显示“正在保存”，TrySave成功后结束提示；返回false时展示message，不显示保存成功。TryLoad返回true且message非空时，展示使用备份的提示；读取或后续恢复失败时展示原因并停止继续恢复和覆盖文件。没有存档按正常新游戏处理，不当作损坏提示。
+SaveAfterFrame先显示“正在保存……”，等待一帧给界面绘制机会，再同步写入；TrySave成功后保留提示0.75秒，由LateUpdate清除。返回false时显示message并写Console，提示保持到下次尝试，不显示成功。正常退出的错误也记Console，但退出时不能保证界面仍能绘制。TryLoad返回true且message非空时，展示使用备份的提示；读取或后续恢复失败时展示原因并停止继续恢复和覆盖文件。没有存档按正常新游戏处理，不当作损坏提示。
+
+ContinueGameCanvas保持启用，原继续界面放进ContinueMenu子组；进入游戏只隐藏该子组。独立SaveStatus显示右上角提示，不接收鼠标射线。
 
 文件类继续只返回结果和说明，不直接操作界面；反馈由正式存读档调用方展示。优先使用当前UI组件完成提示，不引入额外消息框架。第一版同步执行，异步写入在性能优化阶段按测量结果决定。
 
 ## 并行开发职责
 
-- 本会话：Save目录、ItemCatalog资产、存档文档；后续负责InventoryManager、InventoryStorage、InventoryEquipment的存档采集与恢复。
+- 本会话：Save目录、ItemCatalog资产、存档文档；已接入InventoryManager、InventoryStorage、InventoryEquipment的存档采集与恢复。
 - 敌人AI会话：PlayerController、EnemyController、ActorController及敌人行为，存档先不修改它们。
-- GameManager、ActorManager、EventCasterManager、场景与死亡回调有交叉，进入集成批次前再核对当时最新代码。没有用户授权，不主动向另一个对话发送消息。
-- 存档文件读写、数据恢复与自动保存分批实现；场景进度完成前不宣称继续游戏功能可用。
+- GameManager、ActorManager、EventCasterManager、场景与死亡回调有交叉，后续修改前核对当时最新代码，保留其他会话的改动。没有用户授权，不主动向另一个对话发送消息。
+- 存档文件读写、数据恢复与自动保存分批实现；当前已完成集成，具体实现与验证状态以存档阶段任务为准。
+
+## 拉杆存档补充
+
+EventCasterManager增加leverSaveId与LeverSaveKey，沿用场景路径加固定编号的方式。SampleScene唯一的LeverUp事件配置lever-01；复制拉杆时填写不同编号。
+
+DirectorManager在交互物体版LeverUp的Player Script模板中写入activatedLever，StabPlayableClip.CreatePlayable显式传给本次行为。StabPlayableBehaviour.OnBehaviourPause只在片段时间达到末尾后调用SaveGameManager.RecordActivatedLever；提前停止不记录，比较允许Timeline时间刻度的微小舍入差异。原ActorManager拉杆朝向、对齐、Active与Timeline流程保持原样。
+
+RecordActivatedLever把完整编号直接加入CurrentData.activatedLeverIds，重复回调不重复添加，并调用已有RequestSave。拉杆不改变库存，必须主动请求；后续SaveNow保留这个列表，采集玩家与物品后一起TrySave，不新增进度辅助类或事件。
+
+LoadGame在宝箱恢复后调用RestoreActivatedLevers：只关闭编号已记录的LeverUp交互，并调用InteractiveObjectController.RestoreActivatedLever。拉杆沿用TreasureBox状态机，Open状态通过Lever.overrideController替换为LeverOff；直接Play到末尾并Update(0)，不重播Timeline。当前没有拉杆控制门、电梯等关联物体的业务，本批只保存现有拉杆状态。
+
+activatedLeverIds保留默认空列表，SaveFile.FromJsonOverwrite不预先清空这个新增字段，因此旧版本1文件缺字段时仍能读取。旧档没有保存过的拉杆状态无法推断，需要重新操作一次；无需删除旧档或增加版本迁移框架。

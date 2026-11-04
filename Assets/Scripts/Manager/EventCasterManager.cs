@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public class EventCasterManager : MonoBehaviour
 {
-    /// <summary>交互事件的名称，角色管理器据此选择StabFront、OpenBox、LeverUp或Pickup流程。</summary>
+    /// <summary>交互事件的名称，角色管理器据此选择StabFront、OpenBox、LeverUp、Checkpoint或Pickup流程。</summary>
     public string EventName;
     /// <summary>这个交互事件是否允许执行；交互流程可以关闭它以阻止重复触发。</summary>
     public bool Active = true;
@@ -30,6 +30,16 @@ public class EventCasterManager : MonoBehaviour
     public string chestSaveId = string.Empty;
     /// <summary>把场景路径和宝箱固定编号组成存档编号；编号为空时不保存这个宝箱的打开状态。</summary>
     public string ChestSaveKey => string.IsNullOrEmpty(chestSaveId) ? string.Empty : gameObject.scene.path + ":" + chestSaveId;
+
+    /// <summary>场景拉杆的固定编号，在LeverUp事件的场景实例填写，同一场景内各拉杆不同。</summary>
+    [Header("场景拉杆存档")]
+    public string leverSaveId = string.Empty;
+    /// <summary>把场景路径和拉杆固定编号组成存档编号；编号为空时不保存这个拉杆的状态。</summary>
+    public string LeverSaveKey => string.IsNullOrEmpty(leverSaveId) ? string.Empty : gameObject.scene.path + ":" + leverSaveId;
+
+    /// <summary>Checkpoint交互记录的复活位置与朝向；在场景中绑定专用的空物体，休息时不把玩家当前位置当作固定复活点。</summary>
+    [Header("检查点休息")]
+    public Transform checkpointSpawnPoint;
 
     /// <summary>玩家这一次丢弃物品的编号，由丢弃流程生成、读档时恢复；预放置拾取物保持为空，不在Inspector或预制体中配置。</summary>
     [System.NonSerialized]

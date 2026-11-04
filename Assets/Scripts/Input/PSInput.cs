@@ -17,9 +17,9 @@ public class PSInput : PlayerInputInterface
     public string AxisDPadY = "PSDPadVertical";
     /// <summary>方框键在旧Input Manager中的按钮名，当前用于请求使用主栏道具。</summary>
     public string Square = "Square";
-    /// <summary>叉号键的按钮名，当前由按键状态机区分翻滚、奔跑和跳跃。</summary>
+    /// <summary>叉号键的按钮名，当前按下时独立请求跳跃。</summary>
     public string Cross = "Cross";
-    /// <summary>圆圈键的按钮名；游戏暂停时请求返回背包上一层，普通状态下不请求关闭背包。</summary>
+    /// <summary>圆圈键的按钮名；普通状态短按闪避、长按快跑，背包内只取消菜单或选择，不关闭背包。</summary>
     public string Circle = "Circle";
     /// <summary>三角键的按钮名，用于短按交互、长按随身包及与R1组合请求双手持。</summary>
     public string Triangle = "Triangle";
@@ -41,7 +41,7 @@ public class PSInput : PlayerInputInterface
     public KeyCode InventoryToggleKey = KeyCode.JoystickButton9;
 
 
-    /// <summary>Cross按钮的状态机，用于区分短按、长按和连续按压。</summary>
+    /// <summary>Circle按钮的状态机，用于区分短按闪避与长按快跑。</summary>
     public ButtonClass buttonClassRun = new ButtonClass();
     /// <summary>R3按钮的状态机，用于产生锁定按下和长按请求。</summary>
     public ButtonClass buttonClassLockOn = new ButtonClass();
@@ -89,6 +89,8 @@ public class PSInput : PlayerInputInterface
         targetDirectionForward = Input.GetAxis(AxisY);
         targetDirectionRight = Input.GetAxis(AxisX);
 
+        HasMovementInput = targetDirectionForward * targetDirectionForward + targetDirectionRight * targetDirectionRight > 0.01f;
+
         // 2. 检查输入是否被禁用
         if (!inputEnabled)
         {
@@ -102,20 +104,8 @@ public class PSInput : PlayerInputInterface
 
         CalculateDirectionMagVec();
 
-        buttonClassRun.Tick(Input.GetButton(Cross));
-        // 判断是否成功触发“双击”（在第一次松开的缓冲时间内，再次按下了按键）
-        // print(buttonClassRun.IsExtending && buttonClassRun.OnPressed);
-
-        // run = Input.GetButton(Cross);
-        // 按一会才会开始跑, 另外保留惯性, 避免松手马上就停止跑步, 参考图为按键波形图中 IsPressing + IsDelaying延迟后的部分 + IsExtending
-        // 后半段的判断条件是避免短按松手后角色会跑一会 IsExtending = 0.15s
-        run = (buttonClassRun.IsPressing && !buttonClassRun.IsDelaying) || (run && buttonClassRun.IsExtending);
-        // 按两次 run 就跳跃(黑魂操作逻辑)
-        jump = buttonClassRun.OnPressed && buttonClassRun.IsExtending;
-        // 短按 run 为翻滚
-        roll = buttonClassRun.OnReleased && buttonClassRun.IsDelaying;
-        // 这里得注释掉, 不然会影响跳跃的逻辑
-        // jump = Input.GetButtonDown(Circle);
+        ReadDodgeButton(buttonClassRun, Input.GetButton(Circle));
+        jump = Input.GetButtonDown(Cross);
 
         RT = Input.GetButton(R2);
         LB = Input.GetButtonDown(L1);
@@ -139,8 +129,9 @@ public class PSInput : PlayerInputInterface
         // 手柄输入源在Options新按下时设置InventoryOpenRequested；该请求仍用于背包开合，不是只打开。
         InventoryOpenRequested = Input.GetKeyDown(InventoryToggleKey);
 
-        // 打开背包会暂停游戏；圆圈键只在暂停期间发送返回请求，沿已有入口先取消窗口，再关闭背包。
-        InventoryCloseRequested = InventoryRequestsCapturedWhilePaused && Input.GetButtonDown(Circle);
+        // Options负责开合背包；Circle只取消背包内的操作，没有子菜单时不做任何事。
+        InventoryCloseRequested = false;
+        InventoryCancelRequested = InventoryRequestsCapturedWhilePaused && Input.GetButtonDown(Circle);
 
         // 将“切换背包”请求直接映射为统一的 InventoryToggleRequest。
         // 上层只需要读取 InventoryToggleRequest 即可知道本帧是否有背包开关操作，无需关心具体来源。
@@ -244,6 +235,7 @@ public class PSInput : PlayerInputInterface
     private void OnDisable()
     {
         SuppressInteractionUntilRelease();
-        InventoryToggleRequest = InventoryOpenRequested = InventoryCloseRequested = false;
+        SuppressLocomotionUntilRelease();
+        InventoryToggleRequest = InventoryOpenRequested = InventoryCloseRequested = InventoryCancelRequested = false;
     }
 }

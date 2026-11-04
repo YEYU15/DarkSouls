@@ -139,6 +139,7 @@ public static class SaveFile
             // 若文件不存在、无法访问或 JSON 格式非法，可能抛出 IOException、
             // UnauthorizedAccessException 或 ArgumentException，由下方 catch 处理。
             JsonUtility.FromJsonOverwrite(File.ReadAllText(path, Encoding.UTF8), loaded);
+            // activatedLeverIds是后来新增的可选记录，未预先清空；旧版本1存档没有这个字段时沿用空列表。
             // 当前只支持版本1；0表示文件缺少版本，稍后由ValidateData作为格式错误处理，允许尝试备份。
             // 其他版本视为不支持的格式，抛出 NotSupportedException。
             // 该异常不会被本方法的 catch 过滤器捕获，会向上传播给调用方（如 TrySave），
@@ -164,7 +165,7 @@ public static class SaveFile
         }
     }
 
-    /// <summary>TrySave与TryRead共用的文件格式检查；检查版本、主要记录及两栏长度，不检查物品定义、堆叠或装备资格。</summary>
+    /// <summary>TrySave与TryRead共用的文件格式检查；检查版本、主要记录、玩家场景路径及两栏长度，不检查物品定义、堆叠或装备资格。</summary>
     private static bool ValidateData(SaveData data, out string message)
     {
         if (data == null || data.version != 1)
@@ -178,6 +179,13 @@ public static class SaveFile
             data.openedChestIds == null || data.droppedItems == null)
         {
             message = "存档缺少必要记录，或主栏、随身包的格数不正确。";
+            return false;
+        }
+        // 默认new SaveData也有完整字段，但还没有采集玩家场景，不能作为可恢复的存档。
+        // 读取时拒绝这种空记录，让TryLoad尝试备份；写入时也拒绝，避免覆盖已有进度。
+        if (string.IsNullOrEmpty(data.player.scenePath))
+        {
+            message = "存档没有记录玩家所在场景。";
             return false;
         }
         message = string.Empty;

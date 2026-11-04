@@ -4,6 +4,30 @@ using UnityEngine.Serialization;
 /// <summary>键盘、手柄和玩家输入代理共用的视角、锁定、交互、背包输入与平滑缓存；敌人不继承此类。</summary>
 public abstract class PlayerInputInterface : UserInputInterface
 {
+    /// <summary>当前设备是否有未经平滑的移动输入，供闪避选择翻滚或后跳。</summary>
+    public bool HasMovementInput { get; protected set; }
+    /// <summary>输入恢复后是否需要先松开旧闪避按压。</summary>
+    private bool ignoreDodgeUntilRelease;
+
+    /// <summary>输入代理取消当前动作请求，并要求旧闪避按压先释放；跳跃直接使用按下信号，无需等待释放标记。</summary>
+    public void SuppressLocomotionUntilRelease()
+    {
+        ignoreDodgeUntilRelease = true;
+        jump = roll = run = false;
+    }
+
+    /// <summary>两个设备共用短按闪避、长按快跑的判断；跳跃由各输入源直接读取按下信号。</summary>
+    protected void ReadDodgeButton(ButtonClass dodgeButton, bool dodgeHeld)
+    {
+        dodgeButton.Tick(dodgeHeld);
+        if (Time.timeScale <= 0 || !inputEnabled) SuppressLocomotionUntilRelease();
+        roll = !ignoreDodgeUntilRelease && dodgeButton.OnReleased && dodgeButton.IsDelaying;
+        run = !ignoreDodgeUntilRelease &&
+            ((dodgeButton.IsPressing && !dodgeButton.IsDelaying) || (run && dodgeButton.IsExtending));
+        // 本次释放只解除屏蔽，不作为新的闪避；下一轮按压才能重新触发动作。
+        if (!dodgeHeld) ignoreDodgeUntilRelease = false;
+    }
+
     /// <summary>控制摄像机上下的输入值。</summary>
     [Header("视角控制信号")]
     public float JForward;
@@ -70,8 +94,10 @@ public abstract class PlayerInputInterface : UserInputInterface
 
     /// <summary>Tab/Options来源的背包请求，不包含Esc；虽命名为Open，当前仍表示打开或关闭背包的单帧请求。</summary>
     public bool InventoryOpenRequested { get; protected set; }
-    /// <summary>只关闭来源元信息：键盘Esc或游戏暂停时的手柄圆圈键；不能用于打开背包。</summary>
+    /// <summary>键盘Esc的返回请求；先取消背包内操作，没有操作时关闭背包。</summary>
     public bool InventoryCloseRequested { get; protected set; }
+    /// <summary>手柄Circle只取消背包内菜单或选择，不打开或关闭背包。</summary>
+    public bool InventoryCancelRequested { get; protected set; }
     /// <summary>原始输入源记录本次采集时游戏是否暂停；输入代理不能在同帧恢复游戏后转发暂停期旧动作。</summary>
     public bool InventoryRequestsCapturedWhilePaused { get; protected set; }
 

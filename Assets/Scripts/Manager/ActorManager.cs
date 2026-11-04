@@ -1,7 +1,10 @@
 using UnityEngine;
 
+/// <summary>连接角色动作、战斗、交互、生命值和Timeline，负责命中与死亡的实际结算。</summary>
 public class ActorManager : MonoBehaviour
 {
+    /// <summary>最近成功弹反本角色的攻击者，其他角色不能借用这次弹反机会。</summary>
+    private ActorManager parriedBy;
     /// <summary>同物体的角色控制器，负责动作、移动和背包输入消费。</summary>
     public ActorController actorController;
 
@@ -55,12 +58,13 @@ public class ActorManager : MonoBehaviour
 
     /// <summary>
     /// 背包关闭且本帧没有开关背包、角色没有攻击或过渡到攻击、Timeline未播放时，执行范围内优先级最高的有效交互事件。
-    /// 处决不检查朝向；开箱和拉杆仍检查90度朝向并对齐玩家；拾取直接调用库存添加，不播放Timeline。
+    /// 正面处决需要成功弹反，背刺需要后方站位；导演管理器统一检查距离、朝向并锁定双方。开箱和拉杆仍检查90度朝向。
     /// 选中目标后失败，不改执行低优先级事件；拾取成功后关闭事件、移出列表并隐藏拾取物。
     /// </summary>
     public void DoAction()
     {
-        // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆或处决。
+        if (actorController.IsExecuting) return;
+        // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆、检查点休息或处决。
         if (inventoryManager != null && (inventoryManager.IsOpen || inventoryManager.LastVisibilityChangeFrame == Time.frameCount)) return;
 
         // 角色攻击期间仍能读取方向和轻攻击，但不能同时处决、开箱、拉杆或拾取。
@@ -76,7 +80,7 @@ public class ActorManager : MonoBehaviour
 
         if (evt.EventName == "StabFront")
         {
-            // 处决沿用原规则：角色管理器不检查朝向，也不在这里把事件的Active设为false。
+            // 正面处决和背刺共用原Timeline，入口在导演管理器中检查并决定对齐方向。
             directorManager.PlayTimeline("StabTimeline", this, evt.actorManager);
         }
         else if (evt.EventName == "OpenBox")
@@ -117,6 +121,11 @@ public class ActorManager : MonoBehaviour
                 directorManager.PlayTimeline("LeverUp", this, evt.interactiveObjectController);
             }
         }
+        else if (evt.EventName == "Checkpoint")
+        {
+            // 玩家按E或△选中检查点后，把固定复活位置交给存档协调组件；检查点保持可交互，之后仍可再次休息。
+            SaveGameManager.Instance.RestAtCheckpoint(evt.checkpointSpawnPoint);
+        }
         else if (evt.EventName == "Pickup")
         {
             // 玩家背包和普通输入必须可用；外部暂停、死亡或Animator锁定时不拾取。
@@ -155,10 +164,13 @@ public class ActorManager : MonoBehaviour
         return temp;
     }
 
-    public void TryDamage(WeaponController targetWeaponController, bool attackValid, bool counterBackValid)
+    /// <summary>接收武器和近似命中信息，沿用遮挡、弹反、无敌和格挡规则；通过伤害判定时把位置与方向交给HitOrDie。</summary>
+    public void TryDamage(WeaponController targetWeaponController, bool attackValid, bool counterBackValid, Vector3 hitPosition, Vector3 hitDirection)
     {
         // 武器卸下后，旧碰撞体要到帧末才销毁；如果对应控制器的WeaponData已经清空，TryDamage不再处理这次命中。
         if (targetWeaponController == null || targetWeaponController.weaponData == null) return;
+        // 处决双方从开始这一刻就免疫普通碰撞伤害，也不能用旧攻击碰撞体伤害第三方。
+        if (actorController.IsExecuting || targetWeaponController.weaponManager.actorManager.actorController.IsExecuting) return;
         // 武器碰到身体时，再从攻击者身体检查到受击者身体之间有没有墙。
         // 例如敌人已经开始挥刀，玩家随后躲到墙后：即使剑的触发器穿过墙碰到玩家，也不扣血、不格挡、不弹反。
         // 玩家攻击敌人也使用同一个入口，避免只有敌人的武器不能穿墙，玩家的武器却仍能穿墙。
@@ -169,7 +181,7 @@ public class ActorManager : MonoBehaviour
             if (counterBackValid)
             {
                 // 让攻击方进入大硬直（处决状态）
-                targetWeaponController.weaponManager.actorManager.Stunned();
+                targetWeaponController.weaponManager.actorManager.Stunned(this);
             }
         }
         // 2. 弹反失败判定：瞎按弹反，或者在前后摇破绽期间被击中
@@ -178,7 +190,7 @@ public class ActorManager : MonoBehaviour
             if (attackValid)
             {
                 // 正常扣血，但不播放受击动画（保留弹反失败的动画破绽，也就是所谓的伪霸体）
-                HitOrDie(targetWeaponController, false);
+                HitOrDie(targetWeaponController, false, hitPosition, hitDirection);
             }
         }
         // 3. 无敌帧判定：在翻滚或后跳的无敌期间被击中
@@ -199,14 +211,26 @@ public class ActorManager : MonoBehaviour
             if (attackValid)
             {
                 // 扣血并播放正常的受击硬直动画
-                HitOrDie(targetWeaponController, true);
+                HitOrDie(targetWeaponController, true, hitPosition, hitDirection);
             }
         }
     }
 
-    public void Stunned()
+    /// <summary>成功弹反时让原攻击者进入Stunned，并只给这次弹反者开放硬直期间的正面处决机会。</summary>
+    public void Stunned(ActorManager parryingActor)
     {
+        parriedBy = parryingActor;
         actorController.IssueTrigger("Stunned");
+    }
+
+    /// <summary>导演管理器选择正面处决时检查：必须是刚才的弹反者，且敌人仍在弹反硬直中，没有开始退出。</summary>
+    public bool CanBeRipostedBy(ActorManager attacker)
+    {
+        if (parriedBy != attacker) return false;
+        bool stunned = actorController.CheckState("Stunned") || actorController.CheckState("StunnedIdle");
+        AnimatorStateInfo next = actorController.animator.GetNextAnimatorStateInfo(0);
+        bool leavingStun = actorController.animator.IsInTransition(0) && !next.IsName("Stunned") && !next.IsName("StunnedIdle");
+        return stunned && !leavingStun;
     }
 
     public void Block()
@@ -214,7 +238,9 @@ public class ActorManager : MonoBehaviour
         actorController.IssueTrigger("Block");
     }
 
-    public void HitOrDie(WeaponController targetWeaponController, bool doHitAnimation)
+    /// <summary>按武器攻击力和倍率扣血并喷血；普通命中立即受击或死亡，处决可延迟到Timeline结束再播放死亡。</summary>
+    public void HitOrDie(WeaponController targetWeaponController, bool doHitAnimation, Vector3 hitPosition, Vector3 hitDirection,
+        float damageMultiplier = 1f, bool deferDeath = false)
     {
         if (stateManager.HP <= 0)
         {
@@ -222,15 +248,25 @@ public class ActorManager : MonoBehaviour
         }
         else
         {
-            stateManager.ChangeHP(-1 * targetWeaponController.GetAtk());
+            // 记住扣血前的生命值；攻击力为0等没有实际掉血的情况，不让敌人因此发现玩家。
+            float hpBeforeDamage = stateManager.HP;
+            stateManager.ChangeHP(-1 * targetWeaponController.GetAtk() * damageMultiplier);
+            // 扣血后再触发，普通伤害与致命伤害都喷血；零伤害、已死亡及没有通过伤害判定的碰撞不会触发。
+            if (stateManager.HP < hpBeforeDamage && TryGetComponent(out BloodHitEffect blood))
+                blood.Play(hitPosition, hitDirection);
             if (stateManager.HP > 0)
             {
                 if (doHitAnimation)
                 {
                     Hit();
                 }
+
+                // 先让原受击流程停止敌人的旧动作，再告诉敌人是谁造成了伤害。
+                // 即使本次不播放受击动画，只要实际掉血且敌人还活着，也要记录攻击者；致死伤害只执行下面的死亡流程。
+                if (stateManager.HP < hpBeforeDamage && actorController is EnemyController enemy)
+                    enemy.NotifyDamageReceived(targetWeaponController.weaponManager.actorManager.transform);
             }
-            else
+            else if (!deferDeath)
             {
                 Die();
             }
@@ -242,6 +278,7 @@ public class ActorManager : MonoBehaviour
         actorController.IssueTrigger("OnHit");
     }
 
+    /// <summary>触发死亡并关闭角色操作；玩家请求检查点复活，配置了死亡消融组件的敌人等待死亡动画后播放消融。</summary>
     public void Die()
     {
         actorController.IssueTrigger("Die");
@@ -253,12 +290,17 @@ public class ActorManager : MonoBehaviour
         actorController.cameraController.enabled = false;
         // 这里后续可以改进
         actorController.IsDead = true;
+        // 玩家死亡才请求检查点复活；敌人使用正式效果组件播放消融，休息或重新加载场景时重生。
+        if (CompareTag("Player")) SaveGameManager.Instance.Respawn();
+        else if (TryGetComponent(out EnemyDeathDissolve deathEffect)) deathEffect.PlayAfterDeath();
     }
 
     public void LockUnLockActorController(bool value)
     {
         // 双重判空：this 已被销毁、或控制器引用未就绪时直接返回，避免 NRE
         if (this == null || actorController == null) return;
+        // 原处决的攻击者脚本轨道比受击者短，不能由较早结束的Clip提前解除整段处决的锁。
+        if (actorController.IsExecuting && !value) return;
 
         // 通过输入系统发出 Lock 信号：锁住角色的输入/移动等控制器逻辑
         actorController.IssueBool("Lock", value);

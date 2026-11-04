@@ -32,7 +32,9 @@ public enum InventoryInputRequest
 
     // 双手持和短按交互只记录操作意图，不表示装备已经切换或交互已经执行。
     ToggleTwoHand = 1 << 13,
-    Interact = 1 << 14
+    Interact = 1 << 14,
+    /// <summary>只取消背包内菜单或选择，不改变背包开合状态。</summary>
+    CancelInventoryAction = 1 << 15
 }
 
 /// <summary>

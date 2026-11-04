@@ -8,9 +8,9 @@ public sealed class InventoryInputBuffer
     /// <summary>请求辅助类独占待领取快照；null表示没有请求，InputManager不再保存第二份。</summary>
     private InventoryInputSnapshot pendingInventorySnapshot;
 
-    /// <summary>请求辅助类用这组标记筛选背包请求：OpenInventory来自Tab/Options开合，CloseInventory来自Esc或暂停时的手柄圆圈键返回。</summary>
+    /// <summary>暂停时保留Tab/Options开合、Esc返回以及Circle只取消菜单的请求。</summary>
     private const InventoryInputRequest InventoryOpenMask =
-        InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory;
+        InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory | InventoryInputRequest.CancelInventoryAction;
 
     /// <summary>请求辅助类用这组标记筛选四方向切换、主栏使用和六个随身包使用请求。 这组标记不包含双手持和交互，也不代表这些请求一定可以执行。</summary>
     private const InventoryInputRequest ShortcutRequestMask =
@@ -34,8 +34,9 @@ public sealed class InventoryInputBuffer
         if (source.InventoryOpenRequested)
             requests |= InventoryInputRequest.OpenInventory;
 
-        // 输入源发Esc或手柄圆圈键返回：请求辅助类另记CloseInventory，不把它当成Tab/Options来源。
+        // Esc返回和Circle取消菜单分别记录；Circle请求不能关闭整个背包。
         if (source.InventoryCloseRequested) requests |= InventoryInputRequest.CloseInventory;
+        if (source.InventoryCancelRequested) requests |= InventoryInputRequest.CancelInventoryAction;
 
         // 输入源在暂停中采集：请求辅助类只返回上面的开合请求，跳过下面的普通请求。
         // 即使角色已在同帧恢复游戏，请求辅助类也不把暂停期采集的旧动作补发出去。

@@ -336,7 +336,7 @@ public class WeaponManager : ActorManagerInterface
 
         // 旧攻击动画在过渡时仍可能发送WeaponEnable；角色已经死亡、停用或被Timeline锁定时，不能重新打开伤害碰撞体。
         ActorController actor = actorManager.actorController;
-        if (!actor.isActiveAndEnabled || actor.IsDead || !actor.PI.isActiveAndEnabled || actor.animator.GetBool("Lock")) return;
+        if (!actor.isActiveAndEnabled || actor.IsDead || actor.IsExecuting || !actor.PI.isActiveAndEnabled || actor.animator.GetBool("Lock")) return;
 
         // 武器管理器沿用原判断：AttackTagL选择左手，其他状态选择右手。
         bool leftAttack = actorManager.actorController.CheckStateTag("AttackTagL");

@@ -10,11 +10,11 @@ ActorManager.DoAction【已有，只增加一个调用】
   → HashSet.Add：记录这个拾取物已经被拾取
 → 原有流程：关闭交互、移出重叠列表、隐藏拾取物
 
-后续保存协调脚本【尚未接入】
+SaveGameManager.CaptureCurrentData【SaveNow、休息与死亡共用】
 → inventory.PickupSave.Capture(data)
   → 把记录复制到data.collectedPickupIds
 
-后续继续游戏入口【尚未接入，目标场景刚加载、背包恢复成功后】
+SaveGameManager.LoadGame【加载场景并完成初始化、背包恢复后】
 → inventory.PickupSave.Restore(data)
   → 读取data.collectedPickupIds
   → 查找已加载场景中的EventCasterManager
@@ -51,14 +51,14 @@ Assets/UnityDefaults/Scenes/SampleScene.unity:upgrade-stone-01
 
 ## 2. Capture：把运行中的记录复制到存档
 
-接着读[ScenePickupSave.Capture](../../../Assets/Scripts/Save/ScenePickupSave.cs)。后续保存协调脚本在一次拾取完全结束后调用它，与库存采集写入同一份SaveData：
+接着读[ScenePickupSave.Capture](../../../Assets/Scripts/Save/ScenePickupSave.cs)。CaptureCurrentData在完整操作结束后调用它，与库存采集写入同一份SaveData：
 
 ```csharp
 InventorySave.Capture(inventory, data);
 inventory.PickupSave.Capture(data);
 ```
 
-上面只是后续保存流程中的采集片段，尚未接入自动保存，也没有包含玩家位置等其他数据。
+上面只展示库存与拾取进度采集片段；现有CaptureCurrentData还会采集玩家、宝箱和动态丢弃物。
 
 Capture先清空data.collectedPickupIds，再复制整个HashSet。清空的是本次存档里的旧列表，运行中的记录没有被清空；重复采集不会不断累加相同编号。
 
@@ -66,7 +66,7 @@ Capture先清空data.collectedPickupIds，再复制整个HashSet。清空的是�
 
 ## 3. Restore → PickupSaveKey：隐藏已拾取的物体
 
-最后读[ScenePickupSave.Restore](../../../Assets/Scripts/Save/ScenePickupSave.cs)。后续继续游戏入口需要先加载目标场景、完成玩家初始化与背包恢复，再调用这个方法。
+最后读[ScenePickupSave.Restore](../../../Assets/Scripts/Save/ScenePickupSave.cs)。LoadGame先加载目标场景、完成玩家初始化与背包恢复，再调用这个方法。
 
 Restore先用存档的collectedPickupIds替换运行中的集合，再使用Unity的FindObjectsByType找到已加载场景中的EventCasterManager，包括停用物体。这里扫描一次即可，不增加对象登记、注销或每帧检查。
 
@@ -88,6 +88,6 @@ Restore先用存档的collectedPickupIds替换运行中的集合，再使用Unit
 
 ## 验证范围与下一步
 
-独立编译和静态配置核对结果见[阶段任务](../开发/存档系统_阶段开发任务.md#save-4a交付记录)。没有新增或运行功能测试，没有进入Unity Play，没有读写实际存档。
+原批次交付记录及当前运行结果统一见[阶段任务](../开发/存档系统_阶段开发任务.md#当前进度)。原始编译记录不能代替后续Unity运行反馈。
 
-当前拾取会记录在内存中；退出并重新进入后的恢复还需要SAVE-5接入文件保存与继续游戏。实际拾取、隐藏、重新加载后的恢复仍待运行验证。下一小批SAVE-4b处理宝箱状态。
+拾取记录已接入自动保存与LoadGame，退出继续、休息及死亡重载会按记录隐藏已拾取物。实际运行范围见阶段任务；宝箱状态学习见[SAVE-4b](存档系统_SAVE-4b_分节学习.md)。

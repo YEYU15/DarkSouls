@@ -76,6 +76,16 @@ public class ActorController : MonoBehaviour
     public bool leftIsShield = true;
     /// <summary>角色死亡标记；角色控制器据此停止普通动作和拒绝打开背包。</summary>
     public bool IsDead = false;
+    /// <summary>本角色正在参与处决或背刺；双方都停止输入和普通运动，并免疫碰撞伤害。</summary>
+    public bool IsExecuting { get; private set; }
+    /// <summary>处决期间固定的角色根物体世界位置。</summary>
+    private Vector3 executionPosition;
+    /// <summary>处决开始时模型的局部位置，避免Timeline把模型与角色碰撞体分离。</summary>
+    private Vector3 executionModelPosition;
+    /// <summary>处决期间固定的模型世界朝向，防止锁定镜头或根运动再次转向。</summary>
+    private Quaternion executionRotation;
+    /// <summary>处决前刚体是否为运动学；结束或中断后恢复原配置。</summary>
+    private bool executionWasKinematic;
     // 定义委托类型,能挂到它上面的方法，必须是无参、无返回的
     public delegate void OnActionDelegate();
     /// <summary>保留原交互事件；ActorManager登记DoAction，玩家控制器确认请求后通过InvokeInteraction执行监听方法。</summary>
@@ -108,13 +118,14 @@ public class ActorController : MonoBehaviour
     /// <summary>共用角色每帧只更新动画、朝向和普通移动；玩家和敌人控制器分别覆盖Update，先处理各自操作。</summary>
     protected virtual void Update()
     {
-        if (IsDead || gameObject.CompareTag("TreasureBox")) return;
+        if (IsExecuting || IsDead || gameObject.CompareTag("TreasureBox")) return;
         UpdateCommonMovement();
     }
 
     /// <summary>Unity按固定的物理时间步调用，把已计算的速度和根运动位移交给刚体；角色实际的位置移动由这里执行。</summary>
     protected virtual void FixedUpdate()
     {
+        if (IsExecuting) return;
         // 刚体（Rigidbody）在物理世界中瞬间移动到了新位置。
         // 物理引擎自动把这个新位置“写入”了同物体的 Transform.position。
         // Transform 位置变了，子物体也就跟着一起移动了。
@@ -124,6 +135,64 @@ public class ActorController : MonoBehaviour
         // 推力向量只在一帧内生效，下一帧就清零
         thrustVector = Vector3.zero;
         deltaPosition = Vector3.zero;
+    }
+
+    /// <summary>导演管理器开始处决时对齐角色，清除旧攻击与速度，并将刚体暂时设为运动学以固定位置。</summary>
+    public void BeginExecution(Vector3 position, Quaternion rotation)
+    {
+        IsExecuting = true;
+        // Lock=true同时让EnemyController取消追击和旧攻击，此时刚体尚未切换为运动学。
+        IssueBool("Lock", true);
+        moveSpeedVector = thrustVector = deltaPosition = Vector3.zero;
+        executionWasKinematic = playerRigidbody.isKinematic;
+        if (!executionWasKinematic)
+        {
+            playerRigidbody.linearVelocity = Vector3.zero;
+            playerRigidbody.angularVelocity = Vector3.zero;
+        }
+        playerRigidbody.isKinematic = true;
+        playerRigidbody.position = transform.position = executionPosition = position;
+        PlayerModel.transform.rotation = executionRotation = rotation;
+        executionModelPosition = PlayerModel.transform.localPosition;
+        PI.inputEnabled = false;
+        canAttack = false;
+        animator.SetFloat("Forward", 0);
+        animator.SetFloat("Right", 0);
+        animator.SetBool("Defense", false);
+        int defenseLayer = animator.GetLayerIndex("Defense");
+        if (defenseLayer >= 0) animator.SetLayerWeight(defenseLayer, 0);
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+            if (parameter.type == AnimatorControllerParameterType.Trigger) animator.ResetTrigger(parameter.nameHash);
+        actorManager.weaponManager.WeaponDisable();
+    }
+
+    /// <summary>Unity在动画更新后调用，处决期间保持根物体位置、模型位置和朝向；骨骼动画照常播放。</summary>
+    private void LateUpdate()
+    {
+        if (!IsExecuting) return;
+        transform.position = executionPosition;
+        PlayerModel.transform.localPosition = executionModelPosition;
+        PlayerModel.transform.rotation = executionRotation;
+    }
+
+    /// <summary>处决自然结束或被停止时恢复刚体与动作；致死目标保持输入关闭，随后由ActorManager进入原死亡流程。</summary>
+    public void EndExecution()
+    {
+        if (!IsExecuting) return;
+        transform.position = playerRigidbody.position = executionPosition;
+        PlayerModel.transform.localPosition = executionModelPosition;
+        PlayerModel.transform.rotation = executionRotation;
+        playerRigidbody.isKinematic = executionWasKinematic;
+        moveSpeedVector = thrustVector = deltaPosition = Vector3.zero;
+        IsExecuting = false;
+        IssueBool("Lock", false);
+        PI.inputEnabled = actorManager.stateManager.HP > 0 && !IsDead;
+        if (PI.inputEnabled)
+        {
+            isMovementLocked = false;
+            canAttack = true;
+            animator.CrossFadeInFixedTime("Base Layer.LocalMotion.Ground", 0.1f, 0);
+        }
     }
 
     /// <summary>
@@ -278,7 +347,7 @@ public class ActorController : MonoBehaviour
     /// 指定手必须有WeaponData才能触发轻击动画；没有背包或尚未记录初始装备的角色，只检查这一项。
     /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时不允许左手武器攻击。
     /// </summary>
-    protected bool CanAttackWithHand(string side)
+    public bool CanAttackWithHand(string side)
     {
         if (actorManager == null || actorManager.weaponManager == null || actorManager.weaponManager.GetWeaponData(side) == null)
             return false;
@@ -386,9 +455,15 @@ public class ActorController : MonoBehaviour
         return next.IsTag("AttackTagR") || next.IsTag("AttackTagL");
     }
 
+    /// <summary>起跳推力提交或上升期间忽略尚未脱离的地面接触，避免立即返回Ground。</summary>
+    private bool jumpTakingOff;
+
     // Message 处理模块
+    /// <summary>进入跳跃时锁住水平移动并提交一次起跳速度。</summary>
     public void OnJumpEnter()
     {
+        jumpTakingOff = true;
+        animator.SetBool("IsGround", false);
         PI.inputEnabled = false;
         isMovementLocked = true;
         thrustVector = new Vector3(0, JumpVelocity, 0);
@@ -409,8 +484,10 @@ public class ActorController : MonoBehaviour
         trackDirection = true;
     }
 
+    /// <summary>后跳进入时取消普通移动，后续位移由后跳速度曲线提供。</summary>
     public void OnJBackJumpEnter()
     {
+        moveSpeedVector = Vector3.zero;
         PI.inputEnabled = false;
         isMovementLocked = true;
     }
@@ -421,13 +498,18 @@ public class ActorController : MonoBehaviour
         thrustVector = PlayerModel.transform.forward * animator.GetFloat("BackJumpVelocity");
     }
 
+    /// <summary>传感器接地时更新动画；起跳尚在上升且未离地时不提前结束跳跃。</summary>
     public void IsGround()
     {
+        if (jumpTakingOff && (thrustVector.y > 0 || playerRigidbody.linearVelocity.y > 0)) return;
+        jumpTakingOff = false;
         animator.SetBool("IsGround", true);
     }
 
+    /// <summary>传感器确认离地后，下一次接地可以正常结束跳跃。</summary>
     public void IsNotGround()
     {
+        jumpTakingOff = false;
         animator.SetBool("IsGround", false);
     }
 
@@ -435,6 +517,7 @@ public class ActorController : MonoBehaviour
     // 无论是从 Jump 直接落地，还是从 Fall 落地，只要脚踩实了地面就会触发
     public void OnGroundEnter()
     {
+        jumpTakingOff = false;
         // 恢复玩家的摇杆/键盘输入，让 PlayerInput 重新开始计算方向进度
         PI.inputEnabled = true;
         // 解除移动输入锁定
@@ -530,6 +613,7 @@ public class ActorController : MonoBehaviour
     // 接收由子物体通过 SendMessageUpwards 传上来的动画位移数据
     public void OnUpdateRootMotion(object _deltaPosition)
     {
+        if (IsExecuting) return;
         // 检查条件的作用: 玩家推摇杆的日常移动（如跑步）会和 Root Motion 叠加，导致速度翻倍或失控。
         // 所以这里只允许特定的攻击动作接管 Root Motion，保证跑步等日常移动的速度正常。
         if (CheckState("Attack1HandC"))

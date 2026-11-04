@@ -11,7 +11,7 @@
 > 上游：[`背包系统_PRD.md`](背包系统_PRD.md)（2026-10-01第2批用户确认已写回）——唯一需求基准；历史变更记录中的旧键位/范围不覆盖最新确认。
 > 2026-10-02最新确认：取消归零清绑定；两栏库存归零保留ItemData绑定/图标、显示0，拒绝使用，再次获得后恢复可用。背包归零删格不变，S1不再承担绑定清理任务。
 > 2026-10-03最新确认：开背包时镜头也暂停，取消S3相机迁移；S4前置改为S1/S2，阶段编号不重排。原历史记录中的“暂停可转镜头”不再作为需求。
-> 本文只做实现规划，不含实现代码。所有对现有代码的引用均来自对 `Assets/Scripts/`、`Assets/StabPlayable/` 的逐字阅读，标注【文件:行号】。
+> 本文只做实现规划，不含实现代码。所有对现有代码的引用均来自对 `Assets/Scripts/`、`Assets/Scripts/Timeline/StabPlayable/` 的逐字阅读，标注【文件:行号】。
 > 硬约束：全暂停（timeScale=0 + PI.inputEnabled=false）、无限背包、主5+随身6、装备计重及30/70/100含端点；最新2026-10-03取消背包内双手持，暂停只传背包开合，ToggleTwoHandRequest和普通动作清零。背包关闭后R/△+R1请求切换右手持械；本期不做体力/坐骑/敌人掉落，不迁移Circle跳跃或扩展地图/完整战技。其余规则见对应章节。
 > 本次为审查后文档修订，不是实现完成声明。§7 标明的范围/交互决策尚未确认，相关 AC 不得用占位结果标绿；现有代码与计划新增接口在下文分别标注。
 ---
@@ -68,7 +68,7 @@
 
 - **背包**：List<InventorySlot>动态增长，无限容量；先堆叠后开新格。新格插入非锁定区前部，锁定格始终在前；堆叠不视为重新取得一格。MoveSlot(int,int):bool为同分区插入移动，ToggleLockSlot(int):bool接受所有物品类型的库存格；锁定放锁定区末尾、解锁放普通区最前，其余格不自动排序，锁定不禁消耗。两者返回“是否实际修改成功”，不是新locked值；越界、移动同下标、跨区或重入返回false无事件。实际修改后只通知一次整体变化；库存修改和装备转移共用_isMutating，不再提供逐格通知。正式整理拖拽和右键留S10，UI刷新后不得使用旧下标；背包格删除不清快捷绑定。
 - **装备栏**：左右手槽独立，每手可装一件武器或盾牌；不另建盾槽。加防具4槽/默认护符1槽为7槽（护符数量仍按Q-23确认）。负重遍历所有实际装备记录，包含双手持时临时停用的左手装备，每件只计一次，背包不计重。
-- **快捷栏**：S7a已在InventoryManager保存`ItemData[5] _quickbar`和`ItemData[6] _pouch`，只存消耗品定义引用；数量按itemId查询真实库存。BindQuickbar/BindPouch共用BindConsumableSlot，背包打开时允许绑定库存消耗品或传null解绑。库存归零保留绑定和已配置图标、显示0，再次获得后自动刷新数量；不保存归零背包格，不把数量变化当绑定变化。实际Use及无库存拒绝使用留S7b。
+- **快捷栏**：S7a已在InventoryManager保存`ItemData[5] _quickbar`和`ItemData[6] _pouch`，只存消耗品定义引用；数量按itemId查询真实库存。BindQuickbar/BindPouch共用BindConsumableSlot，背包打开时允许绑定库存消耗品或传null解绑。库存归零保留绑定和已配置图标、显示0，再次获得后自动刷新数量；不保存归零背包格，不把数量变化当绑定变化。S7b已接实际Use，无库存时保留绑定并提示“物品已用完”。
 - **互放规则**（PRD §3.4 铁律，UI 编辑时硬约束，不写进 ItemData）：主快键栏只接受 `ConsumableData`；随身包同样只接受ConsumableData（用户2026-10-08确认Q-06），拒绝装备、关键道具、材料和Other。
 - **库存修改归口**：拾取和同编号消耗使用AddItem/RemoveItem；增删直接修改格子，全部修改结束后发送事件，不再建立StackChange计划。装备来源由TryEquip检查，内部TryExchangeEquipment直接取指定格，不用RemoveItem从前面扣同编号，也不重复核对来源。先检查返还定义并准备返还格，模型和装备记录成功后提交库存，完整提交后通知。S6b界面把装备格保存的库存下标和定义交给TryEquip。指定格丢弃留S10。
 - **事件标识**：库存只发送OnInventoryChanged，界面与HUD重新查询；快捷绑定变化使用OnQuickbarChanged(栏类型,槽下标)，不把背包下标当快捷下标。
@@ -96,7 +96,7 @@
 
 > 每条区分当前实现与计划改动。2026-10-04刷新了受S4a影响的调用入口行号；继续改代码后应重新定位方法，不能只凭旧行号判断事实。
 
-### 2.1 `UserInputInterface.cs` —— 当前请求契约
+### 2.1 `PlayerInputInterface.cs` —— 当前玩家请求契约
 
 - 当前13请求+持续PouchMode及开合来源属性；新增InventoryRequestsCapturedWhilePaused记录原始源采集暂停状态。输入代理新增InventoryInputSnapshot（Frame、Requests），源码位于Input目录，不是Inventory库存类型。
 
@@ -144,7 +144,7 @@
 
 ### 2.5 `PlayerController.cs` —— 统一领取快照并分发玩家操作
 
-2026-10-10控制器拆分后，本节的玩家操作位于PlayerController。ActorController保留运动、动画回调和公共virtual入口；管理器通过基类引用调用时，会执行PlayerController的覆盖方法。拆分没有改变原请求顺序或玩法规则，详见[第一批学习文档](../../敌人AI/角色控制器_拆分第一批_分节学习.md)。
+2026-10-10控制器拆分后，本节的玩家操作位于PlayerController。ActorController保留运动、动画回调和公共virtual入口；管理器通过基类引用调用时，会执行PlayerController的覆盖方法。拆分没有改变原请求顺序或玩法规则，详见[第一批学习文档](../../敌人AI/学习/角色控制器_拆分第一批_分节学习.md)。
 
 - S4a现状：玩家Update先ProcessInventoryInput统一领取快照/开合，背包已开或本帧改变则返回；其余情况下才走原UpdateLockOn → UpdateCombatActions → PlayerInputInterface.InteractRequest/OnAction链。原行号是实施前线索，当前以实际方法为准。
 - S5b前插入的攻击输入修复：攻击开始不再关闭PI.inputEnabled，后续轻攻击和方向输入保留；ActorController.IsInAttackState直接检查当前及过渡目标AttackTagL/R，限制普通走路、跳跃、翻滚、扳机动作、防御及交互。同帧刚提交轻攻击时Update不分发交互，DoAction也共用攻击守卫。攻击状态不等于inputEnabled=false；后续装备和道具消费必须检查实际状态，不能只依赖输入关闭。原ResetTrigger事件、过渡及攻击位移代码不改，不新增连段缓冲；进度与验证见阶段任务§39。

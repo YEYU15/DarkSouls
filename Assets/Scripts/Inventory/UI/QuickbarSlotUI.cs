@@ -27,6 +27,8 @@ public class QuickbarSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandle
         if (item == null || countText == null) return;
         countText.text = count.ToString();
         countText.enabled = true;
+        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == gameObject)
+            ShowDetails();
     }
 
     /// <summary>玩家把库存物品拖到这个快捷格时，格子把栏类型、栏内下标和物品定义交给HUD请求绑定。</summary>

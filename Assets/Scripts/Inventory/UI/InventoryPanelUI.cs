@@ -40,8 +40,8 @@ public class InventoryPanelUI : MonoBehaviour
     [Header("装备负重显示")]
     public TMP_Text equipLoadText;
 
-    /// <summary>库存格、装备格和快捷绑定格共用的物品说明框；场景在Canvas下配置。</summary>
-    [Header("物品悬浮说明")]
+    /// <summary>库存格、装备格和快捷绑定格共用的右侧固定物品详情，随背包面板显示。</summary>
+    [Header("物品详情")]
     public TooltipUI tooltip;
 
     /// <summary>操作菜单和确认窗共用的全屏遮罩；选择装备、快捷或库存位置时遮罩透明但仍拦住鼠标，点击遮罩或按圆圈可以取消选择。</summary>
@@ -101,10 +101,11 @@ public class InventoryPanelUI : MonoBehaviour
     /// <summary>上次设置库存方向导航时使用的列数；库存区域变宽或变窄、能容纳的列数改变后，面板重新连接方向目标。</summary>
     private int _navigationColumns;
 
-    /// <summary>跟随鼠标的格子副本，只显示物品内容，不接收鼠标射线，不代表另一份库存。</summary>
-    private InventorySlotUI _dragPreview;
+    /// <summary>跟随鼠标的半透明物品图标，使用固定正方形区域，不接收鼠标射线，不代表另一份库存。</summary>
+    private Image _dragPreview;
     /// <summary>拖拽预览所在根Canvas的矩形，用于把鼠标屏幕位置转换为预览的世界位置。</summary>
     private RectTransform _dragCanvas;
+
 
     /// <summary>绑定面板要显示的背包；取消旧库存和装备监听，面板启用时监听并显示新数据，不改变面板显示状态。</summary>
     public void Bind(InventoryManager inventory)
@@ -130,6 +131,8 @@ public class InventoryPanelUI : MonoBehaviour
     /// <summary>面板启用后监听库存和装备变化，并显示最新内容，包括隐藏期间发生的修改。</summary>
     private void OnEnable()
     {
+        // 先清除上次浏览的信息，再让本次刷新选中的格子填写详情。
+        tooltip?.Hide();
         // 面板重新启用时，先监听变化，再读取最新库存和装备。
         SubscribeChanges();
         if (_inventory != null) RefreshInventory();
@@ -147,6 +150,7 @@ public class InventoryPanelUI : MonoBehaviour
         RebuildNavigation(selectedIndex);
         if (selectedIndex >= 0) ScrollToInventorySlot((RectTransform)selected.transform);
     }
+
 
     /// <summary>RebuildNavigation和LateUpdate调用本方法，按Content宽度计算每行能放下多少完整格子，使用与Unity原生Flexible布局相同的公式。</summary>
     private int GetInventoryColumns()
@@ -272,9 +276,9 @@ public class InventoryPanelUI : MonoBehaviour
             Button button = categoryButtons[index];
             ColorBlock buttonColors = button.colors;
             buttonColors.normalColor = index - 1 == _selectedCategory
-                ? new Color(0.5f, 0.39f, 0.2f) : new Color(0.16f, 0.19f, 0.25f);
-            buttonColors.highlightedColor = buttonColors.normalColor;
-            buttonColors.selectedColor = new Color(0.85f, 0.65f, 0.25f);
+                ? new Color(0.3f, 0.23f, 0.14f) : new Color(0.1f, 0.095f, 0.085f);
+            buttonColors.highlightedColor = new Color(0.38f, 0.3f, 0.19f);
+            buttonColors.selectedColor = new Color(0.5f, 0.37f, 0.2f);
             buttonColors.pressedColor = buttonColors.selectedColor;
             buttonColors.fadeDuration = 0;
             button.image.color = Color.white;
@@ -311,8 +315,7 @@ public class InventoryPanelUI : MonoBehaviour
 
             // 格子视图显示物品和数量；拖拽组件保存真实库存下标，不使用筛选后的显示顺序。
             view.Render(snapshot.item, snapshot.count);
-            if (snapshot.locked && view.itemNameText != null)
-                view.itemNameText.text = "[锁定] " + snapshot.item.itemName;
+            if (view.lockIcon != null) view.lockIcon.enabled = snapshot.locked;
 
             // 所有库存格都可以拖拽排序；装备位置和快捷位置仍由各自入口检查物品类型。
             view.gameObject.AddComponent<InventoryItemDragUI>().Bind(this, index, snapshot.item);
@@ -327,6 +330,10 @@ public class InventoryPanelUI : MonoBehaviour
         // 将滚动视图重置到顶部，避免刷新后停留在上次的滚动位置。
         ResetScrollPosition();
         RebuildNavigation(selectedIndex);
+        // 分类按钮保留焦点时清掉上一分类的详情；焦点仍在装备或快捷格时，保留该格的信息。
+        InventorySlotUI selectedSlot = EventSystem.current.currentSelectedGameObject?.GetComponent<InventorySlotUI>();
+        if (selectedSlot != null) selectedSlot.ShowDetails();
+        else tooltip?.Hide();
     }
 
     /// <summary>
@@ -568,8 +575,8 @@ public class InventoryPanelUI : MonoBehaviour
         _actionSlotIndex = slotIndex;
         // 读取格子副本，用其中的物品、数量和锁定状态填写窗口内容；副本不是实际库存格。
         _actionSlot = _inventory.GetSlotSnapshot(slotIndex);
-        // 隐藏鼠标悬停时显示的物品详情，避免物品详情与操作菜单同时显示。
-        tooltip?.Hide();
+        // 固定详情保留菜单来源物品，玩家操作时仍能阅读名称、重量和说明。
+        tooltip?.Show(_actionSlot.item, _actionSlot.count);
         itemMenuTitle.text = _actionSlot.item.itemName;
         equipmentActionButton.gameObject.SetActive(_actionSlot.item is EquipmentData);
         equipmentActionButtonText.text = "装备";
@@ -702,7 +709,7 @@ public class InventoryPanelUI : MonoBehaviour
         EquipmentData item = _inventory.GetEquipped(view.slotId);
         if (item == null) return;
         _equipmentMenuSlot = view;
-        tooltip?.Hide();
+        tooltip?.Show(item, 1);
         itemMenuTitle.text = item.itemName;
         equipmentActionButton.gameObject.SetActive(true);
         equipmentActionButtonText.text = "卸下";
@@ -764,7 +771,7 @@ public class InventoryPanelUI : MonoBehaviour
             ? _inventory.GetQuickbarSlot(view.slotIndex) : _inventory.GetPouchSlot(view.slotIndex);
         if (item == null) return;
         _quickbarMenuSlot = view;
-        tooltip?.Hide();
+        view.ShowDetails();
         itemMenuTitle.text = item.itemName;
         equipmentActionButton.gameObject.SetActive(false);
         quickbarActionButton.gameObject.SetActive(true);
@@ -806,8 +813,8 @@ public class InventoryPanelUI : MonoBehaviour
     public void SelectDropQuantity(bool all)
     {
         _dropCount = all ? _actionSlot.count : 1;
-        Color selected = new Color(0.5f, 0.39f, 0.2f);
-        Color normal = new Color(0.16f, 0.19f, 0.25f);
+        Color selected = new Color(0.3f, 0.23f, 0.14f);
+        Color normal = new Color(0.1f, 0.095f, 0.085f);
         // 普通金色表示已选择的数量；按钮当前被手柄选中时，Unity另外使用Selected Color显示较亮的金色。
         // 只改Normal Color与鼠标悬浮颜色，不覆盖原生按钮的焦点颜色。
         ColorBlock buttonColors = dropOneButton.colors;
@@ -898,26 +905,24 @@ public class InventoryPanelUI : MonoBehaviour
         CancelItemDrag();
     }
 
-    /// <summary>面板复制传入的格子并显示物品预览；所有库存物品和已装备物品共用这个方法。</summary>
+    /// <summary>面板读取物品图标，创建固定96×96的半透明拖拽预览；库存和装备共用，不复制来源格子的布局或交互组件。</summary>
     public void BeginItemDrag(InventorySlotUI view, ItemData item, PointerEventData eventData)
     {
-        tooltip?.Hide();
+        view.ShowDetails();
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas == null) return;
 
         _dragCanvas = (RectTransform)canvas.rootCanvas.transform;
-        _dragPreview = Instantiate(view, _dragCanvas, false);
-        _dragPreview.name = "ItemDragPreview";
-        _dragPreview.Render(item, 1);
-        _dragPreview.enabled = false;
-        // 给拖拽预览添加 CanvasGroup，用于统一控制整个预览的透明度、射线拦截和交互性，CanvasGroup 可以影响所有子物体。
-        CanvasGroup group = _dragPreview.gameObject.AddComponent<CanvasGroup>();
+        _dragPreview = new GameObject("ItemDragPreview", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        _dragPreview.transform.SetParent(_dragCanvas, false);
+        _dragPreview.rectTransform.sizeDelta = new Vector2(96f, 96f);
+        _dragPreview.sprite = item.icon;
+        _dragPreview.preserveAspect = true;
+        _dragPreview.enabled = item.icon != null;
         // 0.65 表示半透明，让玩家知道这是拖拽中的“影子”，不是实际格子。
-        group.alpha = 0.65f;
+        _dragPreview.color = new Color(1f, 1f, 1f, 0.65f);
         // 让鼠标事件直接穿透这个预览，不挡住下面的装备槽，这样目标槽才能收到 OnDrop。
-        group.blocksRaycasts = false;
-        // 预览里的按钮等也全部禁用，不会响应点击或拖拽。
-        group.interactable = false;
+        _dragPreview.raycastTarget = false;
         ShowEquipmentFeedback(string.Empty);
         UpdateItemDrag(eventData);
     }
@@ -959,7 +964,7 @@ public class InventoryPanelUI : MonoBehaviour
         ShowEquipmentFeedback(unequipped ? string.Empty : "暂时无法卸下装备。");
     }
 
-    /// <summary>InventoryPanelUI取消玩家当前正在进行的物品拖拽，并隐藏、销毁跟随鼠标的预览格子。</summary>
+    /// <summary>InventoryPanelUI取消玩家当前正在进行的物品拖拽，并隐藏、销毁跟随鼠标的预览图标。</summary>
     public void CancelItemDrag()
     {
         _dragCanvas = null;

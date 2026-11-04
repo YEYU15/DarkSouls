@@ -10,7 +10,7 @@ public class SaveData
     public int version = 1;
     /// <summary>继续游戏时恢复的玩家场景、位置、朝向和生命值；保存的是退出前最后一次写入的状态。</summary>
     public PlayerSaveData player = new PlayerSaveData();
-    /// <summary>最近休息的检查点；场景路径为空表示尚未激活检查点，死亡恢复的接入批次再处理初始出生点。</summary>
+    /// <summary>最近休息的检查点，由RestAtCheckpoint写入；死亡时从这里复活，场景路径为空时使用场景原始玩家出生位置。</summary>
     public CheckpointSaveData checkpoint = new CheckpointSaveData();
     /// <summary>按真实库存顺序逐格保存；同种物品的多个格子分别记录，读取时不能合并或重新排序。</summary>
     public List<InventorySlotSaveData> inventorySlots = new List<InventorySlotSaveData>();
@@ -24,6 +24,8 @@ public class SaveData
     public List<string> collectedPickupIds = new List<string>();
     /// <summary>已经打开的宝箱编号；读档后保留打开状态，不再次发放物品。</summary>
     public List<string> openedChestIds = new List<string>();
+    /// <summary>已经完成拉动的场景拉杆编号；旧存档没有这个字段时保留空列表，读档后保持拉动外观并关闭重复交互。</summary>
+    public List<string> activatedLeverIds = new List<string>();
     /// <summary>仍留在地面的玩家丢弃物品；退出后保留场景、数量和位置，拾回后从记录中移除。</summary>
     public List<DroppedItemSaveData> droppedItems = new List<DroppedItemSaveData>();
 }

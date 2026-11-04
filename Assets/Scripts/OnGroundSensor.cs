@@ -24,10 +24,8 @@ using UnityEngine;
 /// - 设置：取消勾选 Has Exit Time。
 /// - 作用：角色在空中下落时，通过本脚本检测到脚底碰到 Ground 层，瞬间触发落地动作，并解锁 ActorController 中的空中水平移动锁定。
 /// 
-/// 路径 4：Fall -> Roll (落地受身翻滚 / 缓冲)
-/// - 触发条件：Roll 触发器 (Trigger)
-/// - 设置：取消勾选 Has Exit Time，优先级高于 Fall -> Ground。
-/// - 作用：速度较快时翻滚。
+/// S1已删除Jump -> Roll自动落地翻滚和Fall -> Roll转换。
+/// 跳跃或下落接地后返回Ground，本阶段不实现主动落地受身。
 /// 
 /// 针对翻滚动画的 Inspector -> Animation -> Root Transform Position (Y) 设置：
 /// 必须将 [Based Upon] 设置为 -> Original

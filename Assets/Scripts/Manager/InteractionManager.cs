@@ -5,14 +5,14 @@ public class InteractionManager : ActorManagerInterface
 {
     /// <summary>交互管理器缓存的同物体胶囊碰撞体；当前交互列表由触发器回调维护。</summary>
     private CapsuleCollider capsuleCollider;
-    /// <summary>Sensor触发范围内的交互事件，按进入顺序保存；选择时比较处决、开箱、拉杆和拾取的优先级，同类拾取再比较距离。</summary>
+    /// <summary>Sensor触发范围内的交互事件，按进入顺序保存；选择时比较处决、开箱、拉杆、检查点和拾取的优先级，同类拾取再比较距离。</summary>
     public List<EventCasterManager> overlapEvents = new List<EventCasterManager>();
 
     /// <summary>
-    /// 从当前范围内选择有效事件：处决优先于开箱，开箱优先于拉杆，拉杆优先于拾取。
-    /// 同类处决、开箱和拉杆保留第一个有效事件；同类拾取选择离角色根物体最近的对象，相同距离保留进入顺序。
+    /// 从当前范围内选择有效事件：处决、开箱、拉杆、检查点、拾取，按这个顺序优先选择。
+    /// 同类处决、开箱、拉杆和检查点保留第一个有效事件；同类拾取选择离角色根物体最近的对象，相同距离保留进入顺序。
     /// 事件与目标必须启用，事件的Active必须为true；开箱和拉杆只支持交互物体，不支持角色型目标。
-    /// Pickup要求物品、编号、堆叠上限及数量有效；本方法只选择目标，不检查朝向、不播放Timeline、不修改列表或库存。
+    /// Pickup要求物品、编号、堆叠上限及数量有效；处决候选需通过导演管理器的距离、朝向和弹反/背刺条件，不符合时继续选择其他交互。
     /// </summary>
     public EventCasterManager FindHighestPriorityEvent()
     {
@@ -47,6 +47,7 @@ public class InteractionManager : ActorManagerInterface
             {
                 // 处决事件必须指向仍启用的角色；目标引用无效时，交互管理器继续检查其他事件。
                 if (candidate.actorManager == null || !candidate.actorManager.isActiveAndEnabled) continue;
+                if (!actorManager.directorManager.CanExecute(candidate.actorManager, out _)) continue;
                 priority = 0; // 最高优先级
             }
             // 处理开箱和拉杆事件。
@@ -60,23 +61,28 @@ public class InteractionManager : ActorManagerInterface
                 // OpenBox 优先级 1，LeverUp 优先级 2。
                 priority = candidate.EventName == "OpenBox" ? 1 : 2;
             }
+            else if (candidate.EventName == "Checkpoint")
+            {
+                // 检查点直接记录配置的复活位置，不需要角色目标、Animator或Timeline。
+                priority = 3;
+            }
             else if (candidate.EventName == "Pickup")
             {
                 // 拾取物配置缺失或数量无效：交互管理器跳过它，让其他有效目标参与选择。
                 ItemData item = candidate.pickupItem;
                 if (item == null || string.IsNullOrWhiteSpace(item.itemId) || item.maxStack <= 0 || candidate.pickupCount <= 0) continue;
 
-                priority = 3;
+                priority = 4;
                 // 比较距离平方即可判断远近，不需要计算平方根。
                 distanceSquared = (candidate.transform.position - origin).sqrMagnitude;
             }
             // 其他未识别的事件类型直接跳过。
             else continue;
 
-            // 候选事件优先级更低：交互管理器保持当前选择，不因拾取物更近而覆盖处决、开箱或拉杆。
+            // 候选事件优先级更低：交互管理器保持当前选择，不因拾取物更近而覆盖处决、开箱、拉杆或检查点。
             if (priority > selectedPriority) continue;
             // 优先级相同：只有更近的拾取物能替换；其他事件或同距离拾取物仍保留原选择。
-            if (priority == selectedPriority && (priority != 3 || distanceSquared >= selectedDistanceSquared)) continue;
+            if (priority == selectedPriority && (priority != 4 || distanceSquared >= selectedDistanceSquared)) continue;
 
             // 更新当前选中事件和优先级。
             selectedEvent = candidate;

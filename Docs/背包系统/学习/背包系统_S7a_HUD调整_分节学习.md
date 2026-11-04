@@ -1,6 +1,6 @@
 # S7a界面调整：四向显示、长按随身包与道具轮换
 
-> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI/角色控制器_拆分第一批_分节学习.md)。
+> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI/学习/角色控制器_拆分第一批_分节学习.md)。
 
 本批按原键位方案修正HUD。主栏仍保存五个消耗品绑定，随身包仍保存六个绑定；平时只显示四向装备和当前道具，长按E/△显示随身包前四格，打开背包才展开全部绑定供编辑。实际使用、左右手多武器轮换和法术系统尚未接入。
 

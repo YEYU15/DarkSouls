@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: long_sword_test
   itemName: "\u957F\u5251\uFF08\u6D4B\u8BD5\uFF09"
-  description: 
-  icon: {fileID: 0}
+  description: "剑刃留下细小的缺口，握柄的缠皮已经磨旧。\n一柄仍可依靠的寻常长剑。"
+  icon: {fileID: 21300000, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 1

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>敌人专用控制器，负责待机、追击、单次攻击、等待、返回及中断；运动、攻击动画和伤害继续复用现有流程。</summary>
+/// <summary>敌人专用控制器，负责待机、巡逻、追击、单次攻击、等待、返回、受伤发现及中断；运动、攻击动画和伤害继续复用现有流程。</summary>
 public class EnemyController : ActorController
 {
     /// <summary>敌人当前选择的行为；不是Animator正在播放的动画状态。</summary>
@@ -16,17 +16,19 @@ public class EnemyController : ActorController
         Attack,
         /// <summary>攻击正常退出或已经被取消，敌人原地等待，再重新判断攻击或追击。</summary>
         Recover,
-        /// <summary>敌人正在沿导航路径返回出生位置；范围内重新看见玩家时可以再次追击。</summary>
-        Return
+        /// <summary>敌人正在沿导航路径返回出生位置；范围内重新看见玩家，或被玩家打伤后恢复行动时，可以再次追击。</summary>
+        Return,
+        /// <summary>敌人按固定巡逻点循环行走，到点停留；发现玩家或实际被玩家打伤后进入原战斗流程。</summary>
+        Patrol
     }
 
     /// <summary>敌人观察的玩家根物体；在Inspector中拖入PlayerHandle，未指定时不发现玩家，远处的敌人仍可返回出生位置。</summary>
     [Header("玩家与发现距离")]
     public Transform player;
-    /// <summary>待机时，玩家在这个距离内且通过视野角和遮挡检查，敌人才开始追击；默认8米。</summary>
+    /// <summary>通过视野发现玩家的距离，默认8米，还需通过视野角和遮挡检查；实际受伤后的发现不使用这个距离。</summary>
     [Min(0)]
     public float detectionDistance = 8f;
-    /// <summary>敌人在待机或返回时发现玩家的水平视野总角度，默认120度，即模型正前方左右各60度；已经追击后不再检查这个角度。</summary>
+    /// <summary>敌人在待机、巡逻或返回时发现玩家的水平视野总角度，默认120度，即模型正前方左右各60度；已经追击后不再检查这个角度。</summary>
     [Range(0, 360)]
     public float viewAngle = 120f;
     /// <summary>追击时，玩家超过这个距离，敌人停止追击并返回出生位置；默认12米，应大于发现距离。</summary>
@@ -39,6 +41,15 @@ public class EnemyController : ActorController
     /// <summary>敌人离出生位置的水平距离不超过这个值，且导航直线畅通时完成返回；默认0.5米。</summary>
     [Min(0.01f)]
     public float returnArrivalDistance = 0.5f;
+    /// <summary>敌人按数组顺序循环走向这些固定巡逻点；没有配置时待机，空引用或超出出生位置活动范围的点会被跳过。</summary>
+    [Header("固定巡逻")]
+    public Transform[] patrolPoints = Array.Empty<Transform>();
+    /// <summary>敌人在每个巡逻点停留的游戏秒数，默认2秒；打开背包暂停游戏时不继续计时。</summary>
+    [Min(0)]
+    public float patrolWaitDuration = 2f;
+    /// <summary>敌人离巡逻点的水平距离不超过这个值，且导航直线畅通时开始停留；默认0.5米。</summary>
+    [Min(0.01f)]
+    public float patrolArrivalDistance = 0.5f;
     /// <summary>敌人与玩家的水平距离小于等于这个值时停止追击移动；默认2米是测试值，不代表攻击距离。</summary>
     [Header("追击停止距离")]
     [Min(0)]
@@ -53,7 +64,7 @@ public class EnemyController : ActorController
     /// <summary>攻击正常退出或被中断后等待的秒数；默认1.5秒，可以与受击动画重叠，打开背包暂停游戏时不继续计时。</summary>
     [Min(0)]
     public float recoveryDuration = 1.5f;
-    /// <summary>敌人追击或返回时重新计算路径的间隔，默认0.5秒；不需要每个画面帧都重新寻路。</summary>
+    /// <summary>敌人追击、返回或巡逻时重新计算路径的间隔，默认0.5秒；不需要每个画面帧都重新寻路。</summary>
     [Header("导航路径")]
     [Min(0.05f)]
     public float pathRefreshInterval = 0.5f;
@@ -68,6 +79,12 @@ public class EnemyController : ActorController
     private EnemyInput enemyInput;
     /// <summary>Awake记住的敌人根物体位置，作为返回目标；停用后重新启用不会把途中位置当成新出生位置。</summary>
     private Vector3 spawnPosition;
+    /// <summary>敌人当前走向或正在停留的巡逻点下标；启用控制器或完成返回时从0重新开始。</summary>
+    private int patrolPointIndex;
+    /// <summary>当前巡逻点的停留结束时间，使用Time.time；-1表示敌人正在走向巡逻点，还没有开始停留。</summary>
+    private float patrolWaitEndTime = -1f;
+    /// <summary>实际打伤敌人的当前玩家；敌人能行动且原攻击等待结束后再处理，避免受击过程中转身或出招。</summary>
+    private Transform pendingDamageAttacker;
     /// <summary>敌人是否因为已经靠近玩家而停住；停止和恢复使用不同距离，避免在边界附近反复走停。</summary>
     private bool isStoppedNearPlayer;
     /// <summary>本次攻击后的等待结束时间，使用受Time.timeScale影响的Time.time。</summary>
@@ -113,15 +130,14 @@ public class EnemyController : ActorController
         weapons.weaponControllerRight.weaponData = factory.InitializeWeapon(sword.gameObject, attack);
     }
 
-    /// <summary>敌人控制器启用时，在出生位置附近进入待机，否则继续返回；清除近距离停止标记、原占位攻击信号和移动方向。</summary>
+    /// <summary>敌人控制器启用时，在出生位置附近调用BeginPatrol，有巡逻点才巡逻，否则待机；远处启用先返回，并清除旧受伤记录及输入。</summary>
     private void OnEnable()
     {
-        currentState = Vector3.Distance(transform.position, spawnPosition) > returnArrivalDistance
-            ? EnemyState.Return : EnemyState.Idle;
-        isStoppedNearPlayer = false;
+        pendingDamageAttacker = null;
         enemyInput.RB = false;
         enemyInput.StopMovement();
-        ClearNavigationPath();
+        if (Vector3.Distance(transform.position, spawnPosition) > returnArrivalDistance) BeginReturn();
+        else BeginPatrol();
     }
 
     /// <summary>敌人控制器停用时清除方向、普通水平速度和未执行的Attack信号，并关闭武器伤害碰撞体。</summary>
@@ -129,6 +145,7 @@ public class EnemyController : ActorController
     {
         InterruptActions();
         currentState = EnemyState.Idle;
+        pendingDamageAttacker = null;
     }
 
     /// <summary>
@@ -137,6 +154,7 @@ public class EnemyController : ActorController
     /// </summary>
     protected override void Update()
     {
+        if (IsExecuting) return;
         // 暂停、受击、死亡或动画锁定时也要清旧方向，不能只返回并留下上一帧的追击输入。
         enemyInput.StopMovement();
         // 敌人决定行为前先检查中断，已经死亡、受击或失去目标时不能继续发起攻击。
@@ -151,8 +169,11 @@ public class EnemyController : ActorController
             }
             if (currentState != EnemyState.Recover)
             {
+                // 受击动画和原攻击等待都结束后，先处理受伤发现，再继续原来的距离、返回及攻击判断。
+                ReactToDamage();
                 UpdateState();
                 if (currentState == EnemyState.Return) UpdateReturnMovement();
+                else if (currentState == EnemyState.Patrol) UpdatePatrolMovement();
                 else if (!TryStartAttack()) UpdateChaseMovement();
             }
         }
@@ -168,6 +189,7 @@ public class EnemyController : ActorController
     /// </summary>
     protected override void FixedUpdate()
     {
+        if (IsExecuting) return;
         // 例如Update已经算好追击速度，但敌人在下一次物理更新前受到致命伤害。
         // 这里再次检查并清掉旧速度，避免刚体继续使用死亡前算好的移动结果；受击、目标失效或Timeline锁定同理。
         UpdateInterruptions();
@@ -181,10 +203,41 @@ public class EnemyController : ActorController
         base.FixedUpdate();
     }
 
-    /// <summary>待机或返回时检查范围内的玩家能否被发现；追击时超过丢失距离或活动范围就调用BeginReturn。</summary>
+    /// <summary>ActorManager.HitOrDie在敌人实际掉血且存活时调用；只记住当前绑定的玩家，不立即转身、移动或攻击。</summary>
+    public void NotifyDamageReceived(Transform attacker)
+    {
+        // 只响应当前玩家造成的伤害；本批不让敌人互相攻击，也不建立多个攻击者的仇恨列表。
+        if (attacker == player) pendingDamageAttacker = attacker;
+    }
+
+    /// <summary>Update在敌人可行动且原攻击等待结束后调用；双方仍在活动范围内就直接追击玩家，否则继续返回，不要求玩家先进入视野。</summary>
+    private void ReactToDamage()
+    {
+        if (pendingDamageAttacker == null) return;
+
+        // 每次受伤记录只处理一次；玩家已经被替换、死亡或停用时，不沿用旧攻击者的信息。
+        Transform attacker = pendingDamageAttacker;
+        pendingDamageAttacker = null;
+        if (attacker != player || !HasValidTarget()) return;
+
+        // 等敌人恢复行动后再检查位置：例如玩家砍完一刀就跑出20米范围，敌人受击结束后仍然返回。
+        if (Vector3.Distance(transform.position, spawnPosition) > activityRadius ||
+            Vector3.Distance(player.position, spawnPosition) > activityRadius)
+        {
+            BeginReturn();
+            return;
+        }
+
+        // 敌人已经被玩家打伤，不再要求玩家进入前方视野；后面仍执行原12米丢失距离和攻击遮挡检查。
+        currentState = EnemyState.Chase;
+        isStoppedNearPlayer = false;
+        ClearNavigationPath();
+    }
+
+    /// <summary>待机、巡逻或返回时检查范围内的玩家能否被发现；追击时超过丢失距离或活动范围就调用BeginReturn。</summary>
     private void UpdateState()
     {
-        // 返回不依赖玩家引用；没有有效玩家时不检查发现和追击，后面的返回移动仍然可以执行。
+        // 返回和巡逻不依赖玩家引用；没有有效玩家时不检查发现和追击，后面的返回或巡逻移动仍然可以执行。
         if (!HasValidTarget()) return;
         float distance = Vector3.Distance(transform.position, player.position);
         // 计算敌人当前位置到出生位置的直线距离，包含高度差；用于判断敌人是否处于活动范围内。
@@ -193,14 +246,15 @@ public class EnemyController : ActorController
         {
             case EnemyState.Idle:
             case EnemyState.Return:
-                // 待机和返回都使用发现距离、模型前方视野及墙壁检查；双方还必须在出生位置的活动范围内。
+            case EnemyState.Patrol:
+                // 待机、巡逻和返回都使用发现距离、模型前方视野及墙壁检查；双方还必须在出生位置的活动范围内。
                 // 玩家仍在活动范围外时不重新追击，避免敌人在20米边界反复追出去又返回。
                 if (distanceFromSpawn <= activityRadius && Vector3.Distance(player.position, spawnPosition) <= activityRadius &&
                     distance <= detectionDistance && CanSeePlayer())
                 {
                     currentState = EnemyState.Chase;
                     isStoppedNearPlayer = false;
-                    ClearNavigationPath(); // 原路径可能指向出生位置，重新追击必须改为走向玩家。
+                    ClearNavigationPath(); // 原路径可能指向出生位置或巡逻点，重新追击必须改为走向玩家。
                 }
                 break;
             case EnemyState.Chase:
@@ -210,7 +264,7 @@ public class EnemyController : ActorController
         }
     }
 
-    /// <summary>UpdateState在待机或返回、双方处于活动范围内且玩家处于发现距离内时调用；玩家在模型前方视野内，并且身体之间没有Ground或Obstacle层遮挡时返回true。</summary>
+    /// <summary>UpdateState在待机、巡逻或返回、双方处于活动范围内且玩家处于发现距离内时调用；玩家在模型前方视野内，并且身体之间没有Ground或Obstacle层遮挡时返回true。</summary>
     private bool CanSeePlayer()
     {
         // 敌人走路时转动的是视觉模型，根物体不一定同步转动，所以视野使用PlayerModel的朝向。
@@ -222,7 +276,7 @@ public class EnemyController : ActorController
         // 从敌人脚下上方1米连到玩家脚下上方1米，检查两人身体之间有没有墙。
         // 检测Ground和Obstacle层并忽略触发器；角色、武器和交互触发器不会挡住敌人自己的视线。
         // Linecast检测到遮挡返回true，所以取反：没有墙才表示敌人能看见玩家。
-        // ponytail: 当前只检查身体之间的一条线，不加入听觉、受伤发现、搜索最后位置或多条视线检测。
+        // ponytail: 视野只检查身体之间的一条线，不加入听觉、搜索最后位置或多条视线；受伤发现由实际扣血入口另行通知。
         return !Physics.Linecast(transform.position + Vector3.up, player.position + Vector3.up,
             LayerMask.GetMask("Ground", "Obstacle"), QueryTriggerInteraction.Ignore);
     }
@@ -314,12 +368,13 @@ public class EnemyController : ActorController
         {
             InterruptActions();
             currentState = EnemyState.Idle;
+            pendingDamageAttacker = null;
             isStoppedNearPlayer = false;
             return;
         }
 
-        // 玩家死亡、停用或引用丢失时，敌人不能继续攻击；已经在返回的敌人不需要玩家，也不能每帧重置返回路径。
-        if (!HasValidTarget() && currentState != EnemyState.Return)
+        // 玩家死亡、停用或引用丢失时，敌人不能继续攻击；返回和巡逻不需要玩家，不能因此每帧取消移动并重置路径。
+        if (!HasValidTarget() && currentState != EnemyState.Return && currentState != EnemyState.Patrol)
         {
             InterruptActions();
             isStoppedNearPlayer = false;
@@ -379,7 +434,7 @@ public class EnemyController : ActorController
         ClearNavigationPath();
     }
 
-    /// <summary>Update在Return状态调用；沿已有导航流程走向出生位置，到达0.5米附近且导航直线畅通后停下并进入Idle，不回血。</summary>
+    /// <summary>Update在Return状态调用；沿已有导航走向出生位置，到达0.5米附近且导航直线畅通后调用BeginPatrol，没有巡逻点则待机，不回血。</summary>
     private void UpdateReturnMovement()
     {
         Vector3 direction = spawnPosition - transform.position;
@@ -387,8 +442,7 @@ public class EnemyController : ActorController
         // 隔着薄墙时不能只看距离就完成返回，仍要沿导航路线走到出生位置这一侧。
         if (direction.magnitude <= returnArrivalDistance && HasDirectNavigationPath(spawnPosition))
         {
-            currentState = EnemyState.Idle;
-            ClearNavigationPath();
+            BeginPatrol();
             StopOrdinaryMovement();
             return;
         }
@@ -398,7 +452,66 @@ public class EnemyController : ActorController
             enemyInput.SetMoveDirection(navigationDirection);
     }
 
-    /// <summary>清除旧路径，下一次追击或返回时立即重新计算；攻击、中断、切换目标、停止移动或重新启用时调用。</summary>
+    /// <summary>OnEnable在出生位置附近启用时调用，UpdateReturnMovement完成返回时也调用；从第0个巡逻点重新开始，没有配置巡逻点则进入Idle。</summary>
+    private void BeginPatrol()
+    {
+        patrolPointIndex = 0;
+        patrolWaitEndTime = -1f;
+        isStoppedNearPlayer = false;
+        currentState = patrolPoints.Length > 0 ? EnemyState.Patrol : EnemyState.Idle;
+        ClearNavigationPath();
+    }
+
+    /// <summary>Update在Patrol状态调用；沿原导航走向当前巡逻点，到点停留后循环到下一个点，期间仍服从原受击、暂停和死亡限制。</summary>
+    private void UpdatePatrolMovement()
+    {
+        // 敌人被挤到活动范围外时先返回；巡逻也不能一直走到出生位置20米以外。
+        if (Vector3.Distance(transform.position, spawnPosition) > activityRadius)
+        {
+            BeginReturn();
+            return;
+        }
+        if (patrolPoints.Length == 0)
+        {
+            BeginPatrol();
+            return;
+        }
+
+        // 已经到点：停留结束前不发移动方向；结束后改为下一个点，最后一个点之后回到第0个点。
+        if (patrolWaitEndTime >= 0)
+        {
+            if (Time.time < patrolWaitEndTime) return;
+            patrolPointIndex = (patrolPointIndex + 1) % patrolPoints.Length;
+            patrolWaitEndTime = -1f;
+            ClearNavigationPath();
+        }
+
+        Transform point = patrolPoints[patrolPointIndex];
+        // 例如Inspector留了一个空格，或把巡逻点放到活动范围外：本帧跳过该点，不为它计算路径。
+        if (point == null || Vector3.Distance(point.position, spawnPosition) > activityRadius)
+        {
+            patrolPointIndex = (patrolPointIndex + 1) % patrolPoints.Length;
+            ClearNavigationPath();
+            return;
+        }
+
+        Vector3 direction = point.position - transform.position;
+        direction.y = 0;
+        // 隔着薄墙时即使距离很近也不能算到达，仍需沿导航走到巡逻点这一侧。
+        if (direction.magnitude <= patrolArrivalDistance && HasDirectNavigationPath(point.position))
+        {
+            patrolWaitEndTime = Time.time + patrolWaitDuration;
+            ClearNavigationPath();
+            StopOrdinaryMovement();
+            return;
+        }
+
+        // 巡逻只把寻路目标换成当前巡逻点，方向仍由EnemyInput保存，刚体仍由ActorController移动。
+        if (TryGetNavigationDirection(point.position, out Vector3 navigationDirection))
+            enemyInput.SetMoveDirection(navigationDirection);
+    }
+
+    /// <summary>清除旧路径，下一次追击、返回或巡逻时立即重新计算；攻击、中断、切换目标、停止移动或重新启用时调用。</summary>
     private void ClearNavigationPath()
     {
         pathCorners = Array.Empty<Vector3>();
@@ -406,7 +519,7 @@ public class EnemyController : ActorController
         nextPathRefreshTime = Time.time;
     }
 
-    /// <summary>在敌人与destination附近寻找导航点，再计算完整路径；destination是玩家位置或出生位置，没有完整路径就等下次刷新再尝试。</summary>
+    /// <summary>在敌人与destination附近寻找导航点，再计算完整路径；destination是玩家位置、出生位置或巡逻点，没有完整路径就等下次刷新再尝试。</summary>
     private void RefreshNavigationPath(Vector3 destination)
     {
         nextPathRefreshTime = Time.time + pathRefreshInterval;
@@ -427,7 +540,7 @@ public class EnemyController : ActorController
     }
 
     /// <summary>
-    /// 追击或返回时按间隔刷新通往destination的路径，跳过已经走到的拐点，输出下一拐点的水平单位方向；没有可走拐点时返回false。
+    /// 追击、返回或巡逻时按间隔刷新通往destination的路径，跳过已经走到的拐点，输出下一拐点的水平单位方向；没有可走拐点时返回false。
     /// </summary>
     private bool TryGetNavigationDirection(Vector3 destination, out Vector3 direction)
     {
@@ -458,7 +571,7 @@ public class EnemyController : ActorController
     }
 
     /// <summary>
-    /// 检查敌人能否沿导航直线走到destination，用来避免敌人隔着已烘焙的墙停住、出招或完成返回。
+    /// 检查敌人能否沿导航直线走到destination，用来避免敌人隔着已烘焙的墙停住、出招或误判已经到达返回位置及巡逻点。
     /// 注意：它不检查视野，也不能代替物理遮挡检测。
     /// </summary>
     private bool HasDirectNavigationPath(Vector3 destination)
@@ -474,13 +587,14 @@ public class EnemyController : ActorController
         return !NavMesh.Raycast(start.position, target.position, out _, NavMesh.AllAreas);
     }
 
-    /// <summary>CanActOnGround允许行动时，Return可以返回，Chase还要求玩家有效；返回不依赖玩家引用。</summary>
+    /// <summary>CanActOnGround允许行动时，Return和Patrol可以移动，Chase还要求玩家有效；返回和巡逻不依赖玩家引用。</summary>
     public bool CanEnemyMove()
     {
-        return (currentState == EnemyState.Return || (currentState == EnemyState.Chase && HasValidTarget())) && CanActOnGround();
+        return (currentState == EnemyState.Return || currentState == EnemyState.Patrol ||
+            (currentState == EnemyState.Chase && HasValidTarget())) && CanActOnGround();
     }
 
-    /// <summary>普通追击、返回与新攻击都要求敌人处于可行动的Ground状态；Recover计时结束也不能绕过受击、死亡或动画锁。</summary>
+    /// <summary>普通追击、返回、巡逻与新攻击都要求敌人处于可行动的Ground状态；任何等待结束也不能绕过受击、死亡或动画锁。</summary>
     private bool CanActOnGround()
     {
         if (!isActiveAndEnabled || IsDead || !PI.isActiveAndEnabled || !PI.inputEnabled ||

@@ -32,7 +32,7 @@ public class QuickbarHUD : MonoBehaviour
     /// <summary>显示绑定失败的原因或“物品已用完”；提示位于三个显示区域之外，主栏与随身包模式都能看到，可不配置。</summary>
     public TMP_Text bindingFeedback;
 
-    /// <summary>背包编辑区域的快捷格共用这个物品说明框；普通四向游戏视图不接收鼠标射线。</summary>
+    /// <summary>背包编辑区域的快捷格共用右侧固定物品详情；普通四向游戏视图不接收鼠标射线。</summary>
     public TooltipUI tooltip;
 
     /// <summary>HUD启用时登记绑定、库存、当前道具选择、物品用完提示和装备监听，再读取最新内容；登记监听本身不会执行刷新。</summary>

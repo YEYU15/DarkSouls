@@ -20,6 +20,14 @@ public class InteractiveObjectController : MonoBehaviour
         animator.Update(0f);
     }
 
+    /// <summary>SaveGameManager读档时调用；拉杆沿用TreasureBox状态机，Open状态被替换成LeverOff，直接显示拉动后的姿态，不播放交互Timeline。</summary>
+    public void RestoreActivatedLever()
+    {
+        animator.SetBool("Lock", false);
+        animator.Play("Base Layer.Open", 0, 1f);
+        animator.Update(0f);
+    }
+
     /// <summary>
     /// 通过 Animator 设置 Lock 状态，供 Timeline 的脚本轨道调用
     /// </summary>

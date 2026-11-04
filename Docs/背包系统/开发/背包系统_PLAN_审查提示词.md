@@ -59,8 +59,8 @@ Assets/Scripts/Controller/WeaponController.cs
 Assets/Scripts/ControllClass/ButtonClass.cs
 Assets/Scripts/ControllClass/TimerClass.cs
 Assets/Scripts/WeaponData.cs
-Assets/StabPlayable/StabPlayableBehaviour.cs
-Assets/StabPlayable/StabPlayableClip.cs
+Assets/Scripts/Timeline/StabPlayable/StabPlayableBehaviour.cs
+Assets/Scripts/Timeline/StabPlayable/StabPlayableClip.cs
 ```
 
 **历史附件已移除**：需求发散与初版PRD审查报告已于2026-10-02按用户确认删除，不再要求上传。需求看当前PRD，架构事实看当前两份架构文档及实际代码。

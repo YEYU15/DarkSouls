@@ -24,14 +24,15 @@ public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, 
         _panel = panel;
         SourceIndex = sourceIndex;
         Item = item;
-        // 原格子背景为黑色；背景图片改为白色，由Selectable的颜色状态显示黑底或金色高亮。
-        targetGraphic = GetComponent<Image>();
+        // 原生Selectable只改变细边框的颜色，格子底色和物品图标保持原样。
+        targetGraphic = GetComponent<InventorySlotUI>().focusFrame;
         ColorBlock slotColors = colors;
-        slotColors.normalColor = targetGraphic.color;
-        slotColors.highlightedColor = new Color(0.16f, 0.19f, 0.25f);
-        slotColors.selectedColor = new Color(0.5f, 0.39f, 0.2f);
+        slotColors.normalColor = new Color(0.35f, 0.29f, 0.21f);
+        slotColors.highlightedColor = new Color(0.65f, 0.52f, 0.32f);
+        slotColors.selectedColor = new Color(1f, 0.76f, 0.36f);
         slotColors.pressedColor = slotColors.selectedColor;
-        slotColors.fadeDuration = 0;
+        // 方向键切换时立即显示边框颜色，避免颜色渐变让选中反馈显得滞后。
+        slotColors.fadeDuration = 0f;
         targetGraphic.color = Color.white;
         colors = slotColors;
     }

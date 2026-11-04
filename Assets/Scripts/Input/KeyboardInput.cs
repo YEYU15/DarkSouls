@@ -16,13 +16,15 @@ public class KeyboardInput : PlayerInputInterface
     /// <summary>角色向右移动的键名，默认D。</summary>
     public string KeyRight = "d";
 
-    /// <summary>翻滚、奔跑和跳跃共用的按键名称，默认空格，由按键状态机区分操作。</summary>
-    public string KeyA = "space";
-    /// <summary>右手攻击的键名，默认鼠标左键；配合左Shift输出重攻击。</summary>
+    /// <summary>闪避和快跑共用按键，默认左Shift；已有场景需要同步Inspector配置。</summary>
+    public string KeyA = "left shift";
+    /// <summary>独立跳跃按键，按下时请求一次跳跃。</summary>
+    public string KeyJump = "space";
+    /// <summary>右手攻击的键名，默认鼠标左键；配合左Ctrl输出重攻击。</summary>
     public string KeyB = "mouse 0";
     /// <summary>交互修饰键的键名，默认E，用于短按交互和长按随身包。</summary>
     public string KeyC = "e";
-    /// <summary>左手攻击及防御的键名，默认鼠标右键；配合左Shift输出重攻击。</summary>
+    /// <summary>左手攻击及防御的键名，默认鼠标右键；配合左Ctrl输出重攻击。</summary>
     public string KeyD = "mouse 1";
 
     /// <summary>鼠标水平移动转换为视角输入时使用的灵敏度倍率。</summary>
@@ -35,7 +37,7 @@ public class KeyboardInput : PlayerInputInterface
     [Header("黑魂键位")]
     public string KeyLockOn = "q";
 
-    /// <summary>翻滚与奔跑共用按键的状态机，也保留当前连续按压跳跃判断。</summary>
+    /// <summary>翻滚与奔跑共用按键的状态机，不再用于生成跳跃。</summary>
     public ButtonClass buttonClassRun = new ButtonClass();
     /// <summary>锁定按键的状态机，用于产生按下和长按请求。</summary>
     public ButtonClass buttonClassLockOn = new ButtonClass();
@@ -67,6 +69,8 @@ public class KeyboardInput : PlayerInputInterface
         targetDirectionForward = (Input.GetKey(KeyUp) ? 1.0f : 0) - (Input.GetKey(KeyDown) ? 1.0f : 0);
         targetDirectionRight = (Input.GetKey(KeyRight) ? 1.0f : 0) - (Input.GetKey(KeyLeft) ? 1.0f : 0);
 
+        HasMovementInput = targetDirectionForward * targetDirectionForward + targetDirectionRight * targetDirectionRight > 0.01f;
+
         // 2. 检查输入是否被禁用
         if (!inputEnabled)
         {
@@ -80,23 +84,17 @@ public class KeyboardInput : PlayerInputInterface
 
         CalculateDirectionMagVec();
 
-        // KeyA 作为 Cross 键：长按跑 / 连按跳 / 短按滚（与手柄一致的黑魂操作逻辑）
-        buttonClassRun.Tick(Input.GetKey(KeyA));
-        // 按一会才会开始跑, 另外保留惯性, 避免松手马上就停止跑步
-        run = (buttonClassRun.IsPressing && !buttonClassRun.IsDelaying) || (run && buttonClassRun.IsExtending);
-        // 按两次 run 就跳跃(黑魂操作逻辑)
-        jump = buttonClassRun.OnPressed && buttonClassRun.IsExtending;
-        // 短按 run 为翻滚
-        roll = buttonClassRun.OnReleased && buttonClassRun.IsDelaying;
+        ReadDodgeButton(buttonClassRun, Input.GetKey(KeyA));
+        jump = Input.GetKeyDown(KeyJump);
 
-        // 鼠标左键：右手轻击；Shift+鼠标左键：右手重击
-        RB = Input.GetKeyDown(KeyB) && !Input.GetKey("left shift");
-        RT = Input.GetKey(KeyB) && Input.GetKey("left shift");
+        // 鼠标左键：右手轻击；Ctrl+鼠标左键：右手重击
+        RB = Input.GetKeyDown(KeyB) && !Input.GetKey("left ctrl");
+        RT = Input.GetKey(KeyB) && Input.GetKey("left ctrl");
 
-        // 鼠标右键：左手轻击/防御；Shift+鼠标右键：左手重击/战技架势
-        LB = Input.GetKeyDown(KeyD) && !Input.GetKey("left shift");
-        LT = Input.GetKey(KeyD) && Input.GetKey("left shift");
-        defense = Input.GetKey(KeyD) && !Input.GetKey("left shift");
+        // 鼠标右键：左手轻击/防御；Ctrl+鼠标右键：左手重击/战技架势
+        LB = Input.GetKeyDown(KeyD) && !Input.GetKey("left ctrl");
+        LT = Input.GetKey(KeyD) && Input.GetKey("left ctrl");
+        defense = Input.GetKey(KeyD) && !Input.GetKey("left ctrl");
 
         // Q 键：短按切换锁定目标，长按取消锁定
         buttonClassLockOn.Tick(Input.GetKey(KeyLockOn));
@@ -200,5 +198,6 @@ public class KeyboardInput : PlayerInputInterface
     private void OnDisable()
     {
         SuppressInteractionUntilRelease();
+        SuppressLocomotionUntilRelease();
     }
 }

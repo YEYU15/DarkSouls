@@ -84,7 +84,7 @@ public class StateManager : ActorManagerInterface
         IsDefense = IsAllowDefense && actorManager.actorController.CheckState("Defense", "Defense");
         // 翻滚、后跳和Timeline播放（开箱、拉杆、处决）期间无敌；
         // Timeline播放期间敌人无法打断这些动作，保证开箱/拉杆/处决能自然播完
-        IsInvincible = IsRoll || IsBackJump || actorManager.directorManager.IsPlaying();
+        IsInvincible = actorManager.actorController.IsExecuting || IsRoll || IsBackJump || actorManager.directorManager.IsPlaying();
     }
 
     public void ChangeHP(float value)

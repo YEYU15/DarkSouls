@@ -5,7 +5,7 @@
 源码：[InventorySave.cs](../../../Assets/Scripts/Save/InventorySave.cs)。本批只有一个新增方法：InventorySave.Capture。
 
 ```text
-后续保存协调脚本【尚未接入】
+SaveGameManager.CaptureCurrentData【SaveNow、休息与死亡共用】
 → InventorySave.Capture(inventory, data)【本批新增】
   → inventory.GetSlotSnapshot(index)【已有查询】：逐格取得库存副本
   → inventory.GetEquipped(slot)【已有查询】：取得各位置的装备定义
@@ -14,20 +14,20 @@
   → 把查询结果中的编号、数量等复制到data的对应记录
 ```
 
-Capture是普通静态方法，不是Unity生命周期回调，也没有登记或执行事件。当前启动游戏、拾取物品或退出Play都不会自动调用它。它也不会调用SaveFile.TrySave；后续保存协调脚本采集完整状态后，再调用文件保存。
+Capture是普通静态方法，不是Unity生命周期回调，也没有登记或执行事件。现有自动保存、休息和死亡流程通过CaptureCurrentData调用它。Capture本身不调用SaveFile.TrySave，文件写入仍由SaveGameManager安排。
 
 ## 1. Capture：调用方传入哪个背包、哪份数据
 
-从[Capture入口](../../../Assets/Scripts/Save/InventorySave.cs)开始阅读。inventory代表当前玩家的InventoryManager，data代表这次准备保存的SaveData。后续调用方先正常创建SaveData，在玩家装备初始化完成、一次物品操作结束后调用Capture。
+从[Capture入口](../../../Assets/Scripts/Save/InventorySave.cs)开始阅读。inventory代表当前玩家的InventoryManager，data代表这次准备保存的SaveData。SaveGameManager先创建或读取SaveData，在玩家装备初始化完成、一次物品操作结束后调用Capture。
 
-Capture只更新data.inventorySlots、data.equipmentSlots、data.quickbar和data.pouch。它保留同一份data中的玩家、检查点、拾取物、宝箱和地面掉落记录，方便后续批次继续采集。
+Capture只更新data.inventorySlots、data.equipmentSlots、data.quickbar和data.pouch。它保留同一份data中的玩家、检查点、拾取物、宝箱和地面掉落记录，供同一次CaptureCurrentData继续采集其他数据。
 
-例如以后保存流程中的调用片段是：
+以下仅展示背包采集片段，完整五类采集在CaptureCurrentData中执行：
 
 ```csharp
 SaveData data = new SaveData();
 InventorySave.Capture(inventory, data);
-// 后续还要采集玩家和场景进度；本批尚未接入完整保存流程。
+// 完整保存还会采集玩家与场景进度，不能把只有背包的片段直接写入文件。
 ```
 
 ## 2. Capture → GetSlotSnapshot：库存逐格复制
@@ -62,6 +62,6 @@ Capture不调用GetItemCount，也不记录CurrentQuickbarIndex或双手持状�
 
 只需要读InventorySave.Capture，依次看库存循环、装备循环、主栏循环和随身包循环。已有查询方法只负责返回当前数据，本批没有改变它们。
 
-本批独立编译与静态检查结果见[阶段任务](../开发/存档系统_阶段开发任务.md#save-3a交付记录)。没有新增或运行功能测试，没有进入Unity Play，没有读写实际存档文件。
+原批次交付记录及当前运行结果统一见[阶段任务](../开发/存档系统_阶段开发任务.md#当前进度)。原始编译记录不能代替后续Unity运行反馈。
 
-不用挂组件或配置按钮。当前完成了可以被调用的背包采集方法，尚不能退出后恢复游戏；下一小批SAVE-3b再实现数据恢复与手部模型同步。
+InventorySave不挂组件；采集已由SaveGameManager调用，退出继续、休息与死亡恢复沿用SAVE-3b的背包恢复方法。对应学习见[SAVE-3b](存档系统_SAVE-3b_分节学习.md)。

@@ -21,11 +21,11 @@ ActorManager.DoAction的Pickup分支【原方法中新增分支】
 ### 采集与恢复入口
 
 ```text
-后续保存协调入口【SAVE-5尚未接入】
+SaveGameManager.CaptureCurrentData【SaveNow、休息与死亡共用】
 → inventory.DropSave.Capture(data)
   → 用全部未拾回记录替换data.droppedItems
 
-后续继续游戏入口【SAVE-5尚未接入】
+SaveGameManager.LoadGame【加载场景并完成初始化、背包恢复后】
 → inventory.DropSave.TryRestore(inventory, data, catalog, out message)
   → ItemCatalog.Find：先找齐全部掉落记录的物品定义
   → 全部找到后替换内存记录
@@ -55,7 +55,7 @@ Guid.NewGuid生成一个唯一标识，ToString("N")把它变成不带连字符�
 
 当前共用Pickup预制体没有刚体或移动脚本，地面物品生成后不会移动，因此记录生成时的位置即可。以后增加物理散落时，才需要在采集阶段更新实际位置。
 
-RecordDropped执行时，库存尚未扣量；原TryDrop等待CreateDroppedPickup返回后才扣除。本次方法中不保存文件，后续协调入口必须等整个TryDrop成功结束，再一起采集库存和地面记录。
+RecordDropped执行时，库存尚未扣量；原TryDrop等待CreateDroppedPickup返回后才扣除。本次方法中不保存文件，现有自动保存通过库存事件登记请求，在整个TryDrop返回后一起采集库存和地面记录。
 
 ## 2. 拾回成功 → RecordCollected：移除对应记录
 
@@ -87,13 +87,13 @@ RemoveAll遍历列表，删除条件为true的记录。这里按dropId删除，�
 
 ## 3. Capture：保存全部尚未拾回的物品
 
-调用关系：后续保存协调入口 → DroppedItemSave.Capture。
+调用关系：SaveGameManager.CaptureCurrentData → DroppedItemSave.Capture。
 
 看[DroppedItemSave.Capture](../../../Assets/Scripts/Save/DroppedItemSave.cs)。方法先清空SaveData.droppedItems，再AddRange复制全部记录，不扫描当前场景，也不删除其他场景的历史掉落。
 
 运行列表和SaveData列表分别保存自己的成员排列；每份普通记录在创建后只读取，不在采集和恢复过程中修改字段。拾回删除运行列表中的成员，不会同时删除上次SaveData列表中的成员；下次Capture才会替换它。
 
-后续保存协调入口使用同一份SaveData采集库存和地面状态：
+CaptureCurrentData使用同一份SaveData采集库存和地面状态：
 
 ```csharp
 InventorySave.Capture(inventory, data);
@@ -102,11 +102,11 @@ inventory.ChestSave.Capture(data);
 inventory.DropSave.Capture(data);
 ```
 
-这只是SAVE-5的调用示例，当前没有正式自动保存调用方。Capture不发送事件、不修改库存、不读写文件。
+这里展示现有CaptureCurrentData中的库存与掉落采集片段，正式自动保存已经接入。Capture不发送事件、不修改库存、不读写文件。
 
 ## 4. TryRestore → Find → 生成Pickup
 
-调用关系：后续继续游戏入口 → DroppedItemSave.TryRestore → 复用ItemCatalog.Find与现有Pickup预制体。
+调用关系：SaveGameManager.LoadGame → DroppedItemSave.TryRestore → 复用ItemCatalog.Find与现有Pickup预制体。
 
 看[DroppedItemSave.TryRestore](../../../Assets/Scripts/Save/DroppedItemSave.cs)。调用方先加载目标场景、完成玩家初始化与背包恢复，然后在这个刚加载的场景调用一次；本方法不清理或替换已经存在的动态掉落物，不能在同一场景反复调用来刷新界面。
 
@@ -128,6 +128,6 @@ TryRestore成功返回true和空message。找不到定义的失败会保留原�
 
 本批继续使用现有PickUp_Test预制体和InventoryManager.dropPickupPrefab引用，不新增组件，不手动填写dropId，不修改场景、预制体或物品资产。
 
-独立Unity引用编译与静态调用、编号、数量和文档链接核对见[阶段任务](../开发/存档系统_阶段开发任务.md#save-4c交付记录)。没有新增或运行功能测试，没有进入Unity Play，没有读写实际存档。
+原批次交付记录及当前运行结果统一见[阶段任务](../开发/存档系统_阶段开发任务.md#当前进度)。原始编译记录不能代替后续Unity运行反馈。
 
-丢弃登记和拾回移除已接入实际玩法，Capture与TryRestore仍等待SAVE-5正式调用。下一批接入继续游戏后，才能验证退出重进后地面物品位置和数量保持、拾回后不重复生成。
+丢弃登记、拾回移除、Capture与TryRestore均已接入；当前可以按退出继续、休息和死亡流程核对地面物品位置、数量及拾回后不重复生成。专项运行结果见阶段任务。

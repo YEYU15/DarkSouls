@@ -1,6 +1,6 @@
 # S8b：负重档位的实际动作效果
 
-> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI/角色控制器_拆分第一批_分节学习.md)。
+> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI/学习/角色控制器_拆分第一批_分节学习.md)。
 
 S8a 只做计重和显示，本批让重量比真正影响角色动作。轻/中/重三档翻滚的前进速度和动画播放速度不同，超重时禁止奔跑和翻滚、只能慢走。项目只有一套翻滚动画资产，三档用播放速度参数区分；无敌帧复用既有判定，本批不新增受击代码。用户拍板：翻滚前进速度轻 3 / 中 2 / 重 1 米每秒，动画速度 1.15 / 1.0 / 0.85，超重慢走倍率 0.5，静止翻滚改为向前翻出一段。
 
@@ -50,7 +50,7 @@ Animator 进入 Roll 状态（状态机行为 OnStateEnter）
 
 ## 4. RollSpeed 参数：Animator 状态的速度乘数
 
-打开 [Actor.controller](../../../Assets/Animator/Actor.controller) 的 Roll 状态。本批给它启用了 Speed 参数，绑定到新增的 float 参数 `RollSpeed`（默认 1，避免未设置时动画静止）。
+打开 [Actor.controller](../../../Assets/Art/Animator/Actor.controller) 的 Roll 状态。本批给它启用了 Speed 参数，绑定到新增的 float 参数 `RollSpeed`（默认 1，避免未设置时动画静止）。
 
 工作机制：Animator 状态的 Speed Parameter 不是改动画时长，而是改播放速度——`RollSpeed = 1.15` 时动画比原速快 15%，`0.85` 时慢 15%。轻档角色翻得敏捷，重档迟滞，配合前进速度差异，三档肉眼可辨。项目只有 `ybot@Sprinting Forward Roll` 一套翻滚动画，没有轻/中/重三套独立资产；用速度参数区分是当前资产下的实现，WT-01..03 的"动画"维度属于参数级实现，待独立资产到位后可换成动画状态切换，两个方案不冲突。
 

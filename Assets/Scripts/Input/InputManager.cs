@@ -63,6 +63,8 @@ public class InputManager : PlayerInputInterface
         {
             // 输入代理清移动、战斗、交互和随身包长按状态，不让角色继续执行普通操作。
             ClearOutput();
+            // 暂停时取消旧闪避按压；普通跳跃或受击只清代理输出，允许按住快跑键恢复移动。
+            if (Time.timeScale <= 0) SuppressSourceLocomotion();
 
             // 输入代理仍复制当前设备的视角信号；相机是否实际转动由相机脚本决定。
             if (gameplayResetFrame != Time.frameCount) CopyCameraInput();
@@ -80,6 +82,7 @@ public class InputManager : PlayerInputInterface
     /// <summary>清空所有输出字段，用于输入被禁用时</summary>
     void ClearOutput()
     {
+        HasMovementInput = false;
         DirectionForward = 0;
         DirectionRight = 0;
         DirectionMagnitude = 0;
@@ -140,6 +143,7 @@ public class InputManager : PlayerInputInterface
     {
         // 输入代理不能等LateUpdate才清输入，否则关闭背包的同帧可能执行旧攻击或转动镜头。
         gameplayResetFrame = Time.frameCount;
+        SuppressSourceLocomotion();
         DiscardInventorySnapshot();
         ClearOutput();
         JForward = JRight = 0;
@@ -150,8 +154,16 @@ public class InputManager : PlayerInputInterface
         if (psInput != null) psInput.SuppressInteractionUntilRelease();
     }
 
+    /// <summary>清除两个设备的当前动作请求，并取消旧闪避按压，防止恢复输入时释放按键补发闪避。</summary>
+    private void SuppressSourceLocomotion()
+    {
+        if (keyboardInput != null) keyboardInput.SuppressLocomotionUntilRelease();
+        if (psInput != null) psInput.SuppressLocomotionUntilRelease();
+    }
+
     private void OnDisable()
     {
+        SuppressSourceLocomotion();
         // 输入代理组件被停用：输入代理丢弃快照，并清请求、普通动作和视角输出。
         // 只把inputEnabled设为false不会触发OnDisable。
         DiscardInventorySnapshot();
@@ -301,6 +313,7 @@ public class InputManager : PlayerInputInterface
         JRight = source.JRight;
 
         // 复制动作按键
+        HasMovementInput = source.HasMovementInput;
         run = source.run;
         jump = source.jump;
         roll = source.roll;

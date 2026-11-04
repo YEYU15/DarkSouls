@@ -13,6 +13,7 @@ public class PlayerController : ActorController
     /// <summary>先处理背包请求，再处理玩家动作；没有被背包或死亡条件阻止时，更新共用运动。</summary>
     protected override void Update()
     {
+        if (IsExecuting) return;
         // 玩家先领取一次快照并处理背包开合；关闭路径放在死亡早退前，不让世界卡在暂停。
         bool twoHandRequested = false;
         if (CompareTag("Player") && ProcessInventoryInput(out twoHandRequested)) return;
@@ -26,13 +27,13 @@ public class PlayerController : ActorController
         if (CompareTag("Player"))
         {
             UpdateLockOn();
-            // 角色控制器记录本帧是否提交轻攻击，只用于防止同帧启动交互，不保存连段请求。
-            bool lightAttackSubmitted = UpdateCombatActions(twoHandRequested);
+            // 角色控制器记录本帧是否提交跳跃、闪避或轻攻击，防止同帧启动交互，不保存请求。
+            bool actionSubmitted = UpdateCombatActions(twoHandRequested);
 
             // 角色控制器收到交互请求后，沿用现有OnAction事件分发；该事件名称和处理逻辑不变。
-            // 本帧刚提交轻攻击但Animator尚未进入攻击状态：角色控制器也不同时提交交互。
+            // 本帧刚提交动作但Animator尚未切换状态时，角色控制器也不同时提交交互。
             // 交互请求已放到玩家输入基类，角色控制器不再从共用角色输入读取它。
-            if (PI is PlayerInputInterface playerInput && playerInput.InteractRequest && !lightAttackSubmitted && !twoHandRequested)
+            if (PI is PlayerInputInterface playerInput && playerInput.InteractRequest && !actionSubmitted && !twoHandRequested)
             {
                 InvokeInteraction();
             }
@@ -65,9 +66,13 @@ public class PlayerController : ActorController
 
         if (inputManager.TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot))
         {
-            // Esc或手柄圆圈键的返回请求优先；同批还有Tab/Options时，也不把返回解释成打开背包。
+            // Esc保留原返回规则；Options开合优先于Circle取消，Circle不能关闭整个背包。
             if (snapshot.HasRequest(InventoryInputRequest.CloseInventory)) TryCloseInventory();
             else if (snapshot.HasRequest(InventoryInputRequest.OpenInventory)) TryToggleInventory();
+            else if (snapshot.HasRequest(InventoryInputRequest.CancelInventoryAction))
+            {
+                if (inventory.IsOpen) inventory.panelUI.TryCancelItemActions();
+            }
             else if (snapshot.HasRequest(InventoryInputRequest.ToggleTwoHand))
             {
                 // 成功或失败都消费本次请求，不在同一帧退回轻击、弹反或交互，也不保存到动作结束后。
@@ -117,7 +122,7 @@ public class PlayerController : ActorController
         return actorManager.inventoryManager.ToggleOpen();
     }
 
-    /// <summary>Esc或手柄圆圈键请求先取消库存操作菜单或丢弃确认窗，没有窗口时才关闭背包；背包已关闭时不反过来打开。</summary>
+    /// <summary>Esc先取消库存操作菜单或丢弃确认窗，没有窗口时才关闭背包；手柄Circle不调用此入口。</summary>
     public override bool TryCloseInventory()
     {
         if (actorManager == null || actorManager.inventoryManager == null) return false;
@@ -187,7 +192,7 @@ public class PlayerController : ActorController
     /// <summary>
     /// 处理玩家战斗输入；攻击期间只接受后续轻攻击，不执行跳跃、翻滚、重攻击、弹反或防御。
     /// twoHandRequested为true表示本帧处理了单手或双手持切换请求，跳过轻攻击和弹反，跳跃及翻滚仍按原规则处理。
-    /// 返回本帧是否已提交轻攻击，供Update阻止同帧交互；这个结果不保存到下一帧。
+    /// 返回本帧是否已提交跳跃、闪避或轻攻击，供Update阻止同帧交互；这个结果不保存到下一帧。
     /// </summary>
     private bool UpdateCombatActions(bool twoHandRequested)
     {
@@ -195,19 +200,29 @@ public class PlayerController : ActorController
         bool isAttacking = IsInAttackState();
         bool lightAttackSubmitted = false;
 
-        if (!isAttacking && PI.roll && CheckState("Ground") && CurrentLoadLevel != EquipLoadLevel.Overloaded)
+        // 同帧只提交一个动作；接地、当前Ground以及过渡目标都满足时才允许起跳或闪避。
+        bool canStartMovementAction = PI.inputEnabled && Time.timeScale > 0 && !IsDead && !IsExecuting &&
+            !animator.GetBool("Lock") && !actorManager.directorManager.IsPlaying() &&
+            animator.GetBool("IsGround") && CheckState("Ground") &&
+            (!animator.IsInTransition(0) || animator.GetNextAnimatorStateInfo(0).IsName("Ground")) &&
+            CurrentLoadLevel != EquipLoadLevel.Overloaded;
+        if (canStartMovementAction && (PI.jump || PI.roll))
         {
-            // 超重时角色控制器拒绝翻滚请求，玩家需要先卸下装备降低负重。
-            // RollSpeed按当前档位设置，轻档动画加快、重档减慢；中档为1表示原速。
-            animator.SetFloat("RollSpeed", GetRollAnimationSpeed(CurrentLoadLevel));
-            animator.SetTrigger("Roll");
+            animator.ResetTrigger("Jump");
+            animator.ResetTrigger("Roll");
+            animator.ResetTrigger("Attack");
+            animator.ResetTrigger("CounterBack");
+            animator.SetBool("Defense", false);
+            animator.SetLayerWeight(animator.GetLayerIndex("Defense"), 0);
+            if (PI.jump) animator.SetTrigger("Jump");
+            else
+            {
+                animator.SetBool("DodgeMoving", ((PlayerInputInterface)PI).HasMovementInput);
+                animator.SetFloat("RollSpeed", GetRollAnimationSpeed(CurrentLoadLevel));
+                animator.SetTrigger("Roll");
+            }
             canAttack = false;
-        }
-
-        if (!isAttacking && PI.jump)
-        {
-            animator.SetTrigger("Jump");
-            canAttack = false;
+            return true;
         }
 
         // 普通输入允许且游戏未暂停：角色可以从地面起手，或在攻击期间提交后续轻攻击。

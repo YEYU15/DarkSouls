@@ -78,6 +78,7 @@ public class BattleManager : ActorManagerInterface
             LayerMask.GetMask("Ground", "Obstacle"), QueryTriggerInteraction.Ignore);
     }
 
+    /// <summary>武器进入身体触发器时计算攻击有效性、近似命中位置和打击方向，再交给ActorManager判定是否真正扣血。</summary>
     void OnTriggerEnter(Collider collider)
     {
         // 获取攻击来源：碰撞体通常挂载在武器模型上，所以向父节点查找 WeaponController。
@@ -101,7 +102,39 @@ public class BattleManager : ActorManagerInterface
         // 确认碰到的是武器后，将物理碰撞结果连同“几何有效性”一起传给核心处理函数
         if (collider.tag == "Weapon")
         {
-            actorManager.TryDamage(targetWeaponController, attackValid, counterBackValid);
+            // throughDirection：从攻击者指向受击者，并继续向受击者身后延伸的水平方向。
+            // 去掉双方高度差，避免脚下位置不同让喷血方向大幅朝上或朝下。
+            Vector3 throughDirection = Vector3.ProjectOnPlane(receiver.transform.position - attacker.transform.position, Vector3.up).normalized;
+
+            // 从碰撞盒中心沿 throughDirection 走“对角线长度”那么远，保证这个点一定在身体外面。
+            Vector3 outsidePoint = collider.bounds.center + throughDirection * defCollider.bounds.size.magnitude;
+
+            // ClosestPoint：从外面那个点找身体表面上最近的点 → 得到“背向攻击者一侧的身体表面点”。
+            // 再沿 throughDirection 外推 0.04，让喷血点稍微离开身体，避免向后飞的血滴先穿过模型而被遮挡。
+            Vector3 hitPosition = defCollider.ClosestPoint(outsidePoint) + throughDirection * 0.04f;
+
+            // 主方向飞向受击者身后，再混入少量挥刀切向；左右横斩可以偏向不同侧，但不会主要飞回攻击者。
+            // swing：武器在命中点的挥砍方向（刀刃上同一个点的前后位移）。
+            Vector3 swing = targetWeaponController.GetSwingDirection(hitPosition);
+
+            // 把挥砍方向投影到垂直于主方向的平面，只取横向或上下的切向偏移。
+            // 原理：任何向量都能拆成“沿 throughDirection 的分量”+“垂直 throughDirection 的分量”。
+            //   ① 沿 throughDirection 的分量 → 与主方向重叠，由下面的主方向单独决定
+            //   ② 垂直 throughDirection 的分量 → 保留挥刀带来的侧向或上下偏移
+            // ProjectOnPlane 丢掉 ①、只留 ②，得到 tangent。
+            // 横斩时 swing 横向分量大 → tangent 大，血会偏向刀扫方向；
+            // 刺击时 swing 大部分沿主方向 → tangent 小，血主要向受击者身后飞。
+            Vector3 tangent = Vector3.ProjectOnPlane(swing, throughDirection);
+
+            // 最终方向三部分相加：
+            //   throughDirection → 向受击者身后飞的主方向
+            //   tangent*0.45     → 少量挥砍切向，不盖过主方向
+            //   down*0.15        → 出生方向略向下，之后继续由重力拉向地面
+            // 归一化只保留方向，不管三个分量多大。
+            Vector3 hitDirection = (throughDirection + tangent * 0.45f + Vector3.down * 0.15f).normalized;
+
+            // 把表面喷血点和混合后的喷血方向交给伤害系统，最终传给 BloodHitEffect.Play。
+            actorManager.TryDamage(targetWeaponController, attackValid, counterBackValid, hitPosition, hitDirection);
         }
     }
 }

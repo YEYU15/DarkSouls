@@ -15,6 +15,6 @@ MonoBehaviour:
   itemId: upgrade_stone_test
   itemName: "\u5F3A\u5316\u77F3\uFF08\u6D4B\u8BD5\uFF09"
   description: "S1b-3\u5B66\u4E60\u6D4B\u8BD5\u8D44\u4EA7\uFF0C\u5806\u53E0\u4E0A\u965010\u4EC5\u4E3A\u7EC3\u4E60\u503C\uFF0C\u5C1A\u672A\u63A5\u5165\u5408\u6210\u6216\u5347\u7EA7\u3002"
-  icon: {fileID: 0}
+  icon: {fileID: 21300004, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
   itemType: 3
   maxStack: 10

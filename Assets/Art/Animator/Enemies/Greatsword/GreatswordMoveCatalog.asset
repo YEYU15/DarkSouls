@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1df061ce752665d4595c6c54a1e8fd77, type: 3}
+  m_Name: GreatswordMoveCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::GreatswordMoveCatalog
+  moves:
+  - id: Combo_Attack_01_All
+    label: "\u5730\u9762\u56DB\u8FDE\u65A9 1"
+    slot: 1
+    motionScale: 0.55
+    kind: 0
+  - id: Combo_Attack_02_All
+    label: "\u5730\u9762\u56DB\u8FDE\u65A9 2"
+    slot: 2
+    motionScale: 0.55
+    kind: 0
+  - id: Combo_Attack_03_All
+    label: "\u5730\u9762\u56DB\u8FDE\u65A9 3"
+    slot: 3
+    motionScale: 0.55
+    kind: 0
+  - id: Combo_Attack_04_All
+    label: "\u5730\u9762\u56DB\u8FDE\u65A9 4"
+    slot: 4
+    motionScale: 0.55
+    kind: 0
+  - id: Run_Attack_02
+    label: "\u5954\u88AD\u65A9\u4E8C"
+    slot: 5
+    motionScale: 0.4
+    kind: 0
+  - id: Tornado_Attack
+    label: "\u5730\u9762\u65CB\u98CE\u65A9"
+    slot: 6
+    motionScale: 0.36
+    kind: 0
+  - id: Attack_Up
+    label: "\u5730\u9762\u4E0A\u6311"
+    slot: 7
+    motionScale: 0.6
+    kind: 0
+  - id: Attack_Up_Floor_To_Air
+    label: "\u6311\u65A9\u8D77\u8DF3"
+    slot: 8
+    motionScale: 0.55
+    kind: 0
+  - id: Parry_Counter_Attack
+    label: "\u5F39\u53CD\u540E\u53CD\u51FB"
+    slot: 9
+    motionScale: 0.42
+    kind: 2
+  - id: Buff
+    label: "\u5730\u9762\u5F3A\u5316"
+    slot: 10
+    motionScale: 0
+    kind: 0
+  - id: Combo_Attack_Air_All
+    label: "\u7A7A\u4E2D\u56DB\u8FDE\u65A9"
+    slot: 11
+    motionScale: 0.38
+    kind: 1
+  - id: Tornado_Attack_Air
+    label: "\u7A7A\u4E2D\u65CB\u98CE\u65A9"
+    slot: 12
+    motionScale: 0.36
+    kind: 1
+  - id: Attack_Up_Air_To_Air
+    label: "\u7A7A\u4E2D\u4E0A\u6311"
+    slot: 13
+    motionScale: 0.55
+    kind: 1
+  - id: Dash_Air_Attack
+    label: "\u7A7A\u4E2D\u7A81\u8FDB\u65A9"
+    slot: 14
+    motionScale: 0.38
+    kind: 1
+  - id: Attack_Air_to_Floor_01
+    label: "\u7A7A\u4E2D\u4E0B\u5288 1"
+    slot: 16
+    motionScale: 0.5
+    kind: 1
+  - id: Attack_Air_to_Floor_02
+    label: "\u7A7A\u4E2D\u4E0B\u5288 2"
+    slot: 17
+    motionScale: 0.5
+    kind: 1
+  - id: Attack_Air_to_Floor_03
+    label: "\u7A7A\u4E2D\u4E0B\u5288 3"
+    slot: 18
+    motionScale: 0.5
+    kind: 1
+  - id: Execution_01
+    label: "\u914D\u5BF9\u5904\u51B3 1"
+    slot: 0
+    motionScale: 0
+    kind: 3
+  - id: Execution_02
+    label: "\u914D\u5BF9\u5904\u51B3 2"
+    slot: 0
+    motionScale: 0
+    kind: 3
+  - id: Execution_03
+    label: "\u914D\u5BF9\u5904\u51B3 3"
+    slot: 0
+    motionScale: 0
+    kind: 3

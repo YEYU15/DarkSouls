@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b23f08d2ae4cba14087c1ed36193d82b, type: 3}
+  m_Name: GolemBehaviorTree
+  m_EditorClassIdentifier: Assembly-CSharp::BehaviorDesigner.Runtime.ExternalBehaviorTree
+  mBehaviorSource:
+    behaviorName: Golem B5
+    behaviorDescription: 
+    mTaskData:
+      types: []
+      parentIndex: 
+      startIndex: 
+      variableStartIndex: 
+      JSONSerialization: '{"EntryTask":{"Type":"BehaviorDesigner.Runtime.Tasks.EntryTask","NodeData":{"Offset":"(0,0)"},"Name":"Entry","Instant":true,"ID":0},"RootTask":{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(0,125)"},"Name":"\u77f3\u50cf\u672c\u8f6e\u51b3\u7b56","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"ReadGolemCombat","NodeData":{"Offset":"(-280,120)"},"Name":"\u91c7\u6837\u6218\u51b5","Instant":true,"ID":2},{"Type":"BehaviorDesigner.Runtime.Tasks.Selector","NodeData":{"Offset":"(0,120)"},"Name":"\u6309\u4f18\u5148\u7ea7\u9009\u62e9\u884c\u52a8","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(-1190,125)"},"Name":"\u52a8\u4f5c\u5c1a\u672a\u7ed3\u675f","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u52a8\u4f5c\u5c1a\u672a\u7ed3\u675f","Instant":true,"Checkcondition":"CannotAct","ID":5},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u7b49\u5f85\u52a8\u4f5c\u5b8c\u6210","Instant":true,"Intentintent":"Hold","ID":6}],"ID":4},{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(-630,125)"},"Name":"\u79bb\u5f00\u4ea4\u6218\u8303\u56f4","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u79bb\u5f00\u4ea4\u6218\u8303\u56f4","Instant":true,"Checkcondition":"Return","ID":8},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u56de\u5230\u5c97\u4f4d","Instant":true,"Intentintent":"Return","ID":9}],"ID":7},{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(-60,125)"},"Name":"\u6b63\u5728\u6536\u62db\u505c\u987f","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u6b63\u5728\u6536\u62db\u505c\u987f","Instant":true,"Checkcondition":"Recovering","ID":11},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u7b49\u5f85\u53cd\u6253\u65f6\u95f4\u7ed3\u675f","Instant":true,"Intentintent":"Hold","ID":12}],"ID":10},{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(510,125)"},"Name":"\u51fa\u62db\u8def\u7ebf\u53d7\u9650","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u51fa\u62db\u8def\u7ebf\u53d7\u9650","Instant":true,"Checkcondition":"Blocked","ID":14},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u7ed5\u969c\u6216\u7b49\u5f85","Instant":true,"Intentintent":"Detour","ID":15}],"ID":13},{"Type":"GolemAttackAction","NodeData":{"Offset":"(850,365)"},"Name":"\u4fa7\u540e\u5e94\u5bf9","Instant":true,"String[]moveIds":["atk_back01","atk_L_foot","atk_R_foot"],"ID":16},{"Type":"GolemAttackAction","NodeData":{"Offset":"(1070,365)"},"Name":"\u4f4d\u79fb\u653b\u51fb","Instant":true,"String[]moveIds":["atk_dash","atk_jump","atk_jumpZ1"],"ID":17},{"Type":"GolemAttackAction","NodeData":{"Offset":"(1290,365)"},"Name":"\u8fdc\u7a0b\u6295\u77f3","Instant":true,"String[]moveIds":["atk_throwstone"],"ID":18},{"Type":"GolemAttackAction","NodeData":{"Offset":"(1510,365)"},"Name":"\u6b63\u9762\u8fd1\u6218","Instant":true,"String[]moveIds":["atk_front01","atk_front02","atk_front03","atk_ground","atk_ground02","atk_whirlwind"],"ID":19},{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(1740,365)"},"Name":"\u73a9\u5bb6\u504f\u79bb\u6b63\u9762","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u73a9\u5bb6\u504f\u79bb\u6b63\u9762","Instant":true,"Checkcondition":"Turn","ID":21},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u505c\u6b65\u8f6c\u5411","Instant":true,"Intentintent":"Turn","ID":22}],"ID":20},{"Type":"BehaviorDesigner.Runtime.Tasks.Sequence","NodeData":{"Offset":"(2290,365)"},"Name":"\u4ecd\u9700\u9760\u8fd1","Instant":true,"AbortTypeabortType":"None","Children":[{"Type":"GolemCombatCondition","NodeData":{"Offset":"(-130,120)"},"Name":"\u4ecd\u9700\u9760\u8fd1","Instant":true,"Checkcondition":"Approach","ID":24},{"Type":"GolemMovementAction","NodeData":{"Offset":"(130,120)"},"Name":"\u8d70\u5411\u73a9\u5bb6","Instant":true,"Intentintent":"Approach","ID":25}],"ID":23},{"Type":"GolemMovementAction","NodeData":{"Offset":"(2640,365)"},"Name":"\u8fd1\u8eab\u7b49\u5f85","Instant":true,"Intentintent":"Hold","ID":26}],"ID":3},{"Type":"BehaviorDesigner.Runtime.Tasks.Wait","NodeData":{"Offset":"(280,120)"},"Name":"\u4e0b\u8f6e\u91c7\u6837\u95f4\u9694","Instant":true,"SharedFloatwaitTime":{"Type":"BehaviorDesigner.Runtime.SharedFloat","Name":null,"SinglemValue":0.15},"SharedBoolrandomWait":{"Type":"BehaviorDesigner.Runtime.SharedBool","Name":null,"BooleanmValue":false},"ID":27}],"ID":1}}'
+      fieldSerializationData:
+        typeName: []
+        fieldNameHash: 
+        startIndex: 
+        dataPosition: 
+        unityObjects: []
+        byteData: 
+        byteDataArray: 
+      Version: 1.7.15

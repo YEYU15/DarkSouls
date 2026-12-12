@@ -1,0 +1,9 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.4.10f1
+CRC: 1532428739
+HashAppended: 0
+AssetBundleManifest:
+  AssetBundleInfos:
+    Info_0:
+      Name: flask-icons.bundle
+      Dependencies: {}

@@ -29,7 +29,7 @@ S6a-1的Shield资源和只读检查保留，用户已反馈四个True及MissingW
 
 1. `Docs/背包系统/开发/背包系统_PLAN.md`（审查对象）
 2. `Docs/背包系统/开发/背包系统_PRD.md`（需求基准）
-3. `Docs/项目/项目脚本架构文档.md`（现有架构事实基准，2026-10-01已完成R4修订）
+3. `Docs/项目归档_20261111/项目脚本架构文档.md`（现有架构事实基准，2026-10-01已完成R4修订）
 4. `Docs/背包系统/背包系统_脚本架构文档.md`（当前背包实现事实，S1a/S1b/S1c/S1d-1/2；S1d-2的关键道具格锁定/同分区插入移动规则已确认；归零清绑定已按用户要求取消，不能当作S1缺失任务。S7规划为归零保留绑定/图标、显示0、拒绝使用及重新获得恢复，不能视为已实现；新增批次编辑器内补充验证待完成）
 5. 以下现有脚本（PLAN 中带【文件:行号】引用的全部文件，缺一个就有一条引用无法核实）：
 
@@ -78,7 +78,7 @@ Assets/Scripts/Timeline/StabPlayable/StabPlayableClip.cs
 
 # 基准（唯一标准，不得引入"我认为更好的做法"）
 1. `Docs/背包系统/开发/背包系统_PRD.md` —— 需求基准（2026-10-01第2批用户确认：△交互、□道具、△+R1右手双手持、左右手武器/盾牌、不做体力/坐骑/敌人掉落）
-2. `Docs/项目/项目脚本架构文档.md` —— 现有架构事实基准（2026-10-01已完成R4修订）
+2. `Docs/项目归档_20261111/项目脚本架构文档.md` —— 现有架构事实基准（2026-10-01已完成R4修订）
 3. `Docs/背包系统/背包系统_脚本架构文档.md` —— 当前背包实际实现，区别S1c已存在数据API与后续未实施规划
 4. 上传的现有脚本 —— **最终仲裁**（PLAN 的每条【文件:行号】都要打开核对）
 
@@ -112,7 +112,7 @@ Assets/Scripts/Timeline/StabPlayable/StabPlayableClip.cs
 核对S5b前插入的攻击输入修复：OnAttack1HandAEnter不再关闭PI.inputEnabled，只清普通走路速度；IsInAttackState直接读当前及过渡目标AttackTagL/R，限制其他动作和交互，原ResetTrigger事件/Animator过渡不改。不能把inputEnabled=true误当作所有玩法消费都允许，也不能把保留根运动代码路径写成原生根运动已通过；实现与验证见阶段任务§39，S5b拾取代码现已接入，Prefab配置/Unity实际运行/学习仍待用户完成（§40）。
 
 核对当前枚举OpenInventory（位0，Tab/Options开合）和CloseInventory（位1，Esc只关闭），以及来源属性InventoryOpenRequested（原InventoryToggleRequested）与InventoryCloseRequested；聚合字段InventoryToggleRequest不变。不要把改名误判为“开合改为只打开”，也不要把请求bool当背包是否打开的状态。
-以`Docs/项目/项目脚本架构文档.md`（R4版）为现有架构事实基准，核对PLAN架构陈述：
+以`Docs/项目归档_20261111/项目脚本架构文档.md`（R4版）为现有架构事实基准，核对PLAN架构陈述：
 - PLAN §0「现状事实核查」的每一条，是否与架构文档一致；
 - PLAN 对现有组件职责/层级/挂载点的描述（如相机挂载点、输入开关分层、Timeline 绑定链路）是否与架构文档一致；
 - 架构文档明确标注的**边界与未接通项**，PLAN 是否误当成"已支持"（重点见下方抽查 8/9/10）。

@@ -8,9 +8,18 @@ public sealed class InventoryInputBuffer
     /// <summary>请求辅助类独占待领取快照；null表示没有请求，InputManager不再保存第二份。</summary>
     private InventoryInputSnapshot pendingInventorySnapshot;
 
-    /// <summary>暂停时保留Tab/Options开合、Esc返回以及Circle只取消菜单的请求。</summary>
+    /// <summary>键盘和手柄共用的列表和显示操作。</summary>
+    internal const InventoryInputRequest ListNavigationRequests =
+        InventoryInputRequest.PreviousCategory | InventoryInputRequest.NextCategory |
+        InventoryInputRequest.PreviousInventoryPage | InventoryInputRequest.NextInventoryPage | InventoryInputRequest.SortInventory |
+        InventoryInputRequest.ToggleRightSummary | InventoryInputRequest.ToggleCompactDisplay;
+
+    /// <summary>暂停时可处理的菜单请求。</summary>
     private const InventoryInputRequest InventoryOpenMask =
-        InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory | InventoryInputRequest.CancelInventoryAction;
+        InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory | InventoryInputRequest.CancelInventoryAction |
+        InventoryInputRequest.ToggleMainMenu | InventoryInputRequest.ToggleMainMenuFromKeyboard |
+        InventoryInputRequest.UnequipSelectedEquipment | InventoryInputRequest.KeyboardUnequip |
+        ListNavigationRequests | InventoryInputRequest.GamepadListNavigation;
 
     /// <summary>请求辅助类用这组标记筛选四方向切换、主栏使用和六个随身包使用请求。 这组标记不包含双手持和交互，也不代表这些请求一定可以执行。</summary>
     private const InventoryInputRequest ShortcutRequestMask =
@@ -21,7 +30,7 @@ public sealed class InventoryInputBuffer
         InventoryInputRequest.UsePouch4 | InventoryInputRequest.UsePouch5 | InventoryInputRequest.UsePouch6;
 
     /// <summary>请求辅助类只合并有效输入源的本帧请求；该方法不读取原始按键、不执行物品逻辑。</summary>
-    private InventoryInputRequest ReadInventoryRequests(PlayerInputInterface source)
+    private InventoryInputRequest ReadInventoryRequests(PlayerInputInterface source, InventoryInputRequest mainMenuRequest)
     {
         // 输入源为空或组件已停用：请求辅助类不读取该输入源的旧字段，返回“没有请求”。
         if (source == null || !source.isActiveAndEnabled) return InventoryInputRequest.None;
@@ -30,13 +39,21 @@ public sealed class InventoryInputBuffer
         InventoryInputRequest requests = InventoryInputRequest.None;
 
         // 输入源设置InventoryOpenRequested：请求辅助类记录OpenInventory。
-        // OpenInventory和InventoryOpenRequested当前都表示Tab/Options开合，不是只打开背包。
+        // Esc 和 Options 都切换一级菜单，分别保留设备来源。
         if (source.InventoryOpenRequested)
             requests |= InventoryInputRequest.OpenInventory;
+        if (source.MainMenuRequested) requests |= mainMenuRequest;
 
-        // Esc返回和Circle取消菜单分别记录；Circle请求不能关闭整个背包。
+        // 键盘和手柄分别记录菜单返回及快捷操作，消费方根据当前界面执行。
         if (source.InventoryCloseRequested) requests |= InventoryInputRequest.CloseInventory;
         if (source.InventoryCancelRequested) requests |= InventoryInputRequest.CancelInventoryAction;
+        if (source is PSInput gamepad)
+        {
+            if (gamepad.InventoryUnequipRequested) requests |= InventoryInputRequest.UnequipSelectedEquipment;
+            if (gamepad.MenuShortcuts != InventoryInputRequest.None)
+                requests |= gamepad.MenuShortcuts | InventoryInputRequest.GamepadListNavigation;
+        }
+        if (source is KeyboardInput keyboard) requests |= keyboard.MenuShortcuts;
 
         // 输入源在暂停中采集：请求辅助类只返回上面的开合请求，跳过下面的普通请求。
         // 即使角色已在同帧恢复游戏，请求辅助类也不把暂停期采集的旧动作补发出去。
@@ -59,6 +76,7 @@ public sealed class InventoryInputBuffer
 
         // 请求辅助类记录双手持和已经由输入源判断好的短按交互，不重新判断原始按键。
         if (source.ToggleTwoHandRequest) requests |= InventoryInputRequest.ToggleTwoHand;
+        if (source.ToggleTwoHandLeftRequest) requests |= InventoryInputRequest.ToggleTwoHandLeft;
         if (source.InteractRequest) requests |= InventoryInputRequest.Interact;
         return requests;
     }
@@ -86,7 +104,8 @@ public sealed class InventoryInputBuffer
         bool isPaused, bool inputEnabled, bool gameplayResetThisFrame)
     {
         // 请求辅助类读取两个输入源已经采集的字段，再用位或合并；相同请求只保留一份。
-        InventoryInputRequest requests = ReadInventoryRequests(keyboardInput) | ReadInventoryRequests(psInput);
+        InventoryInputRequest requests = ReadInventoryRequests(keyboardInput, InventoryInputRequest.ToggleMainMenuFromKeyboard) |
+            ReadInventoryRequests(psInput, InventoryInputRequest.ToggleMainMenu);
 
         // 请求辅助类先根据当前暂停/输入开关状态，去掉不能记录的请求。
         requests = FilterRequests(requests, isPaused, inputEnabled, gameplayResetThisFrame);

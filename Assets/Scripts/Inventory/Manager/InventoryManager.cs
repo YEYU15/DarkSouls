@@ -12,6 +12,14 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>玩家的背包面板，在Inspector手动绑定；打开时接收当前管理器的真实库存。</summary>
     [Header("背包面板（在Unity中手动绑定）")]
     public InventoryPanelUI panelUI;
+    /// <summary>主菜单预制体实例；未配置的旧场景继续使用原背包入口。</summary>
+    public MainMenuUI mainMenuUI;
+    /// <summary>本次界面是否从主菜单进入。调试入口直达背包时返回游戏。</summary>
+    private bool _returnToMainMenu;
+    /// <summary>主菜单当前是否显示；IsOpen代表整段暂停会话。</summary>
+    public bool IsMainMenuVisible => IsOpen && mainMenuUI != null && mainMenuUI.gameObject.activeSelf;
+    /// <summary>背包编辑界面是否显示；快捷栏据此显示编辑区域。</summary>
+    public bool IsInventoryVisible => IsOpen && !IsMainMenuVisible;
 
     /// <summary>丢弃时复制的Pickup预制体组件；生成后写入实际物品和数量，沿用原来的E或△拾取流程，不改变共享物品资产。</summary>
     [Header("地面掉落物")]
@@ -26,7 +34,7 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>这个玩家尚未拾回的地面丢弃物记录；生成后登记，拾回成功后移除，后续存读档入口负责采集和恢复。</summary>
     public DroppedItemSave DropSave { get; } = new DroppedItemSave();
 
-    /// <summary>背包是否实际打开；不等同于输入源本帧的开合请求。</summary>
+    /// <summary>主菜单或背包的暂停会话是否打开；游戏动作在整个会话期间保持禁止。</summary>
     public bool IsOpen { get; private set; }
     /// <summary>背包上一次成功打开或关闭的帧号；角色控制器据此停止同帧普通动作。</summary>
     public int LastVisibilityChangeFrame { get; private set; } = -1;
@@ -81,14 +89,17 @@ public class InventoryManager : ActorManagerInterface
 
         // 更新背包状态和切换帧号，供其他系统查询。
         IsOpen = true;
+        _returnToMainMenu = false;
         LastVisibilityChangeFrame = Time.frameCount;
 
         // 清理角色旧动作与位移，避免关闭背包后延续打开背包前的速度或输入。
         _pausedActor.ResetGameplayForInventory();
 
         // 背包管理器先把自己交给面板，再显示面板、解锁鼠标并显示光标。
+        panelUI.SetPage(false);
         panelUI.Bind(this);
         panelUI.SetVisible(true);
+        panelUI.quickbarHUD?.RefreshVisibility();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
@@ -97,7 +108,53 @@ public class InventoryManager : ActorManagerInterface
         return true;
     }
 
-    /// <summary>关闭背包并恢复打开前的状态；即使角色已死亡或面板被销毁，也不能把世界留在暂停。</summary>
+    /// <summary>Esc 与 Options 共用的开关。打开一级菜单时复用背包会话的暂停和恢复。</summary>
+    public bool ToggleMainMenu()
+    {
+        if (LastVisibilityChangeFrame == Time.frameCount) return false;
+        if (IsOpen) return Close();
+        if (mainMenuUI == null || !Open()) return false;
+        _returnToMainMenu = true;
+        ShowMainMenu();
+        return true;
+    }
+
+    /// <summary>保持暂停，将背包和快捷编辑隐藏后显示主菜单，恢复主菜单原来的选择。</summary>
+    private void ShowMainMenu()
+    {
+        panelUI.SetVisible(false);
+        mainMenuUI.Show(this);
+        panelUI.quickbarHUD.RefreshVisibility();
+        LastVisibilityChangeFrame = Time.frameCount;
+    }
+
+    /// <summary>主菜单入口按选择显示装备或背包，沿用当前暂停会话。</summary>
+    public void EnterInventory(bool equipment = false)
+    {
+        if (!IsMainMenuVisible) return;
+        mainMenuUI.gameObject.SetActive(false);
+        panelUI.SetPage(equipment);
+        panelUI.SetVisible(true);
+        panelUI.quickbarHUD.RefreshVisibility();
+        LastVisibilityChangeFrame = Time.frameCount;
+    }
+
+    /// <summary>先取消物品操作，再根据入口返回主菜单或游戏。</summary>
+    public bool ReturnFromMenu()
+    {
+        if (!IsOpen || LastVisibilityChangeFrame == Time.frameCount) return false;
+        if (IsMainMenuVisible) return Close();
+        if (panelUI.TryCancelItemActions())
+        {
+            LastVisibilityChangeFrame = Time.frameCount;
+            return true;
+        }
+        if (_returnToMainMenu) ShowMainMenu();
+        else Close();
+        return true;
+    }
+
+    /// <summary>关闭整个暂停界面并恢复打开前的状态；死亡和停用时也恢复时间。</summary>
     public bool Close()
     {
         // 背包没有打开时不重复关闭。
@@ -105,6 +162,8 @@ public class InventoryManager : ActorManagerInterface
 
         // 面板可能已被销毁，判空后再隐藏，避免空引用。
         if (panelUI != null) panelUI.SetVisible(false);
+        if (mainMenuUI != null) mainMenuUI.gameObject.SetActive(false);
+        _returnToMainMenu = false;
 
         // 更新背包状态和切换帧号，供其他系统查询。
         IsOpen = false;
@@ -147,6 +206,13 @@ public class InventoryManager : ActorManagerInterface
 
     /// <summary>第一次查询、修改或订阅数据事件时创建库存；不等待Awake或玩家Bind，隔离数据测试也能使用。 a ?? b 的意思是：如果 a 不为 null，就返回 a；否则返回 b</summary>
     private InventoryStorage Storage => _storage ?? (_storage = new InventoryStorage(this));
+
+    /// <summary>背包界面读取本次游玩的获得记录，重载场景时可接回同一份记录。</summary>
+    internal InventoryAcquisitionHistory AcquisitionHistory
+    {
+        get => Storage.AcquisitionHistory;
+        set => Storage.AcquisitionHistory = value;
+    }
 
     /// <summary>
     /// 其他脚本通过这个入口监听库存变化。
@@ -214,8 +280,12 @@ public class InventoryManager : ActorManagerInterface
         DropSave.RecordDropped(pickup);
     }
 
-    /// <summary>主快捷栏的五个物品绑定；只保存消耗品定义，不保存库存数量或库存格下标。</summary>
-    private readonly ItemData[] _quickbar = new ItemData[5];
+    /// <summary>主快捷栏有两排，每排五格。</summary>
+    internal const int MainQuickbarColumns = 5;
+    /// <summary>主快捷栏的格数，界面、轮换和存档共用。</summary>
+    internal const int MainQuickbarSlotCount = MainQuickbarColumns * 2;
+    /// <summary>主快捷栏的物品绑定；只保存消耗品定义，不保存库存数量或库存格下标。</summary>
+    private readonly ItemData[] _quickbar = new ItemData[MainQuickbarSlotCount];
     /// <summary>随身包的六个物品绑定；和主快捷栏一样只允许消耗品，数量归零时保留绑定。</summary>
     private readonly ItemData[] _pouch = new ItemData[6];
     /// <summary>某个绑定实际改变后通知栏类型和栏内下标；库存数量变化不执行这个事件。</summary>
@@ -264,17 +334,24 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>按主栏顺序选择下一个已绑定位置，跳过空格；数量为0的绑定仍参与轮换，不使用或扣除物品。</summary>
     public void CycleQuickbar()
     {
+        int next = GetNextQuickbarIndex();
+        if (next < 0) return;
+        CurrentQuickbarIndex = next;
+        OnCurrentQuickbarChanged?.Invoke();
+    }
+
+    /// <summary>查询轮换实际会到达的下一个绑定位置。只有当前格或全部为空时返回负一。</summary>
+    internal int GetNextQuickbarIndex()
+    {
         for (int offset = 1; offset < _quickbar.Length; offset++)
         {
             int nextIndex = (CurrentQuickbarIndex + offset) % _quickbar.Length;
-            if (_quickbar[nextIndex] == null) continue;
-            CurrentQuickbarIndex = nextIndex;
-            OnCurrentQuickbarChanged?.Invoke();
-            return;
+            if (_quickbar[nextIndex] != null) return nextIndex;
         }
+        return -1;
     }
 
-    /// <summary>查询主快捷栏指定格的物品定义；下标为0到4，空格返回null。</summary>
+    /// <summary>查询主快捷栏指定格的物品定义；下标为0到9，空格返回null。</summary>
     public ItemData GetQuickbarSlot(int index) => _quickbar[index];
     /// <summary>查询随身包指定格的物品定义；下标为0到5，空格返回null。</summary>
     public ItemData GetPouchSlot(int index) => _pouch[index];
@@ -304,6 +381,9 @@ public class InventoryManager : ActorManagerInterface
     public bool EquipmentInitialized => Equipment.Initialized;
     /// <summary>当前实际装备的重量总和，包含双手持时隐藏的左手装备，不含库存。</summary>
     public double EquipWeight => Equipment.EquipWeight;
+    /// <summary>读取候选装备替换指定部位后的总重量，供装备界面预览。</summary>
+    internal double GetEquipWeightWithReplacement(EquipSlotType slot, EquipmentData replacement) =>
+        Equipment.GetEquipWeight(slot, replacement);
     /// <summary>计算装备重量比时使用的上限，默认30；可在Inspector调整，不阻止玩家穿成超重。</summary>
     [Header("装备负重")]
     [Min(0.01f)]
@@ -311,16 +391,15 @@ public class InventoryManager : ActorManagerInterface
     /// <summary>装备总重量除以上限得到的比例，例如0.5表示50%；每次读取都使用当前装备记录。</summary>
     public double EquipLoadRatio => EquipWeight / equipLoadMax;
     /// <summary>按当前重量比返回轻、中、重或超重；30%属于中档，70%和100%属于重档。</summary>
-    public EquipLoadLevel LoadLevel
+    public EquipLoadLevel LoadLevel => GetLoadLevel(EquipLoadRatio);
+
+    /// <summary>按指定的重量比例判定负重档位，供实际装备和换装预览共用。</summary>
+    internal static EquipLoadLevel GetLoadLevel(double ratio)
     {
-        get
-        {
-            double ratio = EquipLoadRatio;
-            if (ratio < 0.3) return EquipLoadLevel.Light;
-            if (ratio < 0.7) return EquipLoadLevel.Medium;
-            if (ratio <= 1) return EquipLoadLevel.Heavy;
-            return EquipLoadLevel.Overloaded;
-        }
+        if (ratio < 0.3) return EquipLoadLevel.Light;
+        if (ratio < 0.7) return EquipLoadLevel.Medium;
+        if (ratio <= 1) return EquipLoadLevel.Heavy;
+        return EquipLoadLevel.Overloaded;
     }
     /// <summary>其他脚本使用+=时，把方法登记到InventoryEquipment.OnEquipmentChanged；人物模型、装备记录和库存都改好后，由InventoryEquipment执行这些方法。</summary>
     public event Action<EquipSlotType, EquipmentData, EquipmentData> OnEquipmentChanged
@@ -331,13 +410,28 @@ public class InventoryManager : ActorManagerInterface
 
     /// <summary>查询指定位置的装备定义；空位置返回null，不查询背包格子或人物模型。</summary>
     public EquipmentData GetEquipped(EquipSlotType slot) => Equipment.GetEquipped(slot);
+    /// <summary>查询指定手当前持有的槽位。</summary>
+    public EquipSlotType GetActiveHandSlot(string side) => Equipment.GetActiveHandSlot(side);
+    /// <summary>查询指定手实际持有的装备；空手返回null。</summary>
+    public EquipmentData GetHeldWeapon(string side) => Equipment.GetHeldWeapon(side);
+    /// <summary>当前手持装备或槽位变化时通知界面与存档。</summary>
+    public event Action OnActiveHandChanged
+    {
+        add { Equipment.OnActiveHandChanged += value; }
+        remove { Equipment.OnActiveHandChanged -= value; }
+    }
+    /// <summary>尝试轮换指定手的非空槽位。</summary>
+    public bool TryCycleHand(string side) => Equipment.TryCycleHand(side);
+    /// <summary>读取手持装备的攻击力对比，供候选界面显示。</summary>
+    internal (float? Current, float? Candidate) GetHandAttackComparison(EquipSlotType slot, EquipmentData candidate) =>
+        Equipment.GetHandAttackComparison(slot, candidate);
     /// <summary>调用Equipment.TryEquip，把指定库存格的装备穿戴或拿到目标位置；需要背包已打开，目标原来的装备会放回库存。</summary>
     public bool TryEquip(int sourceSlotIndex, EquipSlotType slot, ItemData expectedItem = null) =>
         Equipment.TryEquip(sourceSlotIndex, slot, expectedItem);
     /// <summary>调用Equipment.TryUnequip，卸下指定位置的装备并放回库存；需要背包已打开，卸下左右手装备时也移除对应模型。</summary>
     public bool TryUnequip(EquipSlotType slot) => Equipment.TryUnequip(slot);
     /// <summary>把右手单手或双手持切换请求交给装备辅助类；只在背包关闭且角色状态允许时执行。</summary>
-    public bool ToggleTwoHand() => Equipment.ToggleTwoHand();
+    public bool ToggleTwoHand(string side = "R") => Equipment.ToggleTwoHand(side);
     /// <summary>GameManager.Start调用本方法，再由Equipment.Initialize准备初始左右手模型并记录装备；启动初始化不要求打开背包，也不扣库存。</summary>
     internal bool InitializeEquipment(EquipmentData left, EquipmentData right, WeaponFactory factory) =>
         Equipment.Initialize(left, right, factory);
@@ -348,11 +442,12 @@ public class InventoryManager : ActorManagerInterface
     /// 全部记录改好后，库存和装备辅助类执行原有变化监听方法，界面重新读取恢复后的结果。
     /// </summary>
     internal bool TryRestoreContents(List<InventorySlot> slots, Dictionary<EquipSlotType, EquipmentData> equipped,
-        ItemData[] quickbar, ItemData[] pouch)
+        ItemData[] quickbar, ItemData[] pouch, int leftWeaponIndex, int rightWeaponIndex)
     {
-        return Equipment.TryRestore(equipped, () =>
+        return Equipment.TryRestore(equipped, leftWeaponIndex, rightWeaponIndex, () =>
         {
-            Array.Copy(quickbar, _quickbar, _quickbar.Length);
+            Array.Clear(_quickbar, 0, _quickbar.Length);
+            Array.Copy(quickbar, _quickbar, quickbar.Length);
             Array.Copy(pouch, _pouch, _pouch.Length);
             CurrentQuickbarIndex = Math.Max(0, Array.FindIndex(_quickbar, item => item != null));
             // 绑定和当前下标先改好，再通知库存变化；HUD的RefreshAll会同时刷新绑定、数量和当前道具。

@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using TMPro;
 
 /// <summary>
-/// 显示固定装备位置，把放下装备、右键卸下和拖回库存的请求交给所属面板。
+/// 显示固定装备位置，把放下装备、辅助菜单和拖回库存的请求交给所属面板。
 /// 从左侧装备格拖回右侧库存时，这个装备格是拖拽来源：
 /// OnBeginDrag → OnDrag（反复执行）→ OnEndDrag。
 /// 面板依次创建预览、移动预览，最后判断是否卸下装备并清理预览。
@@ -18,20 +19,40 @@ public class EquipmentSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandl
     [Header("装备位置")]
     public EquipSlotType slotId;
 
+    /// <summary>手部槽角标，独立显示实际持有状态。</summary>
+    private TMP_Text _handMarker;
+    /// <summary>这个槽中装备的攻击力，用于普通装备详情。</summary>
+    internal float? EquipmentAttack { get; set; }
+
+    /// <summary>沿用现有部位文字组件显示槽位编号。</summary>
+    internal void BindHandMarker(TMP_Text label)
+    {
+        _handMarker = label;
+        SetHeldMarker(false);
+    }
+
+    /// <summary>更新真实持有状态；角标独立于鼠标及手柄焦点框。</summary>
+    internal void SetHeldMarker(bool held)
+    {
+        if (_handMarker == null) return;
+        _handMarker.text = held ? $"{slotId.Index() + 1} · 持用" : $"{slotId.Index() + 1}";
+        _handMarker.color = held ? InventoryPageStyle.HeldText : InventoryPageStyle.MutedText;
+    }
+
     /// <summary>
     /// 装备格上的原生Button通过Inspector中的On Click调用本方法；手柄按叉号确认或鼠标左键点击都会执行。
-    /// 面板正在选择装备部位时，本方法请求把库存装备装到slotId；平时本方法请求打开这个位置的卸下菜单。
+    /// 背包正在选择部位时确认换装，从装备页选择部位时打开候选列表。
     /// </summary>
     public void ConfirmSelection()
     {
         GetComponentInParent<InventoryPanelUI>().SubmitEquipmentSlot(this);
     }
 
-    /// <summary>玩家右键点击装备格时，EquipmentSlotUI把自己的装备位置交给面板，请求卸下该位置的装备。</summary>
+    /// <summary>右键点击装备格时打开辅助菜单，由玩家确认卸下。</summary>
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button != PointerEventData.InputButton.Right) return;
-        GetComponentInParent<InventoryPanelUI>().UnequipEquipment(slotId);
+        GetComponentInParent<InventoryPanelUI>().OpenEquipmentMenu(this);
     }
 
     /// <summary>玩家左键拖动装备位置时，装备格通知面板显示当前装备的拖拽预览。</summary>

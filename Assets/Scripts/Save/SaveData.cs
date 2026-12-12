@@ -8,6 +8,8 @@ public class SaveData
 {
     /// <summary>存档格式版本；当前为1，后续读取文件时用它判断格式是否受支持。</summary>
     public int version = 1;
+    /// <summary>本存档是否领过 K21 至 K24 玩家护甲；旧存档缺少此字段时会在进入游戏后领取一次。</summary>
+    public bool receivedKnightArmor;
     /// <summary>继续游戏时恢复的玩家场景、位置、朝向和生命值；保存的是退出前最后一次写入的状态。</summary>
     public PlayerSaveData player = new PlayerSaveData();
     /// <summary>最近休息的检查点，由RestAtCheckpoint写入；死亡时从这里复活，场景路径为空时使用场景原始玩家出生位置。</summary>
@@ -16,8 +18,12 @@ public class SaveData
     public List<InventorySlotSaveData> inventorySlots = new List<InventorySlotSaveData>();
     /// <summary>按装备位置保存物品编号；空位置使用空编号，已装备物品不再计入inventorySlots。</summary>
     public List<EquipmentSlotSaveData> equipmentSlots = new List<EquipmentSlotSaveData>();
-    /// <summary>主快捷栏五个位置的物品编号；空绑定使用空编号，数量为0的绑定也保留编号。</summary>
-    public string[] quickbar = new string[5];
+    /// <summary>当前左手武器槽的零起始下标，旧存档默认使用第一个槽。</summary>
+    public int leftWeaponIndex;
+    /// <summary>当前右手武器槽的零起始下标，旧存档默认使用第一个槽。</summary>
+    public int rightWeaponIndex;
+    /// <summary>主快捷栏十个位置的物品编号；空绑定使用空编号，数量为0的绑定也保留编号。</summary>
+    public string[] quickbar = new string[InventoryManager.MainQuickbarSlotCount];
     /// <summary>随身包六个位置的物品编号；仅保存绑定关系，物品数量仍由库存记录。</summary>
     public string[] pouch = new string[6];
     /// <summary>已经拾取的场景物品编号；场景对象使用包含场景标识的稳定编号，避免重新进入后重复生成。</summary>

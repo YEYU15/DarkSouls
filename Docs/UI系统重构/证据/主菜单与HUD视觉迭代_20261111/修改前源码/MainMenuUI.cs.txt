@@ -1,0 +1,106 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>主菜单显示已有功能入口和随身包摘要；确认后进入原背包，暂停由InventoryManager统一管理。</summary>
+public class MainMenuUI : MonoBehaviour
+{
+    /// <summary>左侧装备、背包和返回游戏按钮。</summary>
+    public Button[] menuButtons;
+    /// <summary>右侧六个随身包入口，确认后选中背包里的对应编辑位置。</summary>
+    public Button[] pouchButtons;
+    /// <summary>随身包真实物品图标；空绑定时隐藏。</summary>
+    public Image[] pouchIcons;
+    /// <summary>每格的名称和库存数量。</summary>
+    public TMP_Text[] pouchLabels;
+    /// <summary>底部显示当前入口的说明和最近使用设备的按键。</summary>
+    public TMP_Text helpText;
+    /// <summary>当前玩家的库存与界面管理器，由打开入口传入。</summary>
+    private InventoryManager _inventory;
+    /// <summary>进入背包前的主菜单选择，返回时恢复。</summary>
+    private GameObject _lastSelected;
+
+    /// <summary>为现有按钮登记一次确认回调；按钮方向导航使用预制体中的显式关系。</summary>
+    private void Awake()
+    {
+        menuButtons[0].onClick.AddListener(OpenEquipment);
+        menuButtons[1].onClick.AddListener(OpenInventory);
+        menuButtons[2].onClick.AddListener(CloseMenu);
+        for (int i = 0; i < pouchButtons.Length; i++)
+        {
+            int index = i;
+            pouchButtons[i].onClick.AddListener(() => OpenPouch(index));
+        }
+    }
+
+    /// <summary>读取真实随身包绑定后显示菜单；不使用物品，不修改库存。</summary>
+    public void Show(InventoryManager inventory)
+    {
+        _inventory = inventory;
+        gameObject.SetActive(true);
+        for (int i = 0; i < pouchButtons.Length; i++)
+        {
+            ItemData item = inventory.GetPouchSlot(i);
+            pouchIcons[i].sprite = item != null ? item.icon : null;
+            pouchIcons[i].enabled = pouchIcons[i].sprite != null;
+            pouchLabels[i].text = item != null
+                ? item.itemName + "  ×" + inventory.GetItemCount(item) : "未绑定";
+        }
+        EventSystem.current.SetSelectedGameObject(_lastSelected != null ? _lastSelected : menuButtons[0].gameObject);
+    }
+
+    /// <summary>记录当前菜单焦点，并按最近使用的设备更新底部按键提示。</summary>
+    private void LateUpdate()
+    {
+        GameObject selected = EventSystem.current.currentSelectedGameObject;
+        if (selected != null && selected.transform.IsChildOf(transform)) _lastSelected = selected;
+        bool pouch = System.Array.Exists(pouchButtons, button => button.gameObject == selected);
+        bool gamepad = _inventory.panelUI.quickbarHUD.input.UIPromptSource == InputSource.Gamepad;
+        helpText.text = (pouch ? "随身包：进入背包编辑此位置" : "选择功能，进入对应界面") +
+            (gamepad
+                ? "\n十字键 / 摇杆 导航    × 确认    圆圈 返回    Options 关闭"
+                : "\n方向键 选择    E / Enter / 左键 确认    Q / Backspace 返回    Esc 关闭");
+    }
+
+    /// <summary>装备入口显示装备页，并把焦点交给第一个装备位置。</summary>
+    private void OpenEquipment()
+    {
+        _lastSelected = menuButtons[0].gameObject;
+        _inventory.EnterInventory(equipment: true);
+        EventSystem.current.SetSelectedGameObject(_inventory.panelUI.equipmentSlots[0].gameObject);
+    }
+
+    /// <summary>背包入口进入已有分类和物品列表。</summary>
+    private void OpenInventory()
+    {
+        _lastSelected = menuButtons[1].gameObject;
+        _inventory.EnterInventory();
+    }
+
+    /// <summary>随身包入口进入原快捷编辑区域；主菜单中不直接使用或解绑物品。</summary>
+    private void OpenPouch(int index)
+    {
+        _lastSelected = pouchButtons[index].gameObject;
+        _inventory.EnterInventory();
+        _inventory.panelUI.quickbarHUD.FocusPouchEditor(index);
+    }
+
+    /// <summary>返回游戏按钮复用管理器的关闭入口，恢复时间和鼠标状态。</summary>
+    private void CloseMenu()
+    {
+        _inventory.Close();
+    }
+
+    /// <summary>隐藏时清理本菜单的焦点，避免不可见按钮继续接收确认。</summary>
+    private void OnDisable()
+    {
+        if (EventSystem.current == null) return;
+        GameObject selected = EventSystem.current.currentSelectedGameObject;
+        if (selected != null && selected.transform.IsChildOf(transform))
+        {
+            _lastSelected = selected;
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+    }
+}

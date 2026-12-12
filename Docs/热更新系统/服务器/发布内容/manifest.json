@@ -1,0 +1,19 @@
+{
+  "contentVersion": "V3",
+  "platform": "Windows64",
+  "clientApiVersion": 2,
+  "files": [
+    {
+      "name": "FlaskDetail.lua",
+      "url": "V3/FlaskDetail.lua",
+      "bytes": 268,
+      "sha256": "c2806701050fbfc387dce20f5a56f89f858b5ab00401829beb28e30bd7392499"
+    },
+    {
+      "name": "flask-icons.bundle",
+      "url": "V3/flask-icons.bundle",
+      "bytes": 348278,
+      "sha256": "443cd63ca61be4c3e27e85f303709b8bc2ae0138c9f6db52051986df8b13e05d"
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
+
+[InitializeOnLoad]
+public static class QuickItemPlayCheck
+{
+    const string SessionKey = "QuickItemPlayCheck";
+    static string Output => SessionState.GetString(SessionKey + "Output", "");
+    static InventoryManager inventory;
+    static InventoryPanelUI Panel => inventory.panelUI;
+    static QuickbarHUD Hud => Panel.quickbarHUD;
+    static GameObject Focus => EventSystem.current.currentSelectedGameObject;
+    static StateManager State => inventory.actorManager.stateManager;
+    static EstusFlaskData flask;
+    static Camera camera;
+    static RenderTexture target;
+    static Keyboard keyboard;
+    static Gamepad gamepad;
+    static int phase;
+    static int inputFrame;
+    static double started;
+    static Image Health => Hud.transform.Find("HealthTrack/HealthFill").GetComponent<Image>();
+    static bool Final => !Output.EndsWith("check");
+    static bool Audit => Output.EndsWith("audit");
+
+    static QuickItemPlayCheck()
+    {
+        if (SessionState.GetBool(SessionKey, false)) EditorApplication.update += Tick;
+    }
+
+    public static void Slots() => Run("quick-slot-check");
+    public static void Use() => Run("quick-slot-use");
+    public static void Review() => Run("quick-slot-audit");
+
+    static void Run(string name)
+    {
+        if (!Application.productName.Contains("QuickItemPlayCheck")) throw new Exception("Expected isolated save namespace");
+        string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "checks.txt"), "SampleScene Play Mode\n");
+        SessionState.SetString(SessionKey + "Output", folder);
+        SessionState.SetBool(SessionKey, true);
+        EditorSceneManager.OpenScene("Assets/UnityDefaults/Scenes/SampleScene.unity");
+        EditorApplication.update += Tick;
+        EditorApplication.isPlaying = true;
+    }
+
+    static void Tick()
+    {
+        if (!EditorApplication.isPlaying) return;
+        if (started == 0) started = EditorApplication.timeSinceStartup;
+        try
+        {
+            Assert(EditorApplication.timeSinceStartup - started < 90, "timed out in phase " + phase);
+            switch (phase)
+            {
+                case 0:
+                    inventory = UnityEngine.Object.FindObjectsByType<InventoryManager>().FirstOrDefault(x => x.mainMenuUI != null && x.panelUI != null);
+                    if (inventory == null || SaveGameManager.Instance?.CurrentData == null ||
+                        !inventory.actorManager.actorController.CanUseItem()) return;
+                    Assert(SaveFile.SavePath.Contains("QuickItemPlayCheck"), "isolated save file");
+                    flask = AssetDatabase.LoadAssetAtPath<EstusFlaskData>("Assets/Data/Inventory/EstusFlask_Test.asset");
+                    inventory.AddItem(flask, 4);
+                    inventory.AddItem(AssetDatabase.LoadAssetAtPath<ItemData>("Assets/Data/Inventory/GateKey_Test.asset"), 1);
+                    inventory.AddItem(AssetDatabase.LoadAssetAtPath<ItemData>("Assets/Data/Inventory/Shield_Test.asset"), 2);
+                    Assert(inventory.ToggleMainMenu(), "open main menu");
+                    inventory.EnterInventory(true);
+                    camera = Camera.main;
+                    target = new RenderTexture(1920, 1080, 24);
+                    target.Create();
+                    camera.targetTexture = target;
+                    var canvas = Panel.GetComponentInParent<Canvas>();
+                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera = camera;
+                    canvas.planeDistance = camera.nearClipPlane + 0.1f;
+                    InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    keyboard = InputSystem.AddDevice<Keyboard>();
+                    gamepad = InputSystem.AddDevice<Gamepad>();
+                    phase++;
+                    break;
+                case 1:
+                    Assert(Hud.quickbarSlots.Length == 10, "ten slots");
+                    for (int i = 0; i < 10; i++)
+                    {
+                        Click(Hud.quickbarSlots[i].gameObject);
+                        var candidate = Candidate();
+                        Assert(Focus == candidate.gameObject, "candidate receives focus");
+                        Click(candidate.gameObject);
+                        Assert(Focus == Hud.quickbarSlots[i].gameObject && inventory.GetQuickbarSlot(i) == flask, "bind exact slot " + i);
+                        Assert(Hud.quickbarSlots[i].iconImage.sprite == flask.icon && Hud.quickbarSlots[i].countText.text == "4", "binding UI " + i);
+                    }
+                    Assert(inventory.GetItemCount(flask) == 4, "bindings do not transfer or consume stock");
+                    Capture("equipment-bound");
+                    Click(Hud.quickbarSlots[9].gameObject);
+                    Candidate();
+                    Capture("consumable-candidates");
+                    Assert(inventory.ReturnFromMenu(), "cancel candidate");
+                    Assert(Focus == Hud.quickbarSlots[9].gameObject && inventory.GetQuickbarSlot(9) == flask, "cancel restores slot and binding");
+                    Check("All ten slots bind via the canvas raycast, show the actual count, and preserve stock. Cancel restores slot 10.");
+                    var data = SaveGameManager.Instance.CurrentData;
+                    InventorySave.Capture(inventory, data);
+                    Assert(data.quickbar.Length == 10 && data.quickbar.All(x => x == flask.itemId), "capture ten real bindings");
+                    Assert(SaveFile.TrySave(data, out string message), message);
+                    Assert(SaveFile.TryLoad(out SaveData saved, out message), message);
+                    Assert(inventory.BindQuickbar(9, null), "clear tenth before load");
+                    Assert(InventorySave.TryRestore(inventory, saved, SaveGameManager.Instance.catalog, out message), message);
+                    Assert(inventory.GetQuickbarSlot(9) == flask && Hud.quickbarSlots[9].iconImage.sprite == flask.icon, "reload tenth binding and icon");
+                    Check("Actual SaveFile write/read/restore brings back slot 10 and its icon.");
+                    EventSystem.current.SetSelectedGameObject(Hud.quickbarSlots[0].gameObject);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.RightArrow));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 2:
+                    if (Time.frameCount <= inputFrame + 2) return;
+                    Assert(Focus == Hud.quickbarSlots[1].gameObject, "keyboard selects slot 2");
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 3:
+                    if (Time.frameCount <= inputFrame + 2) return;
+                    Candidate();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.South));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 4:
+                    if (Time.frameCount <= inputFrame + 2) return;
+                    Assert(Focus == Hud.quickbarSlots[1].gameObject, "gamepad confirms candidate and restores slot");
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.DpadDown));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 5:
+                    if (Time.frameCount <= inputFrame + 2) return;
+                    Assert(Focus == Hud.quickbarSlots[6].gameObject, "gamepad down selects matching second-row slot");
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.South));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 6:
+                    if (Time.frameCount <= inputFrame + 2) return;
+                    Candidate();
+                    Capture("consumable-candidates");
+                    var remove = Panel.GetComponentsInChildren<Button>().Single(x => x.name == "PageUnequip");
+                    Click(remove.gameObject);
+                    Assert(Focus == Hud.quickbarSlots[6].gameObject && inventory.GetQuickbarSlot(6) == null, "candidate removes binding");
+                    Assert(inventory.GetQuickbarSlot(5) == flask && inventory.GetItemCount(flask) == 4, "remove touches only its binding");
+                    Click(Hud.quickbarSlots[8].gameObject, PointerEventData.InputButton.Right);
+                    Assert(Focus == Panel.quickbarActionButton.gameObject, "right-click opens unbind");
+                    Click(Panel.quickbarActionButton.gameObject);
+                    Assert(Focus == Hud.quickbarSlots[8].gameObject && inventory.GetQuickbarSlot(8) == null, "right-click menu unbinds");
+                    EventSystem.current.SetSelectedGameObject(Hud.quickbarSlots[7].gameObject);
+                    Panel.HandleCenterDisplayShortcut();
+                    Assert(Focus == Hud.quickbarSlots[7].gameObject && inventory.GetQuickbarSlot(7) == null, "remove shortcut targets focused slot");
+                    Check("Virtual keyboard Right and E, gamepad D-pad Down and South, mouse remove/replace menu and focused removal all work.");
+                    var alt = ScriptableObject.CreateInstance<EstusFlaskData>();
+                    alt.itemId = "play_check_alternate";
+                    alt.itemName = "Play check alternate";
+                    alt.healAmount = 2;
+                    alt.maxStack = 5;
+                    alt.icon = flask.icon;
+                    inventory.AddItem(alt, 1);
+                    Click(Hud.quickbarSlots[0].gameObject);
+                    var alternate = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().Single(x => x.Item == alt);
+                    Click(alternate.gameObject);
+                    Assert(inventory.GetQuickbarSlot(0) == alt && inventory.GetItemCount(alt) == 1, "replacement uses the exact selected item");
+                    Click(Hud.quickbarSlots[0].gameObject);
+                    Click(Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().Single(x => x.Item == flask).gameObject);
+                    inventory.RemoveItem(alt, 1);
+                    Assert(inventory.BindPouch(0, flask), "seed pouch");
+                    var weapon = Panel.equipmentSlots.First(x => x.slotId == EquipSlotType.WeaponR2);
+                    Click(weapon.gameObject);
+                    var shield = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().First(x => x.Item is EquipmentData);
+                    Click(shield.gameObject);
+                    Assert(inventory.GetEquipped(weapon.slotId) == shield.Item && Focus == weapon.gameObject, "weapon candidate still equips");
+                    Assert(!inventory.UseQuickbarSlot(0) && inventory.GetItemCount(flask) == 4, "paused use is rejected");
+                    inventory.Close();
+                    phase++;
+                    break;
+                case 7:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount || !inventory.actorManager.actorController.CanUseItem()) return;
+                    State.HP = 1000;
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 8:
+                    if (Time.frameCount <= inputFrame + 1) return;
+                    Assert(Mathf.Abs(Health.fillAmount - 0.5f) < 0.0001f, "baseline half-health fill");
+                    Capture("health-before");
+                    Assert((Final ? UseRequest(false) : inventory.UseQuickbarSlot(0)) && State.HP == 1005 &&
+                        inventory.GetItemCount(flask) == 3, "real flask heals 5 and removes one");
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 9:
+                    if (Time.frameCount <= inputFrame + 1) return;
+                    Assert(Mathf.Abs(Health.fillAmount - 0.5025f) < 0.0001f && Hud.currentItemSlot.countText.text == "3", "healed state and HUD sync");
+                    Check("Actual sample asset: 1000 -> 1005 / 2000, fill 0.5000 -> 0.5025, 228-unit bar moves 0.57 units.");
+                    if (Final)
+                    {
+                        var readout = Hud.transform.Find("HealthTrack/HealthValue").GetComponent<TMPro.TMP_Text>();
+                        Assert(readout.text == "1005 / 2000", "exact health readout");
+                    }
+                    Capture("health-after");
+                    State.HP = State.MaxHP - 2;
+                    Assert((Final ? UseRequest(true) : inventory.UsePouchSlot(0)) && State.HP == State.MaxHP &&
+                        inventory.GetItemCount(flask) == 2, "pouch healing clamps at max");
+                    Assert(inventory.UseQuickbarSlot(0) && State.HP == State.MaxHP && inventory.GetItemCount(flask) == 1, "full health consumes once");
+                    Assert(inventory.UseQuickbarSlot(0) && inventory.GetItemCount(flask) == 0, "use last flask");
+                    Assert(!inventory.UseQuickbarSlot(0) && inventory.GetQuickbarSlot(0) == flask && Hud.currentItemSlot.countText.text == "0" &&
+                        Hud.bindingFeedback.text.Contains("用完"), "empty stock keeps binding and displays feedback");
+                    Check("Pouch uses the same effect. Overheal clamps, full health consumes once, last bottle reaches 0, retry gives depleted feedback.");
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 10:
+                    if (Time.frameCount <= inputFrame + 1) return;
+                    Assert(Mathf.Approximately(Health.fillAmount, 1f), "full health filled");
+                    if (Final)
+                    {
+                        var readout = Hud.transform.Find("HealthTrack/HealthValue").GetComponent<TMPro.TMP_Text>();
+                        Assert(readout.text == "2000 / 2000", "full health readout");
+                        Check("Player input capture and controller route main use and pouch use. HUD numeric values match 1005 / 2000 and 2000 / 2000.");
+                    }
+                    Capture("health-depleted");
+                    Assert(inventory.ToggleMainMenu(), "open empty candidate fixture");
+                    inventory.EnterInventory(true);
+                    Click(Hud.quickbarSlots[0].gameObject);
+                    Assert(Panel.IsChoosingReplacement && !Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().Any() &&
+                        Panel.emptyState.activeInHierarchy, "empty consumable candidate state");
+                    Click(Panel.GetComponentsInChildren<Button>().Single(x => x.name == "PageUnequip").gameObject);
+                    Assert(inventory.GetQuickbarSlot(0) == null && Focus == Hud.quickbarSlots[0].gameObject, "remove depleted binding from empty list");
+                    Check("No-stock candidates show the empty explanation and allow removing the retained zero-count binding.");
+                    if (!Audit)
+                    {
+                        Finish(0);
+                        break;
+                    }
+                    inventory.AddItem(flask, 1);
+                    Assert(inventory.GetQuickbarSlot(9) == flask && Hud.quickbarSlots[9].countText.text == "1",
+                        "reacquired flask updates retained binding");
+                    phase = 14;
+                    break;
+                case 14:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    for (int i = 0; i < 10; i++)
+                    {
+                        Click(Hud.quickbarSlots[i].gameObject);
+                        Click(Candidate().gameObject);
+                        EventSystem.current.SetSelectedGameObject(Hud.quickbarSlots[i].gameObject);
+                        MenuRequest(InventoryInputRequest.KeyboardUnequip);
+                        Assert(inventory.GetQuickbarSlot(i) == null && Hud.quickbarSlots[i].iconImage.sprite != flask.icon, "remove exact slot " + i);
+                    }
+                    Check("Each of the ten slots also clears through the keyboard removal request. Reacquired stock updates retained bindings.");
+                    phase = 11;
+                    break;
+                case 11:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Assert(inventory.ReturnFromMenu() && inventory.IsMainMenuVisible, "equipment returns to main menu");
+                    Click(inventory.mainMenuUI.menuButtons[1].gameObject);
+                    phase++;
+                    break;
+                case 12:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Click(Panel.categoryButtons.Last().gameObject);
+                    var latest = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>()[0];
+                    var badge = latest.transform.Find("NewBadge");
+                    Assert(latest.Item == flask && badge.gameObject.activeSelf, "recent acquisition sorts flask first and marks it new");
+                    Click(latest.gameObject);
+                    Assert(!badge.gameObject.activeSelf && Panel.quickbarActionButton.gameObject.activeInHierarchy, "viewing clears badge and opens actual flask actions");
+                    Click(Panel.quickbarActionButton.gameObject);
+                    Assert(inventory.ReturnFromMenu() && Focus == Panel.quickbarActionButton.gameObject,
+                        "cancel binding target returns to the source action");
+                    Click(Panel.quickbarActionButton.gameObject);
+                    Click(Hud.quickbarSlots[9].gameObject);
+                    Assert(inventory.GetQuickbarSlot(9) == flask && inventory.GetItemCount(flask) == 1, "original item-first binding is still usable");
+                    phase++;
+                    break;
+                case 13:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Panel.SelectCategory((int)ItemCategory.KeyItem);
+                    var key = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().Single();
+                    Click(key.gameObject);
+                    Assert(!Panel.dropItemButton.interactable && !Panel.quickbarActionButton.gameObject.activeInHierarchy,
+                        "key item cannot be discarded or bound");
+                    Panel.CloseItemActions();
+                    Panel.SelectCategory(-1);
+                    var itemToKeep = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>().First(x => x.Item == flask);
+                    EventSystem.current.SetSelectedGameObject(itemToKeep.gameObject);
+                    MenuRequest(InventoryInputRequest.SortInventory);
+                    Assert(Panel.itemActionsOverlay.activeInHierarchy, "sort request opens overlay");
+                    Click(Panel.itemActionsOverlay.GetComponentsInChildren<Button>().Single(x => x.name == "按名称").gameObject);
+                    Assert(Focus.GetComponent<InventoryItemDragUI>().Item == flask, "sorting preserves the selected stack");
+                    MenuRequest(InventoryInputRequest.ToggleRightSummary);
+                    Assert(Panel.GetComponentsInChildren<TMPro.TMP_Text>().Any(x => x.text == "装备摘要"), "switch equipment summary");
+                    MenuRequest(InventoryInputRequest.ToggleCompactDisplay);
+                    Assert(!Panel.tooltip.title.gameObject.activeInHierarchy && Focus.GetComponent<InventoryItemDragUI>().Item == flask,
+                        "compact display keeps the inventory focus");
+                    MenuRequest(InventoryInputRequest.ToggleCompactDisplay);
+                    Assert(Panel.tooltip.title.gameObject.activeInHierarchy, "restore full details");
+                    Check("Recent order and new marker, item-first binding, layered cancel, key-item restrictions, sort focus, and compact/summary toggles.");
+                    Finish(0);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Check(ex.ToString());
+            Debug.LogException(ex);
+            Finish(1);
+        }
+    }
+
+    static InventoryItemDragUI Candidate()
+    {
+        var items = Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>();
+        Assert(Panel.IsChoosingReplacement && items.Length == 1 && items[0].Item == flask, "only real consumables appear as candidates");
+        return items[0];
+    }
+
+    static bool UseRequest(bool pouch)
+    {
+        var input = Hud.input;
+        if (pouch) input.psInput.pouchUse1 = true;
+        else input.keyboardInput.QuickbarUseRequest = true;
+        bool handled = ProcessInput(pouch ? null : input.keyboardInput, pouch ? input.psInput : null);
+        if (pouch) input.psInput.pouchUse1 = false;
+        else input.keyboardInput.QuickbarUseRequest = false;
+        return handled;
+    }
+
+    static void MenuRequest(InventoryInputRequest request)
+    {
+        var source = Hud.input.keyboardInput;
+        var property = typeof(KeyboardInput).GetProperty("MenuShortcuts", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        property.SetValue(source, request);
+        ProcessInput(source, null);
+        property.SetValue(source, InventoryInputRequest.None);
+    }
+
+    static bool ProcessInput(KeyboardInput keyboardSource, PSInput padSource)
+    {
+        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var input = Hud.input;
+        var buffer = typeof(InputManager).GetField("inventoryInputBuffer", fields).GetValue(input);
+        buffer.GetType().GetMethod("Capture").Invoke(buffer, new object[]
+        {
+            keyboardSource, padSource, Time.frameCount, Time.timeScale <= 0f, input.inputEnabled, false
+        });
+        var player = (PlayerController)inventory.actorManager.actorController;
+        return (bool)typeof(PlayerController).GetMethod("ProcessInventoryInput", fields).Invoke(player, new object[] { false });
+    }
+
+    static void Click(GameObject item, PointerEventData.InputButton button = PointerEventData.InputButton.Left)
+    {
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        var rect = (RectTransform)item.transform;
+        var evt = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)),
+            button = button
+        };
+        var hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(evt, hits);
+        Assert(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(item.transform),
+            "raycast reaches " + item.name + " at " + evt.position + " depth " + item.GetComponent<Graphic>()?.depth +
+            " first hit " + hits.FirstOrDefault().gameObject);
+        ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, evt, ExecuteEvents.pointerClickHandler);
+    }
+
+    static void Capture(string name)
+    {
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        RenderTexture.active = target;
+        var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+        image.Apply();
+        File.WriteAllBytes(Path.Combine(Output, name + ".png"), image.EncodeToPNG());
+        RenderTexture.active = null;
+        UnityEngine.Object.Destroy(image);
+    }
+
+    static void Assert(bool ok, string message) { if (!ok) throw new Exception(message); }
+    static void Check(string message) => File.AppendAllText(Path.Combine(Output, "checks.txt"), message + "\n");
+
+    static void Finish(int code)
+    {
+        Check(code == 0 ? "PASS" : "FAIL");
+        SessionState.SetBool(SessionKey, false);
+        EditorApplication.update -= Tick;
+        EditorApplication.Exit(code);
+    }
+}

@@ -1,6 +1,6 @@
 # S6c：切换右手武器的单手或双手持
 
-> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI/学习/角色控制器_拆分第一批_分节学习.md)。
+> 2026-10-10版本说明：本篇保留该批次交付时的讲解。玩家的ProcessInventoryInput、UpdateCombatActions、UpdateLockOn及背包开合、使用守卫现在位于PlayerController；ActorController保留共用运动、动画回调和公共virtual入口。原玩法规则不变，旧源码行号可能已移动，当前阅读位置见[控制器拆分第一批](../../敌人AI系统/第一批/学习/角色控制器_拆分第一批_分节学习.md)。
 
 背包关闭、角色处于正常地面状态时，按R或按住△后新按R1，切换右手武器的单手或双手持。右手为空或拿盾牌时不切换。左手原装备始终保留在装备记录中，双手持时只隐藏、停用，恢复单手时重新显示。
 

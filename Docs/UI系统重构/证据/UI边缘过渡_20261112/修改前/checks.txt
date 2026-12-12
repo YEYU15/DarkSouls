@@ -1,0 +1,20 @@
+SampleScene Play Mode, edges-before
+Camera (-18.92000, 2.23500, 8.11000) (0.12777, 0.00000, 0.00000, 0.99180)
+Captured equipment 1920 x 1080
+Directional UI events move right and down across weapon slots
+Captured candidate 1920 x 1080
+Viewport (x:0.00, y:-540.00, width:473.00, height:540.00) first item (54.00, -48.00) fifth item (410.00, -48.00) item size (86.00, 96.00)
+Captured inventory 1920 x 1080
+Captured inventory-menu 1920 x 1080
+Captured drop-dialog 1920 x 1080
+Captured inventory-sort 1920 x 1080
+Mouse opens and cancels discard and sort menus; focus returns to the originating row or item.
+Captured inventory-reading 1920 x 1080
+Captured inventory-1440 2560 x 1440
+Captured equipment-1440 2560 x 1440
+Page title font SimSun (Inventory)
+Actual Input System mappings: virtual keyboard Right Arrow, gamepad D-pad Down and South submit
+Binding: two-row directional relationship and mouse click on slot 10
+Captured equipment-4x3 1440 x 1080
+4:3 equipment footer fits screen and mouse opens consumable choices from slot 10
+PASS

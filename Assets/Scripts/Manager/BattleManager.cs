@@ -7,38 +7,46 @@ public class BattleManager : ActorManagerInterface
 {
     /// <summary>战斗管理器缓存的同物体胶囊碰撞体。</summary>
     private CapsuleCollider defCollider;
-    /// <summary>最近一次攻击朝向判定的结果，不表示攻击动画正在播放。</summary>
-    public bool attackValid;
+
+    /// <summary>受击胶囊的半径。普通角色沿用原有尺寸，B4、B5 验收面板的玩家使用 0.35 米。</summary>
+    internal float HurtRadius { get; set; } = .25f;
     /// <summary>最近一次弹反朝向判定的结果，不表示弹反窗口已经开启。</summary>
     public bool counterBackValid;
 
+    /// <summary>初始化角色根部的受击胶囊。正式关卡中的大剑首领与石像守卫按实际体型匹配受击半径与高度，避免武器砍中躯干外侧却漏判。</summary>
     void Start()
     {
         defCollider = GetComponent<CapsuleCollider>();
-        defCollider.center = Vector3.up * 1.0f;
-        defCollider.height = 2.0f;
-        defCollider.radius = 0.25f;
+        float height = 2.0f;
+        float radius = HurtRadius;
+        ActorController controller = actorManager != null ? actorManager.actorController : null;
+        if (controller is GreatswordEnemyController && !IsBoundToB4TestPanel())
+        {
+            height = 2.25f;
+            radius = Mathf.Max(radius, 0.48f);
+        }
+        else if (controller is GolemEnemyController)
+        {
+            height = 2.30f;
+            radius = Mathf.Max(radius, 0.56f);
+        }
+
+        defCollider.center = Vector3.up * (height * 0.5f);
+        defCollider.height = height;
+        defCollider.radius = radius;
         defCollider.isTrigger = true;
+    }
+
+    /// <summary>判断当前角色是否处于B4或B5独立验收测试面板中，若是则保持旧验收场景的原始0.25米受击胶囊尺寸不变。</summary>
+    private bool IsBoundToB4TestPanel()
+    {
+        return actorManager != null && System.Array.Exists(
+            FindObjectsByType<EnemyCombatB4Panel>(FindObjectsInactive.Include),
+            panel => panel != null && panel.enemy == actorManager);
     }
 
     // 弹反角度并不是按照碰撞后再判断的，而是碰撞发生的那一瞬间，
     // 系统通过读取当时的状态，把受击转化为了弹反成功。
-
-    /// <summary>
-    /// 攻击有效性判定：受击者是否在攻击者正前方左右 85 度（共 170 度扇形）范围内。
-    /// 作用：防止武器尾部的碰撞箱在挥舞时意外打到背后的敌人。
-    /// </summary>
-    public bool CalculateAttackValid(GameObject attacker, GameObject receiver)
-    {
-        // 攻击方向：从攻击者中心指向受击者中心的向量
-        Vector3 attackDirection = receiver.transform.position - attacker.transform.position;
-
-        // 攻击视区角：攻击者的正前方 (forward) 与“攻击方向”的夹角
-        float attackAngle1 = Vector3.Angle(attacker.transform.forward, attackDirection);
-
-        // 攻击有效性：受击者必须在攻击者正前方左右 85 度（共 170 度扇形）的范围内。
-        return attackAngle1 < 85;
-    }
 
     /// <summary>
     /// 弹反有效性判定：条件极其严格，必须同时满足两点：
@@ -90,24 +98,32 @@ public class BattleManager : ActorManagerInterface
             return;
         }
 
+        if (targetWeaponController.weaponManager.actorManager.actorController is GreatswordEnemyController sword &&
+            sword.HandlesBladeContact(collider)) return;
+        ReceiveBladeContact(collider, targetWeaponController, collider.bounds.center);
+    }
+
+    /// <summary>从触发器或大剑扫过身体的位置计算受击反馈，并使用同一个格挡、无敌与伤害入口。</summary>
+    internal void ReceiveBladeContact(Collider collider, WeaponController targetWeaponController, Vector3 contactCenter)
+    {
         // 身份确认：分别拿到“攻击方”和“受击方”
         GameObject attacker = targetWeaponController.weaponManager.actorManager.gameObject;
         GameObject receiver = actorManager.actorController.PlayerModel;
 
-        // 计算两种几何有效性
-        bool attackValid = CalculateAttackValid(attacker, receiver);
+        // 普通命中来自武器碰撞。弹反仍需双方朝向符合条件。
         bool counterBackValid = CalculateCounterBackValid(attacker, receiver);
 
         // 执行伤害判定逻辑
-        // 确认碰到的是武器后，将物理碰撞结果连同“几何有效性”一起传给核心处理函数
+        // 确认碰到的是武器后，将命中信息和弹反结果交给伤害判定。
         if (collider.tag == "Weapon")
         {
+            if (!targetWeaponController.TryRegisterPlayerSwingHit(this)) return;
             // throughDirection：从攻击者指向受击者，并继续向受击者身后延伸的水平方向。
             // 去掉双方高度差，避免脚下位置不同让喷血方向大幅朝上或朝下。
             Vector3 throughDirection = Vector3.ProjectOnPlane(receiver.transform.position - attacker.transform.position, Vector3.up).normalized;
 
             // 从碰撞盒中心沿 throughDirection 走“对角线长度”那么远，保证这个点一定在身体外面。
-            Vector3 outsidePoint = collider.bounds.center + throughDirection * defCollider.bounds.size.magnitude;
+            Vector3 outsidePoint = contactCenter + throughDirection * defCollider.bounds.size.magnitude;
 
             // ClosestPoint：从外面那个点找身体表面上最近的点 → 得到“背向攻击者一侧的身体表面点”。
             // 再沿 throughDirection 外推 0.04，让喷血点稍微离开身体，避免向后飞的血滴先穿过模型而被遮挡。
@@ -134,7 +150,10 @@ public class BattleManager : ActorManagerInterface
             Vector3 hitDirection = (throughDirection + tangent * 0.45f + Vector3.down * 0.15f).normalized;
 
             // 把表面喷血点和混合后的喷血方向交给伤害系统，最终传给 BloodHitEffect.Play。
-            actorManager.TryDamage(targetWeaponController, attackValid, counterBackValid, hitPosition, hitDirection);
+            actorManager.TryDamage(targetWeaponController, counterBackValid, hitPosition, hitDirection);
         }
+#if UNITY_EDITOR
+        else BossAttackAudit.Outcome(actorManager, targetWeaponController, "碰撞体缺少 Weapon 标签");
+#endif
     }
 }

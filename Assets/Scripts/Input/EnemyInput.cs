@@ -27,9 +27,11 @@ public class EnemyInput : UserInputInterface
         DirectionRight = localDirection.x;
     }
 
+    // 停止时一并清除奔跑请求。
     /// <summary>清除普通移动的方向和强度；本方法不移动物体，也不修改刚体速度。</summary>
     public void StopMovement()
     {
+        run = false;
         DirectionForward = DirectionRight = DirectionMagnitude = 0;
         DirectionVector = Vector3.zero;
     }

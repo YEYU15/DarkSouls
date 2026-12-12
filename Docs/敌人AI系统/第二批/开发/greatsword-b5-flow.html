@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大剑兵 B5 行为树图解</title>
+<style>
+:root{color-scheme:dark;--bg:#151813;--panel:#20251d;--line:#3a4537;--ink:#eef0e5;--muted:#bac4b4;--green:#d7efa1;--air:#b8d8ee;--sand:#ebc889}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Microsoft YaHei UI","Noto Sans CJK SC",sans-serif}
+main{max-width:1280px;margin:auto;padding:44px clamp(18px,4vw,64px) 60px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,5.5vw,4.3rem);letter-spacing:-.06em;line-height:1.13}h2{margin-block:40px 13px;font-size:1.5rem}h3{font-size:1.04rem}
+p{color:var(--muted)}a{color:var(--air)}nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin:22px 0 26px}
+.rail{display:grid;grid-template-columns:1fr auto 1.4fr auto 1fr;gap:12px;align-items:center;text-align:center}
+.pill{display:block;border:1px solid var(--line);background:var(--panel);padding:12px 10px;border-radius:6px}
+.rail .pill:nth-child(3){border-color:var(--green);color:var(--green)}.arrow{color:var(--muted);font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1.08fr;gap:22px;align-items:start}
+.lane{min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.lane>header{background:var(--panel);padding:15px 18px}.lane>header p{font-size:.9rem}
+.ground h3{color:var(--green)}.air h3{color:var(--air)}
+ol.steps{list-style:none;margin:0;padding:12px 14px 14px 0;counter-reset:branch}
+.steps>li{counter-increment:branch;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;position:relative}
+.steps>li::before{content:counter(branch,decimal-leading-zero);color:var(--muted);font:12px/1 ui-monospace,monospace;text-align:center;margin-top:16px}
+.steps>li:not(:last-child)::after{content:"↓";color:var(--line);text-align:center;position:absolute;left:13px;bottom:0}
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin:3px 0 8px}
+summary{padding:8px 12px;cursor:pointer;overflow-wrap:anywhere}summary:hover,summary:focus-visible{color:var(--green)}
+summary span{float:right;margin-left:9px;font-size:.8rem;color:var(--sand)}
+details p{border-top:1px solid var(--line);padding:9px 12px 12px;font-size:.9rem}
+.callout{border-left:3px solid var(--air);background:var(--panel);padding:12px 16px;margin-top:14px;border-radius:0 4px 4px 0}
+.callout strong{color:var(--air)}.note{font-size:.9rem;margin-top:9px}
+.check{padding-left:23px;margin-bottom:0}.check li{padding:4px 0}
+code{color:var(--green);overflow-wrap:anywhere}footer{margin-top:35px;padding-top:15px;border-top:1px solid var(--line);font-size:.9rem}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.rail{gap:5px;font-size:.88rem}summary span{float:none;display:block;padding-left:14px}}
+</style>
+<main>
+  <h1>大剑兵行为树</h1><p>来源为敌人动作验收项目。主项目接入状态见<a href="敌人动作验收_实施与合并边界.md">实施与合并边界</a>。</p>
+  <nav aria-label="页面导航"><a href="#flow">选招流程</a><a href="#air">空中条件</a><a href="#check">Unity 验收</a></nav>
+  <div class="rail" aria-label="每轮决策顺序">
+    <div class="pill">采样战况</div><span class="arrow" aria-hidden="true">→</span>
+    <div class="pill">按顺序选一个行动</div><span class="arrow" aria-hidden="true">→</span>
+    <div class="pill">地面约 0.15 秒 · 空中可接招就采样</div>
+  </div>
+  <div class="callout"><strong>首次到达半血 · 固定强化一次</strong>　触及半血线的那一击最多将生命值打到 50%。之后受到的伤害减少 90%。大剑兵等当前动作收完，需要时先落地，再播放约 4 秒的地面强化。强化结束后解除减伤，伤害 +25% 持续到死亡，额外反打停顿为 0 秒。</div>
+  <h2 id="flow">选招流程</h2>
+  <p>每列从上往下检查。第一条满足条件的分支执行一次。点开分支查看条件和出口。</p>
+  <div class="grid">
+    <section class="lane ground" aria-label="主树分支">
+      <header><h3>主树 · 每轮行动</h3><p>第一项满足时转到右侧的空中分支。</p></header>
+      <ol class="steps">
+        <li><details open><summary>空中后续与落地 <span>进入空中树 →</span></summary><p>自动起跳进入空中等待后，Animator 一结束过渡就选择后续。空中上挑在收势时直接接预选下劈。受击、处决、暂停、转场或正在出招时等待。</p></details></li>
+        <li><details><summary>还不能行动 <span>等待</span></summary><p>动作未收完、硬直、处决、死亡或其他动作限制时，清除普通移动输入。自动攻击结束并回到稳定地面后，强化前停步 0.40 秒供玩家反打，强化后由下一轮决策继续行动。</p></details></li>
+        <li><details><summary>失去交战目标 <span>停步</span></summary><p>玩家死亡或目标失效时停步。封闭场地内拉远不会触发返岗。</p></details></li>
+        <li><details><summary>路线受阻 <span>调整站位或等待</span></summary><p>身体连线或导航直线受阻时，寻找可达路线并跑向可攻击的站位。地面武器招式仍检查 0.55 米高度差，短暂离地时 Boss 继续按水平位置追踪或转向。</p></details></li>
+        <li><details><summary>玩家位于侧后方 <span>原地转向</span></summary><p>玩家与模型正面的水平夹角超过 35°。停步后逐帧转向，默认上限 540°/秒。按下一轮采样时的实际朝向判断是否能出招。</p></details></li>
+        <li><details><summary>受击后闪身 <span>概率 30% · 冷却 5 秒</span></summary><p>玩家普通命中先扣血并累积削韧。达到门槛时进入可正面处决的大硬直。验收场景门槛为 60 点，主项目正式 Boss 为 372 点。未破韧且侧闪冷却结束时抽一次。抽中且站地、处于 0.65–1.90 米、侧面有路时，在伤害回调内立即 Dash，不等待行为树下一轮。触发这一刀仍扣血，后续攻击进入无敌判定。无法立即执行时，保留请求供本分支在恢复行动后的 1.2 秒内重试；空中、半血强化及处决等限制仍有效。Dash 横移 1.5 米，从起步到混回待机的约 0.83 秒全程免疫普通命中。最后 0.20 秒混回待机，收势结束后恢复伤害判定并重新选招。</p></details></li>
+        <li><details><summary>奔袭追击 <span>奔袭一或二</span></summary><p>水平距离 2.05–3.10 米，连续 2 次采样各拉开至少 0.08 米，且玩家自身也向外移动至少 0.08 米。冷却结束后可奔袭。2.60 米以内且上一招非奔袭二时，有 50% 机会用奔袭二。两种奔袭共用 4.5 秒冷却。</p></details></li>
+        <li><details><summary>从地面进入空中 <span>起跳 → 空中等待</span></summary><p>从 6 米外开始追赶时，先沿导航路线跑近。追进 6 米后，路径、朝向、玩家落地状态和冷却合适就优先跳攻。其他进攻机会按原概率抽取。1.30 米以内可用挑斩起跳，超过 1.30 米且不超过 6 米可用普通战斗起跳。2.20 米以内预选下劈，更远时从六种空中攻击里预选一招。两种起跳共用 10 秒冷却。</p></details></li>
+        <li><details><summary>地面近战 <span>贴住才考虑长招</span></summary><p>玩家持续在正面 1.50 米内至少 0.55 秒，且未被墙挡住时，长招冷却结束就可从四套地面四连斩和地面旋风斩中选择。玩家绕开或拉远后重新计时，长招共用 9 秒冷却。没有长招机会时，依次尝试两段连斩（≤1.75 米，连续近身，上一招非连斩，冷却 2.8 秒）、地面上挑（≤1.30 米，上一招非上挑，35% 机会）和单刀（≤1.75 米）。上挑和单刀共用 1.1 秒冷却。</p></details></li>
+        <li><details><summary>仍在近战范围 <span>保持站位</span></summary><p>1.75 米内进入近战范围，已经在近战时距离超过 1.90 米才退出。没有合适出招时留在原地等下一轮。</p></details></li>
+        <li><details><summary>其他情况 <span>继续接近</span></summary><p>沿可达导航路线跑向玩家。B5 当前奔跑速度为 3.2 米/秒。找不到方向时原地等待。</p></details></li>
+      </ol>
+    </section>
+    <section class="lane air" id="air" aria-label="空中后续分支">
+      <header><h3>空中树 · 后续与落地</h3><p>普通起跳最高约 0.85 米，站在地面的玩家也会触发复杂空中招。复杂空中招与下劈轮换，玩家跳起时优先检查空中追击。临场选招仍要求身体连线畅通、朝向夹角 ≤55°。远距离起跳会优先执行预选攻击。</p></header>
+      <ol class="steps">
+        <li><details open><summary>近身空中上挑 <span>→ 下劈 → 落地</span></summary><p>距离 0.80–1.45 米且高度差 ≤1 米。本次未用过上挑，玩家在空中或 Boss 刚用过挑斩起跳时可以考虑。挑斩后遇空中玩家直接获得机会，其余符合条件时按 35% 抽签。上挑出手时锁定玩家的水平站位，收势时用 0.12 秒混入预选下劈。从当前高度向下砍。</p></details></li>
+        <li><details><summary>近身空中攻击 <span>↓ 公共落地</span></summary><p>轮到复杂招式，玩家在正面 0.80–1.45 米且高度差 ≤1 米时，从空中四连斩和旋风斩中选一招。攻击时缓慢下降，完成后接公共落地。</p></details></li>
+        <li><details><summary>空中突进 <span>↓ 公共落地</span></summary><p>轮到复杂招式，玩家在正面 1.80–2.20 米且高度差 ≤0.95 米时，使用空中突进斩。玩家可以留在地面。</p></details></li>
+        <li><details open><summary>预选空中攻击 <span>↓ 执行后落地</span></summary><p>近距离起跳预选下劈，远距离起跳还可预选四连斩、旋风斩或突进斩。三种下劈都会朝起跳时锁定的位置飞跃，靠近玩家原先站位后向下劈。当前 E03 / W16 按锁定方向预留 1.08 米可击范围，贴身原地或小幅下砸，中远距离在前 60% 航程内完成前移。实际扣血使用刀身中央 35% 的长度，收招或中断时恢复原尺寸。下降接地后停止剩余位移，动画收势继续播放。下劈收势会继续往下，直到脚踩到地面。下劈二和三从举剑切到下落时混合 0.08 秒。玩家拉远、绕背或隔墙时仍可避开实际命中。</p></details></li>
+        <li><details><summary>交战结束或无预选招式 <span>↓ 安全落地</span></summary><p>玩家死亡或攻击无法提交时，回到地面。受击和死亡沿用动作状态机的中断规则。</p></details></li>
+      </ol>
+    </section>
+  </div>
+  <div class="callout"><strong>两条回路</strong>　挑斩起跳先进入空中等待。空中上挑直接接下劈，随后回到地面。其他空中后续结束后回地面。空中等待约 0.85 秒仍没有接到有效请求时，动作控制器先尝试预选攻击，攻击无法提交时落地。</div>
+  <div class="callout"><strong>超过 2.20 米、至多 6 米的跳攻</strong>　起跳时锁定玩家站位。三种下劈先跳到约 2.20 米再下砸。空中突进先跳到约 1.90 米，四连斩和旋风斩先跳到约 1.15 米，随后出刀。玩家可以在起跳后移开。</div>
+  <p class="note">地面长招、近身空中攻击、三种跃劈和远距离跳攻各有候选池，优先选择未用过或最久没用的招式。使用记录相同时随机选择。图中的数值是试玩参数，命中由动画伤害窗口和碰撞计算。</p>
+  <div class="callout"><strong>连斩逐段瞄准</strong>　后几刀各自在前摇开始时记一次玩家位置。锁定前走位会影响这一刀的方向。地面每段最多转 55°，空中最多转 40°，转速上限 240°/秒。出刀时固定朝向，玩家锁定后侧闪可以躲开。</div>
+  <h2 id="check">Unity 验收</h2>
+  <ol class="check">
+    <li>切到手动控制，玩家贴着大剑兵持续向前走，再松开或绕行。玩家应被挡住，大剑兵应保持站位。也可在编辑模式点 <strong>Tools → Enemy → 运行 B5 身体碰撞测试</strong>。</li>
+    <li>停止播放后点 <strong>Tools → Enemy → 检查 B5 大剑兵行为树</strong>，看 Console 是否显示「B5 检查通过」。</li>
+    <li>在编辑模式点 <strong>Tools → Enemy → 运行 B5 完整连招追踪测试</strong>，检查 8 套连段在站定、左右折返、斜向折返、顺逆时针绕行中的每一刀。Console 的 COMBO AIM、OPEN、HIT、RESULT 依次记录锁定点、开窗朝向、伤害与整套结果。</li>
+    <li>播放 <code>GreatswordB5</code>，选中 Hierarchy 里的 YBot 大剑兵，再打开 <strong>Tools → Behavior Designer → Editor</strong>。对照图上的路径和左侧面板显示的招式。</li>
+    <li>在大剑兵组件把 Air Attack Chance 临时设为 1，Strafe Chance 设为 0。留在正面约 1.15 米观察近身空中招，在 1.90 米左右看突进和下劈轮换。起跳后绕到侧后，可观察 Boss 沿原朝向挥空并落地。</li>
+    <li>切到手动，点「正面近身」，再点「起跳 + 空中上挑 → 下劈（近身）」。自动模式下，可以在近身时跟着 Boss 起跳，观察上挑接下劈。</li>
+    <li>自动模式点「远追击测试站位（8 米）」，这个测试按钮会清除上一次跳攻冷却。观察大剑兵是否先跑近、接着在约 6 米处起跳，面板会显示跳攻冷却和起跳预选招式。</li>
+    <li>手动模式先点「前方远处」，再从「空中招式」区选择攻击。先站定看跃进和扣血，再在起跳后侧移。也可进入「攻击收剑验收（地面 / 空中）」，用 0.82、1.10、2.20 米站位对照近身与中距离下劈。<a href="../学习/大剑兵_R6_刀路与下降验收.md">R6 实测与连续画面</a>。</li>
+    <li>想一次跑完远距离测试，在编辑模式打开并保存 <code>GreatswordB5</code>，点 <strong>Tools → Enemy → 运行 B5 远距离空中攻击测试</strong>，结束后看 Console 的逐招结果。</li>
+    <li>在自动起跳期间切成手动，观察控制器能否补上已预选的空中攻击并落地。另试空中受击中断，确认旧伤害窗口关闭。</li>
+    <li>把大剑兵打到半血，观察触发那一击是否将生命值停在 50%，后续命中是否减伤。地面强化开始后约 4 秒，面板应切换到「已强化」。也可在编辑模式点 <strong>Tools → Enemy → 运行 B5 半血强化测试</strong>。</li>
+    <li>对比短暂贴近后离开与持续留在正面近身。记录长招出现时机和几次长招的轮换。</li>
+  </ol>
+  <footer><p>项目文件 <a href="敌人AI_B5_决策树设计.md">B5 设计与验收记录</a> · <a href="../../../../../敌人动作验收/Assets/Scenes/Tests/GreatswordB5.unity">GreatswordB5 场景</a></p></footer>
+</main>
+</html>

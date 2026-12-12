@@ -1,0 +1,4 @@
+1920: navigation reaches 20 inventory + 7 equipment + 6 categories + 11 bindings
+1920x1080: columns=5, textOverflow=0
+1280: navigation reaches 20 inventory + 7 equipment + 6 categories + 11 bindings
+1280x720: columns=3, textOverflow=0

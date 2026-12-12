@@ -1,0 +1,285 @@
+实际 Play 检查 2026-11-17T20:10:23.0860845+08:00 2026-11-17 R10
+画面与逐帧数据=Logs/Greatsword-201023
+Combo_Attack_01_01 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=单刀收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/SingleAttack.anim
+伤害=0 HP，实际开窗攻击盒最近距离=0.4565m，协同误差=0.000001m/0.000°
+Combo_Attack_01_Two 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=两段连斩收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_01_AttackGrip.anim
+实际扣血片段=Combo_Attack_01_01_AttackGrip t=0.280s 扣除 20 HP
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_02.anim
+实际扣血片段=Combo_Attack_01_02_ShoulderRecovery t=0.350s 扣除 20 HP
+伤害=40 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+Attack_Up 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=地面上挑收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Up.anim
+实际扣血片段=Attack_Up_ShoulderRecovery t=0.220s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.3310m，协同误差=0.000001m/0.000°
+有效上挑末段刀尖距竖直向上 13.23°
+指定衔接段每 20 毫秒最大转角=4.51°
+Attack_Up_Air_To_Air 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=空中上挑：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Up_Air_To_Air_AttackGrip.anim
+实际扣血片段=Attack_Up_Air_To_Air_AttackGrip t=0.220s 扣除 20 HP
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End_ShoulderRecovery t=0.090s 扣除 20 HP
+伤害=40 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(-0.111, 0.904, 0.673)，首次接地=(-0.11, 0.06, 0.67)，下降刚体 ΔXYZ=(0.0000, -0.8440, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.3569m，接地后水平变化=0.0000m
+有效上挑末段刀尖距竖直向上 13.16°
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Combo_Attack_04_All 站定 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=地面四连斩 4收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_04_All.anim
+实际扣血片段=Combo_Attack_04_All_ShoulderRecovery t=0.300s 扣除 20 HP
+实际扣血片段=Combo_Attack_04_All_ShoulderRecovery t=1.380s 扣除 20 HP
+实际扣血片段=Combo_Attack_04_All_ShoulderRecovery t=1.980s 扣除 20 HP
+伤害=60 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000002m/0.000°
+第三刀挥砍末段至下一刀前摇，20ms 采样刀尖最大转角=9.66°
+第三刀扣血=20 HP；1.84–3.32 秒握柄距右手围握中心最大=0.002m
+Combo_Attack_01_All 站定 0.82m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 0.820)，请求=地面四连斩 1收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_All.anim
+实际扣血片段=Combo_Attack_01_All_ShoulderRecovery t=2.340s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+末刀后段有效窗口刀身与地面最大夹角=8.66°
+Run_Attack_01 站定 2.60m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.600)，请求=奔袭斩 1收剑试验：最后伤害结束后回到肩后握姿。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Run_Attack_01.anim
+实际扣血片段=Run_Attack_01_ShoulderRecovery t=0.460s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+指定衔接段每 20 毫秒最大转角=35.26°
+Attack_Air_to_Floor_01 站定 0.82m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 0.820)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+实际扣血片段=Attack_Air_to_Floor_01_End_ShoulderRecovery t=0.225s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.000)，首次接地=(0.00, 0.06, 0.00)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+下劈一关窗后刀尖左右跨度=0.054m，抬高=1.191m
+Attack_Air_to_Floor_01 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+实际扣血片段=Attack_Air_to_Floor_01_End_ShoulderRecovery t=0.245s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.009)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0107)m，下降水平路程=0.0107m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_01 站定 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+实际扣血片段=Attack_Air_to_Floor_01_End_ShoulderRecovery t=0.245s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.520)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6000)m，下降水平路程=0.6000m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_01 侧移 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=2.1023m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.520)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6000)m，下降水平路程=0.6000m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_01 隔墙 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.445)，首次接地=(0.00, 0.01, 0.45)，下降刚体 ΔXYZ=(0.0000, -0.9789, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.1364m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_01 站定 4.00m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 4.000)，请求=空中下劈 1：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+实际扣血片段=Attack_Air_to_Floor_01_End_ShoulderRecovery t=0.245s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 2.274)，首次接地=(0.00, 0.06, 2.92)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6457)m，下降水平路程=0.6457m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_02 站定 0.82m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 0.820)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+实际扣血片段=Attack_Air_to_Floor_02_End_ShoulderRecovery t=0.065s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.000)，首次接地=(0.00, 0.06, 0.00)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=5.37°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_02 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+实际扣血片段=Attack_Air_to_Floor_02_End_ShoulderRecovery t=0.045s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.009)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0107)m，下降水平路程=0.0107m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=5.89°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_02 站定 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+实际扣血片段=Attack_Air_to_Floor_02_End_ShoulderRecovery t=0.045s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.520)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6000)m，下降水平路程=0.6000m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=5.89°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_02 侧移 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=2.1933m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 0.520)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6000)m，下降水平路程=0.6000m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=-1.00°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_02 隔墙 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.445)，首次接地=(0.00, 0.01, 0.45)，下降刚体 ΔXYZ=(0.0000, -0.9789, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.0706m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=-1.00°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_02 站定 4.00m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 4.000)，请求=空中下劈 2：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+实际扣血片段=Attack_Air_to_Floor_02_End_ShoulderRecovery t=0.045s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.989, 2.274)，首次接地=(0.00, 0.06, 2.92)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.6457)m，下降水平路程=0.6457m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+指定衔接段每 20 毫秒最大转角=0.62°
+开窗夹角=2.99°–5.89°；扣血采样夹角=5.89°；判定段长度=0.632m
+举剑夹角最小=88.18°；蜷身至下落结束夹角最大=6.00°
+Attack_Air_to_Floor_03 站定 0.82m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 0.820)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End_ShoulderRecovery t=0.070s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.000)，首次接地=(0.00, 0.06, 0.00)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_03 站定 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End_ShoulderRecovery t=0.070s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.008)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.0119)m，下降水平路程=0.0119m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_03 站定 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End_ShoulderRecovery t=0.070s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.451)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.6689)m，下降水平路程=0.6689m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_03 侧移 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=2.2012m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.451)，首次接地=(0.00, 0.06, 1.12)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.6689)m，下降水平路程=0.6689m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_03 隔墙 2.20m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 2.200)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+伤害=0 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 0.445)，首次接地=(0.00, 0.01, 0.45)，下降刚体 ΔXYZ=(0.0000, -0.9784, 0.0000)m，下降水平路程=0.0000m，骨盆相对模型水平变化峰值=0.6325m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_03 站定 4.00m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 4.000)，请求=空中下劈 3：整套攻击后落地收剑。
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End_ShoulderRecovery t=0.070s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000001m/0.000°
+最高点=(0.000, 0.988, 2.200)，首次接地=(0.00, 0.06, 2.92)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.7199)m，下降水平路程=0.7199m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+下劈三翻身累计俯仰：胸部=400.5°，刀尖=353.5°
+Attack_Air_to_Floor_01 原控制器 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=True
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Idle_Combat.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Start_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Loop_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_01_Start.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_01_Loop.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_01_End.anim
+实际扣血片段=Attack_Air_to_Floor_01_End t=0.245s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000000m/0.000°
+最高点=(0.000, 0.989, 0.009)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0107)m，下降水平路程=0.0107m，骨盆相对模型水平变化峰值=0.2668m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_02 原控制器 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=True
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Idle_Combat.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Start_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Loop_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_02_Start.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_02_Loop.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_02_End.anim
+实际扣血片段=Attack_Air_to_Floor_02_End t=0.065s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000000m/0.000°
+最高点=(0.000, 0.989, 0.009)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9288, 0.0107)m，下降水平路程=0.0107m，骨盆相对模型水平变化峰值=0.1401m，接地后水平变化=0.0000m
+Attack_Air_to_Floor_03 原控制器 1.10m 实际起点=(0.000, 0.000, 0.000)，玩家=(0.000, 0.000, 1.100)，请求=True
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Idle_Combat.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Start_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Jump_Combat_Loop_0.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_03_Start.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_03_Loop.anim
+实际片段=Assets/Art/Animator/Enemies/Greatsword/Attack_Air_to_Floor_03_End.anim
+实际扣血片段=Attack_Air_to_Floor_03_End t=0.070s 扣除 20 HP
+伤害=20 HP，实际开窗攻击盒最近距离=0.0000m，协同误差=0.000000m/0.000°
+最高点=(0.000, 0.988, 0.008)，首次接地=(0.00, 0.06, 0.02)，下降刚体 ΔXYZ=(0.0000, -0.9280, 0.0119)m，下降水平路程=0.0119m，骨盆相对模型水平变化峰值=0.3849m，接地后水平变化=0.0000m
+PASS：实际副本、连续出招、奔袭命中以及三种下劈的落地和命中验证完成。

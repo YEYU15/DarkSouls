@@ -1,0 +1,15 @@
+{
+  "contentVersion": "V1",
+  "files": [
+    {
+      "path": "FlaskHint.txt",
+      "bytes": 187,
+      "sha256": "4c8f753231f2063420b0fbd0466369876456937e4689df3b01b7af788d574cb6"
+    },
+    {
+      "path": "Bundles/flask-icons.bundle",
+      "bytes": 2363308,
+      "sha256": "fe7c4bad98eba97bf1838fc41c7a6fe88f8a5526d60dbc945b23854fc0aa5c6f"
+    }
+  ]
+}

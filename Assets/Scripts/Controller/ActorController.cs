@@ -1,6 +1,5 @@
 using System;
 using UnityEditor;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 /// <summary>
@@ -19,7 +18,7 @@ public class ActorController : MonoBehaviour
     public float RunSpeedMultiplier = 2.0f;
     /// <summary>进入跳跃动画时施加的纵向速度增量。</summary>
     public float JumpVelocity = 3.0f;
-    /// <summary>进入翻滚动画时施加的纵向速度增量。</summary>
+    /// <summary>轻负重翻滚时施加的向上速度增量，单位为米每秒。</summary>
     public float RollVelocity = 3.0f;
     /// <summary>保留的后跳速度配置；当前后跳位移读取Animator的同名参数，没有使用这个字段。</summary>
     public float BackJumpVelocity = 3.0f;
@@ -31,11 +30,15 @@ public class ActorController : MonoBehaviour
     public float mediumRollSpeed = 4.0f;
     /// <summary>装备负重为重档（重量比70%至100%）时，翻滚期间使用的前进速度（米每秒）。</summary>
     public float heavyRollSpeed = 2.5f;
-    /// <summary>轻档翻滚动画的播放速度，1.15表示比原速快15%。</summary>
+    /// <summary>中负重翻滚施加的向上速度相对于轻负重的倍率。</summary>
+    [Range(0f, 1f)] public float mediumRollLiftMultiplier = 0.8f;
+    /// <summary>重负重翻滚施加的向上速度相对于轻负重的倍率。</summary>
+    [Range(0f, 1f)] public float heavyRollLiftMultiplier = 0.6f;
+    /// <summary>轻负重的翻滚起身播放倍率。</summary>
     public float lightRollAnimationSpeed = 1.15f;
-    /// <summary>中档翻滚动画的播放速度，1表示原速。</summary>
+    /// <summary>中负重的翻滚起身播放倍率。</summary>
     public float mediumRollAnimationSpeed = 1.0f;
-    /// <summary>重档翻滚动画的播放速度，0.85表示比原速慢15%。</summary>
+    /// <summary>重负重的翻滚起身播放倍率。</summary>
     public float heavyRollAnimationSpeed = 0.85f;
     /// <summary>超重（重量比超过100%）时普通移动速度乘的倍率，0.5表示走路速度减半。</summary>
     public float overloadedWalkMultiplier = 0.5f;
@@ -60,17 +63,25 @@ public class ActorController : MonoBehaviour
     private new CapsuleCollider collider;
     /// <summary>当前角色的移动速度向量，普通输入或动画状态可以更新它。</summary>
     private Vector3 moveSpeedVector;
+    /// <summary>进入翻滚时的负重档位，用于本次前滚和起身。</summary>
+    private EquipLoadLevel rollLoadLevel;
+    /// <summary>玩家提交翻滚时的世界方向，由进入Roll的回调取用一次。</summary>
+    protected Vector3 rollRequestDirection;
+    /// <summary>翻滚起身时每秒减少的前滚速度。</summary>
+    private float rollRecoveryDeceleration;
     /// <summary>跳跃、翻滚时的推力向量（用于施加一个向上的力，模拟跳跃、翻滚效果）</summary>
     private Vector3 thrustVector;
     /// <summary>本次物理更新前累计的动画根运动位移，应用后清零。</summary>
     private Vector3 deltaPosition;
+    /// <summary>地面传感器最近一次测得的脚下承重面法线，供地面行走沿斜坡或楼梯斜面投影速度。</summary>
+    private Vector3 groundSurfaceNormal = Vector3.up;
 
     /// <summary>锁定角色移动输入，禁止玩家方向/奔跑覆盖 moveSpeedVector（用于跳跃、翻滚、后跳、下落等动画接管移动的状态）</summary>
     protected bool isMovementLocked = false;
     /// <summary>使锁定时翻滚和跳跃能朝向正常的方向</summary>
     private bool trackDirection = false;
-    /// <summary>禁止空中攻击</summary>
-    protected bool canAttack;
+    /// <summary>本次翻滚的模型朝向，用于锁定时在起身混合期间逐步转回目标。</summary>
+    private Quaternion rollFacing;
 
     /// <summary>左手当前是否能按盾牌处理，影响防御与前臂修正；双手持时为false，恢复单手后根据左手装备恢复。</summary>
     public bool leftIsShield = true;
@@ -78,14 +89,20 @@ public class ActorController : MonoBehaviour
     public bool IsDead = false;
     /// <summary>本角色正在参与处决或背刺；双方都停止输入和普通运动，并免疫碰撞伤害。</summary>
     public bool IsExecuting { get; private set; }
-    /// <summary>处决期间固定的角色根物体世界位置。</summary>
+    /// <summary>角色正在播放处决受击者的倒地或起身动作，供持剑姿势跟随受击轨道。</summary>
+    public bool IsExecutionVictim { get; private set; }
+    /// <summary>处决期间的角色根物体世界位置，配套动画可通过根位移更新此位置。</summary>
     private Vector3 executionPosition;
     /// <summary>处决开始时模型的局部位置，避免Timeline把模型与角色碰撞体分离。</summary>
     private Vector3 executionModelPosition;
-    /// <summary>处决期间固定的模型世界朝向，防止锁定镜头或根运动再次转向。</summary>
+    /// <summary>处决期间的模型世界朝向，配套动画可通过根旋转更新此朝向。</summary>
     private Quaternion executionRotation;
     /// <summary>处决前刚体是否为运动学；结束或中断后恢复原配置。</summary>
     private bool executionWasKinematic;
+    /// <summary>本次处决是否跟随配套动画的根位移和根旋转。</summary>
+    private bool executionUsesRootMotion;
+    /// <summary>处决开始前Animator的根运动设置，结束或中断时恢复。</summary>
+    private bool executionPreviousRootMotion;
     // 定义委托类型,能挂到它上面的方法，必须是无参、无返回的
     public delegate void OnActionDelegate();
     /// <summary>保留原交互事件；ActorManager登记DoAction，玩家控制器确认请求后通过InvokeInteraction执行监听方法。</summary>
@@ -112,6 +129,8 @@ public class ActorController : MonoBehaviour
         // 从子物体 PlayerModel 上获取 Animator 动画组件
         animator = PlayerModel.GetComponent<Animator>();
         playerRigidbody = GetComponent<Rigidbody>();
+        if (this is PlayerController && CompareTag("Player") && playerRigidbody != null)
+            playerRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         collider = GetComponent<CapsuleCollider>();
     }
 
@@ -122,25 +141,60 @@ public class ActorController : MonoBehaviour
         UpdateCommonMovement();
     }
 
+    /// <summary>由OnGroundSensor在每次物理检测后更新当前脚下承重面的世界法线。</summary>
+    internal void SetGroundSurfaceNormal(Vector3 normal)
+    {
+        groundSurfaceNormal = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
+    }
+
     /// <summary>Unity按固定的物理时间步调用，把已计算的速度和根运动位移交给刚体；角色实际的位置移动由这里执行。</summary>
     protected virtual void FixedUpdate()
     {
         if (IsExecuting) return;
-        // 刚体（Rigidbody）在物理世界中瞬间移动到了新位置。
-        // 物理引擎自动把这个新位置“写入”了同物体的 Transform.position。
-        // Transform 位置变了，子物体也就跟着一起移动了。
-        playerRigidbody.position += deltaPosition;
-        // 直接设置刚体的速度，改变水平移动，同时加上跳跃时的推力向量
-        playerRigidbody.linearVelocity = new Vector3(moveSpeedVector.x, playerRigidbody.linearVelocity.y, moveSpeedVector.z) + thrustVector;
+        if (rollRecoveryDeceleration > 0f && CheckState("Roll"))
+            moveSpeedVector = Vector3.MoveTowards(moveSpeedVector, Vector3.zero, rollRecoveryDeceleration * Time.fixedDeltaTime);
+
+        // 仅在存在非零动画根运动位移时才推进刚体坐标，避免常规走跑时无意义触发刚体坐标瞬移覆盖而打断帧间插值。
+        if (deltaPosition.sqrMagnitude > 0f)
+            playerRigidbody.position += deltaPosition;
+
+        Vector3 appliedMove = moveSpeedVector;
+        float verticalVelocity = playerRigidbody.linearVelocity.y;
+        bool groundedLocomotion = !jumpTakingOff
+                               && thrustVector.y <= 0.001f
+                               && animator != null
+                               && animator.GetBool("IsGround")
+                               && !CheckState("Roll");
+        if (groundedLocomotion)
+        {
+            if (appliedMove.sqrMagnitude > 0.0001f)
+            {
+                // 将水平移动速度沿脚下坡面切向投影，使角色上下楼梯斜坡时顺坡面平顺移动，不水平顶撞坡面也不在下坡时腾空。
+                Vector3 projected = Vector3.ProjectOnPlane(appliedMove, groundSurfaceNormal);
+                if (projected.sqrMagnitude > 0.0001f)
+                    appliedMove = projected.normalized * appliedMove.magnitude;
+            }
+            // 抑制地面石板微小倒角把刚体向上弹起引发误入下落状态，同时保留坡面上行分量与贴地重力。
+            verticalVelocity = Mathf.Min(verticalVelocity, appliedMove.y);
+            if (appliedMove.y > 0.001f)
+                verticalVelocity = appliedMove.y;
+        }
+
+        // 直接设置刚体的速度，改变移动方向，同时加上跳跃或动作时的推力向量
+        playerRigidbody.linearVelocity = new Vector3(appliedMove.x, verticalVelocity, appliedMove.z) + thrustVector;
         // 推力向量只在一帧内生效，下一帧就清零
         thrustVector = Vector3.zero;
         deltaPosition = Vector3.zero;
     }
 
-    /// <summary>导演管理器开始处决时对齐角色，清除旧攻击与速度，并将刚体暂时设为运动学以固定位置。</summary>
-    public void BeginExecution(Vector3 position, Quaternion rotation)
+    /// <summary>导演开始处决时对齐角色、清除旧动作并暂时使用运动学刚体。</summary>
+    public void BeginExecution(Vector3 position, Quaternion rotation, bool useRootMotion = false, bool isVictim = false)
     {
         IsExecuting = true;
+        IsExecutionVictim = isVictim;
+        executionUsesRootMotion = useRootMotion;
+        executionPreviousRootMotion = animator.applyRootMotion;
+        if (executionUsesRootMotion) animator.applyRootMotion = true;
         // Lock=true同时让EnemyController取消追击和旧攻击，此时刚体尚未切换为运动学。
         IssueBool("Lock", true);
         moveSpeedVector = thrustVector = deltaPosition = Vector3.zero;
@@ -155,43 +209,70 @@ public class ActorController : MonoBehaviour
         PlayerModel.transform.rotation = executionRotation = rotation;
         executionModelPosition = PlayerModel.transform.localPosition;
         PI.inputEnabled = false;
-        canAttack = false;
         animator.SetFloat("Forward", 0);
         animator.SetFloat("Right", 0);
         animator.SetBool("Defense", false);
         int defenseLayer = animator.GetLayerIndex("Defense");
         if (defenseLayer >= 0) animator.SetLayerWeight(defenseLayer, 0);
+        if (this is PlayerController player) player.CancelShieldGuard();
         foreach (AnimatorControllerParameter parameter in animator.parameters)
             if (parameter.type == AnimatorControllerParameterType.Trigger) animator.ResetTrigger(parameter.nameHash);
         actorManager.weaponManager.WeaponDisable();
     }
 
-    /// <summary>Unity在动画更新后调用，处决期间保持根物体位置、模型位置和朝向；骨骼动画照常播放。</summary>
+    /// <summary>动画更新后同步处决位置与朝向，使模型与父物体碰撞体保持一致。</summary>
     private void LateUpdate()
     {
         if (!IsExecuting) return;
         transform.position = executionPosition;
+        if (executionUsesRootMotion) playerRigidbody.position = executionPosition;
         PlayerModel.transform.localPosition = executionModelPosition;
         PlayerModel.transform.rotation = executionRotation;
     }
 
-    /// <summary>处决自然结束或被停止时恢复刚体与动作；致死目标保持输入关闭，随后由ActorManager进入原死亡流程。</summary>
+    /// <summary>处决自然结束或被停止时恢复刚体、接地参数与地面状态机，并立即同步求值一次Animator以防Fixed更新模式下延迟触发OnGroundEnter清掉后续半血强化或追击动作。</summary>
     public void EndExecution()
     {
         if (!IsExecuting) return;
+        int groundMask = LayerMask.GetMask("Ground");
+        if (groundMask != 0
+            && Physics.Raycast(executionPosition + Vector3.up * 1.05f, Vector3.down, out RaycastHit floorHit, 1.45f, groundMask, QueryTriggerInteraction.Ignore)
+            && floorHit.normal.y >= 0.55f
+            && floorHit.point.y > executionPosition.y)
+        {
+            executionPosition.y = floorHit.point.y;
+        }
+
         transform.position = playerRigidbody.position = executionPosition;
         PlayerModel.transform.localPosition = executionModelPosition;
         PlayerModel.transform.rotation = executionRotation;
         playerRigidbody.isKinematic = executionWasKinematic;
+        if (!playerRigidbody.isKinematic)
+        {
+            playerRigidbody.useGravity = true;
+            playerRigidbody.linearVelocity = Vector3.zero;
+            playerRigidbody.angularVelocity = Vector3.zero;
+            playerRigidbody.WakeUp();
+        }
+        if (executionUsesRootMotion) animator.applyRootMotion = executionPreviousRootMotion;
+        executionUsesRootMotion = false;
         moveSpeedVector = thrustVector = deltaPosition = Vector3.zero;
         IsExecuting = false;
+        IsExecutionVictim = false;
         IssueBool("Lock", false);
         PI.inputEnabled = actorManager.stateManager.HP > 0 && !IsDead;
         if (PI.inputEnabled)
         {
             isMovementLocked = false;
-            canAttack = true;
-            animator.CrossFadeInFixedTime("Base Layer.LocalMotion.Ground", 0.1f, 0);
+            animator.SetBool("IsGround", true);
+            if (this is GreatswordEnemyController greatsword)
+            {
+                greatsword.PrepareExecutionGroundRecovery();
+            }
+            string groundState = this is GreatswordEnemyController ? "Base Layer.Ground" : "Base Layer.LocalMotion.Ground";
+            animator.Play(groundState, 0, 0f);
+            animator.Update(0f);
+            OnGroundEnter();
         }
     }
 
@@ -211,31 +292,54 @@ public class ActorController : MonoBehaviour
     /// <summary>
     /// 更新走跑动画参数；攻击及其过渡期间保持Forward/Right为零，其余时候区分锁定与非锁定状态。
     /// </summary>
-    private void UpdateAnimatorMovement()
+    protected virtual void UpdateAnimatorMovement()
     {
         // 角色正在攻击或过渡到攻击：方向输入只用于转向，不推动走跑动画。
         if (IsInAttackState())
         {
+            // 玩家从地面走跑过渡到攻击的混合期内，保持Ground混合树当前的步态参数不变，
+            // 避免Ground在交叉淡入攻击的同时先把迈开的双腿拉回站立待机（Walk->Idle->Attack）造成顿挫。
+            if (this is PlayerController && animator.IsInTransition(0) &&
+                animator.GetCurrentAnimatorStateInfo(0).IsName("Ground"))
+            {
+                return;
+            }
             animator.SetFloat("Forward", 0);
             animator.SetFloat("Right", 0);
             return;
         }
 
+        float gaitMultiplier = GetAnimatorGaitMultiplier();
         if (cameraController.LockState == false)
         {
-            // 非锁定状态：Forward 表示移动速度大小，Right 保持为 0；超重时倍率已按慢走处理
-            float targetSpeed = PI.DirectionMagnitude * GetMoveMultiplier();
-            animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime));
+            // 非锁定状态：Forward 表示移动步态档位（走=1，跑=2），Right 保持为 0；超重时倍率已按慢走处理。
+            // 玩家改用快速线性推进（约0.18秒内升至满跑），避免输入已在0.15秒满速而动画Forward仍在慢速Lerp滞后导致起步滑步。
+            float targetSpeed = PI.DirectionMagnitude * gaitMultiplier;
+            float nextForward = this is PlayerController
+                ? Mathf.MoveTowards(animator.GetFloat("Forward"), targetSpeed, 11f * Time.deltaTime)
+                : Mathf.Lerp(animator.GetFloat("Forward"), targetSpeed, 2 * Time.deltaTime);
+            animator.SetFloat("Forward", nextForward);
             animator.SetFloat("Right", 0);
         }
         else
         {
             // 锁定状态：将世界坐标输入转换为本地相对方向，分别驱动 Forward / Right
             Vector3 localDirectionVector = transform.InverseTransformVector(PI.DirectionVector);
-            float targetForward = localDirectionVector.z * GetMoveMultiplier();
-            float targetRight = localDirectionVector.x * GetMoveMultiplier();
-            animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
-            animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
+            float targetForward = localDirectionVector.z * gaitMultiplier;
+            // 左槽共持镜像整个Ground姿势，混合树横轴也要反向选片，实际移动方向不变。
+            float mirrorDirection = actorManager.weaponManager.TwoHandSide == "L" ? -1f : 1f;
+            float targetRight = localDirectionVector.x * gaitMultiplier * mirrorDirection;
+            if (this is PlayerController)
+            {
+                float step = 11f * Time.deltaTime;
+                animator.SetFloat("Forward", Mathf.MoveTowards(animator.GetFloat("Forward"), targetForward, step));
+                animator.SetFloat("Right", Mathf.MoveTowards(animator.GetFloat("Right"), targetRight, step));
+            }
+            else
+            {
+                animator.SetFloat("Forward", Mathf.Lerp(animator.GetFloat("Forward"), targetForward, 2 * Time.deltaTime));
+                animator.SetFloat("Right", Mathf.Lerp(animator.GetFloat("Right"), targetRight, 2 * Time.deltaTime));
+            }
         }
     }
 
@@ -261,6 +365,16 @@ public class ActorController : MonoBehaviour
         }
         else
         {
+            if (this is PlayerController && UpdateSpecialAttackFacing(Time.deltaTime)) return;
+
+            if (this is PlayerController && animator.IsInTransition(0) &&
+                animator.GetCurrentAnimatorStateInfo(0).IsName("Roll") && animator.GetNextAnimatorStateInfo(0).IsName("Ground"))
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, animator.GetAnimatorTransitionInfo(0).normalizedTime);
+                PlayerModel.transform.rotation = Quaternion.Slerp(rollFacing, Quaternion.LookRotation(transform.forward), blend);
+                return;
+            }
+
             // 没有翻滚和跳跃时人物面向锁定的目标
             if (trackDirection == false)
             {
@@ -277,14 +391,61 @@ public class ActorController : MonoBehaviour
         }
     }
 
+    /// <summary>锁定时，让玩家的特殊攻击在出刀前平滑转向目标。只调整模型水平朝向。</summary>
+    private bool UpdateSpecialAttackFacing(float deltaTime)
+    {
+        AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+        AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(0);
+        if (!UsesSpecialAttackFacing(current) && !UsesSpecialAttackFacing(next)) return false;
+        if (!cameraController.TryGetLockedTargetPosition(out Vector3 target)) return true;
+
+        Transform model = PlayerModel.transform;
+        Vector3 direction = target - model.position;
+        direction.y = 0;
+        if (direction.sqrMagnitude > 0.0001f)
+        {
+            // 出刀前留给转身的时间较短，用锁定转速的两倍平滑跟上，避免直接跳到目标角度。
+            Quaternion facing = Quaternion.LookRotation(direction);
+            model.rotation = Quaternion.RotateTowards(model.rotation, facing, 2f * cameraController.LockRotateSpeed * deltaTime);
+            trackDirection = false;
+        }
+        return true;
+    }
+
+    /// <summary>列出按锁定目标转向的特殊攻击状态，左右手跳劈与不同持握共用。</summary>
+    private static bool UsesSpecialAttackFacing(AnimatorStateInfo state)
+    {
+        return state.IsName("JumpAttack") || state.IsName("JumpAttackLeft") || state.IsName("JumpHeavyAttack") ||
+            state.IsName("JumpHeavyLand") ||
+            state.IsName("RollAttack") || state.IsName("BackStepAttack") || state.IsName("RunAttack") ||
+            state.IsName("HeavyAttackWindup") ||
+            state.IsName("HeavyAttack") || state.IsName("GuardCounter");
+    }
+
     /// <summary>
-    /// 攻击及其过渡期间清零普通走路速度，不影响攻击推力或根运动；其他移动锁仍保持原有速度。
+    /// 跳重沿起跳方向移动并在落地后减速。其余攻击清除走路速度，普通移动继续按输入更新。
     /// </summary>
     private void UpdateMovementVelocity()
     {
         // 角色攻击期间仍读取方向来转向，但不把方向输入转换成普通走路速度。
         if (IsInAttackState())
         {
+            // 跳重保留起跳方向和水平速度。接地后逐渐减速；玩家地面起手出刀时在短暂过渡期内平滑收掉走跑余速，消除按下攻击键瞬间的急停顿挫。
+            AnimatorStateInfo movement = animator.IsInTransition(0)
+                ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+            if (movement.IsName("JumpHeavyAttack")) return;
+            if (movement.IsName("JumpHeavyLand"))
+            {
+                moveSpeedVector = Vector3.MoveTowards(moveSpeedVector, Vector3.zero, 18f * Time.deltaTime);
+                return;
+            }
+            if (this is PlayerController)
+            {
+                // 跑攻剪辑首帧已带前冲根位移，较快交接；普通走路切入轻击时用缓和惯性滑过起手抬臂空窗，衔接挥刀跨步。
+                float decel = movement.IsName("RunAttack") ? 22f : 10.5f;
+                moveSpeedVector = Vector3.MoveTowards(moveSpeedVector, Vector3.zero, decel * Time.deltaTime);
+                return;
+            }
             moveSpeedVector = Vector3.zero;
             return;
         }
@@ -294,7 +455,26 @@ public class ActorController : MonoBehaviour
         {
             // 实时计算最终的移动速度向量：
             // 输入方向向量 (含平滑进度) * 基础步速 * 当前档位倍率（奔跑倍率或超重慢走倍率，见GetMoveMultiplier）
-            moveSpeedVector = PI.DirectionVector * MoveSpeed * GetMoveMultiplier();
+            float targetMultiplier = GetMoveMultiplier();
+            if (this is PlayerController && PI.DirectionMagnitude > 0.001f)
+            {
+                // 玩家起步阶段让刚体实际推进倍率不超过当前动画混合树已迈开的步幅进度，避免身体先全速滑出而双脚尚未迈开；松键停步时仍立即按输入收速。
+                float forwardParam = animator.GetFloat("Forward");
+                float rightParam = animator.GetFloat("Right");
+                float animGait = cameraController != null && cameraController.LockState
+                    ? Mathf.Sqrt(forwardParam * forwardParam + rightParam * rightParam)
+                    : Mathf.Abs(forwardParam);
+                // Ground混合树中1圈对应走路速度（1倍MoveSpeed），2圈对应奔跑速度（RunSpeedMultiplier倍MoveSpeed）。
+                float animSpeedScale = animGait <= 1f
+                    ? animGait
+                    : Mathf.Lerp(1f, RunSpeedMultiplier, Mathf.Clamp01(animGait - 1f));
+                float syncedScale = Mathf.Min(PI.DirectionMagnitude * targetMultiplier, animSpeedScale);
+                moveSpeedVector = (PI.DirectionVector / PI.DirectionMagnitude) * (MoveSpeed * syncedScale);
+            }
+            else
+            {
+                moveSpeedVector = PI.DirectionVector * MoveSpeed * targetMultiplier;
+            }
         }
     }
 
@@ -345,16 +525,17 @@ public class ActorController : MonoBehaviour
 
     /// <summary>
     /// 指定手必须有WeaponData才能触发轻击动画；没有背包或尚未记录初始装备的角色，只检查这一项。
-    /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时不允许左手武器攻击。
+    /// 背包记录好初始装备后，还要求该手装备的handEquipmentType为Weapon；双手持时只允许当前持握的装备槽攻击。
     /// </summary>
     public bool CanAttackWithHand(string side)
     {
         if (actorManager == null || actorManager.weaponManager == null || actorManager.weaponManager.GetWeaponData(side) == null)
             return false;
-        if (side == "L" && actorManager.weaponManager.IsTwoHanded) return false;
+        string twoHandSide = actorManager.weaponManager.TwoHandSide;
+        if (twoHandSide != null && side != twoHandSide) return false;
         InventoryManager inventory = actorManager.inventoryManager;
         if (inventory == null || !inventory.EquipmentInitialized) return true;
-        EquipmentData item = inventory.GetEquipped(side == "L" ? EquipSlotType.WeaponL : EquipSlotType.WeaponR);
+        EquipmentData item = inventory.GetHeldWeapon(side);
         return item != null && item.handEquipmentType == HandEquipmentType.Weapon;
     }
 
@@ -367,10 +548,7 @@ public class ActorController : MonoBehaviour
         return true;
     }
 
-    /// <summary>
-    /// 玩家当前的装备负重档位，每次读取都从背包的装备记录实时计算。
-    /// 敌人没有背包、背包组件未就绪或角色管理器缺失时返回轻档，不限制任何动作。
-    /// </summary>
+    /// <summary>读取装备负重档位。没有可用的背包时使用轻档。</summary>
     protected EquipLoadLevel CurrentLoadLevel
     {
         get
@@ -382,14 +560,20 @@ public class ActorController : MonoBehaviour
     }
 
     /// <summary>
-    /// 返回当前移动速度和走跑动画Forward参数使用的倍率。
+    /// 返回当前刚体移动速度使用的倍率。
     /// 超重时奔跑输入不生效（run按键按未按处理），普通移动乘慢走倍率；
     /// 其余档位按奔跑键乘奔跑倍率，不按奔跑键时返回1保持原速。
     /// </summary>
-    private float GetMoveMultiplier()
+    protected virtual float GetMoveMultiplier()
     {
         if (CurrentLoadLevel == EquipLoadLevel.Overloaded) return overloadedWalkMultiplier;
         return PI.run ? RunSpeedMultiplier : 1.0f;
+    }
+
+    /// <summary>返回驱动Ground混合树步态圈层的目标半径（默认等于移动速度倍率；玩家奔跑固定映射到混合树第2圈）。</summary>
+    protected virtual float GetAnimatorGaitMultiplier()
+    {
+        return GetMoveMultiplier();
     }
 
     /// <summary>按负重档位读取对应的翻滚前进速度；实际数值使用当前组件在Inspector中保存的配置。</summary>
@@ -400,8 +584,8 @@ public class ActorController : MonoBehaviour
         return heavyRollSpeed;
     }
 
-    /// <summary>按负重档位返回翻滚动画播放速度：轻档加快、重档减慢，让三档翻滚的敏捷程度肉眼可辨。</summary>
-    protected float GetRollAnimationSpeed(EquipLoadLevel level)
+    /// <summary>按负重档位读取翻滚起身播放倍率。</summary>
+    private float GetRollRecoverySpeed(EquipLoadLevel level)
     {
         if (level == EquipLoadLevel.Light) return lightRollAnimationSpeed;
         if (level == EquipLoadLevel.Medium) return mediumRollAnimationSpeed;
@@ -412,6 +596,7 @@ public class ActorController : MonoBehaviour
     protected void StopOrdinaryMovement()
     {
         moveSpeedVector = Vector3.zero;
+        if (playerRigidbody.isKinematic) return;
         Vector3 velocity = playerRigidbody.linearVelocity;
         playerRigidbody.linearVelocity = new Vector3(0, velocity.y, 0);
     }
@@ -424,21 +609,52 @@ public class ActorController : MonoBehaviour
     }
 
     // 检查 Animator 当前正在播放的动画状态，是否是指定的那个状态
+    /// <summary>只检查指定层当前播放的状态；伤害、无敌和动画位移仍使用当前状态，不提前算入过渡目标。</summary>
     public bool CheckState(string stateName, string layerName = "Base Layer")
     {
         int layerIndex = animator.GetLayerIndex(layerName);
         return animator.GetCurrentAnimatorStateInfo(layerIndex).IsName(stateName);
     }
 
+    /// <summary>只检查当前动画的标签，供武器管理器选择本次造成伤害的手。</summary>
     public bool CheckStateTag(string tagName, string layerName = "Base Layer")
     {
         int layerIndex = animator.GetLayerIndex(layerName);
         return animator.GetCurrentAnimatorStateInfo(layerIndex).IsTag(tagName);
     }
 
+    /// <summary>检查角色及输入组件可用、角色存活且没有暂停、处决或Timeline限制；各动作另外检查所需动画状态。</summary>
+    public bool CanProcessActions()
+    {
+        return CanProcessActionWithLockedInput() && PI.inputEnabled;
+    }
+
+    /// <summary>检查共用动作许可。调用者须另外确认当前状态是否允许在普通输入锁定期间接招。</summary>
+    protected bool CanProcessActionWithLockedInput()
+    {
+        return isActiveAndEnabled && PI.isActiveAndEnabled && Time.timeScale > 0 &&
+            !IsDead && actorManager.stateManager.HP > 0 && !IsExecuting &&
+            !animator.GetBool("Lock") && !actorManager.directorManager.BlocksActorActions();
+    }
+
+    /// <summary>稳定站地，或玩家在落地和翻滚起身时混入Ground，允许地面操作。</summary>
+    public bool IsInGroundState()
+    {
+        int baseLayer = animator.GetLayerIndex("Base Layer");
+        if (baseLayer < 0) return false;
+        AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(baseLayer);
+        bool isGround = current.IsName("Ground");
+        if (!animator.IsInTransition(baseLayer)) return isGround;
+        AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(baseLayer);
+        // 开始混入Ground后即可接动作，前提是角色已经接地。
+        bool recovering = current.IsName("Jump") || current.IsName("Land") ||
+            (this is PlayerController && current.IsName("Roll"));
+        return next.IsName("Ground") && (isGround || (recovering && animator.GetBool("IsGround")));
+    }
+
     /// <summary>
     /// 判断Base Layer当前状态或正在过渡到的状态是否带AttackTagR/AttackTagL标签。
-    /// 角色控制器与交互入口共用这个判断，不保存另一份攻击状态；Animator或Base Layer缺失时返回false。
+    /// 移动更新、玩家轻击和装备切换共用这个判断，不保存另一份攻击状态；Animator或Base Layer缺失时返回false。
     /// </summary>
     public bool IsInAttackState()
     {
@@ -458,30 +674,90 @@ public class ActorController : MonoBehaviour
     /// <summary>起跳推力提交或上升期间忽略尚未脱离的地面接触，避免立即返回Ground。</summary>
     private bool jumpTakingOff;
 
+    /// <summary>缓存起跳方向上胶囊体可能碰到的实体障碍。</summary>
+    private readonly Collider[] jumpContacts = new Collider[16];
+
+    /// <summary>贴着侧面障碍起跳时，只去掉朝障碍里挤的水平速度。</summary>
+    private void RemoveBlockedJumpSpeed()
+    {
+        if (moveSpeedVector.sqrMagnitude == 0f) return;
+
+        Bounds bounds = collider.bounds;
+        float radius = Mathf.Max(bounds.extents.x, bounds.extents.z);
+        Vector3 axis = Vector3.up * Mathf.Max(0f, bounds.extents.y - radius);
+        Vector3 step = moveSpeedVector.normalized * 0.05f;
+        Vector3 center = bounds.center + step;
+        int count = gameObject.scene.GetPhysicsScene().OverlapCapsule(center - axis, center + axis,
+            radius, jumpContacts, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider obstacle = jumpContacts[i];
+            if (obstacle.attachedRigidbody == playerRigidbody || Physics.GetIgnoreLayerCollision(gameObject.layer, obstacle.gameObject.layer) ||
+                Physics.GetIgnoreCollision(collider, obstacle)) continue;
+            if (!Physics.ComputePenetration(collider, collider.transform.position + step, collider.transform.rotation,
+                obstacle, obstacle.transform.position, obstacle.transform.rotation, out Vector3 outward, out _) ||
+                Mathf.Abs(outward.y) >= 0.5f) continue;
+
+            Vector3 horizontal = new Vector3(outward.x, 0f, outward.z).normalized;
+            moveSpeedVector -= horizontal * Mathf.Min(0f, Vector3.Dot(moveSpeedVector, horizontal));
+        }
+    }
+
     // Message 处理模块
-    /// <summary>进入跳跃时锁住水平移动并提交一次起跳速度。</summary>
+    /// <summary>进入完整跳跃动画时锁住水平移动，并立即提交一次起跳速度。</summary>
     public void OnJumpEnter()
     {
-        jumpTakingOff = true;
-        animator.SetBool("IsGround", false);
+        if (CompareTag("Player"))
+        {
+            collider.material = FrictionZero;
+            RemoveBlockedJumpSpeed();
+        }
         PI.inputEnabled = false;
         isMovementLocked = true;
-        thrustVector = new Vector3(0, JumpVelocity, 0);
         trackDirection = true;
+        jumpTakingOff = true;
+        animator.SetBool("IsGround", false);
+        thrustVector = new Vector3(0, JumpVelocity, 0);
     }
 
     public void OnRollEnter()
     {
         PI.inputEnabled = false;
         isMovementLocked = true;
-        // 翻滚前进方向沿用进入翻滚前的移动方向；站着不动按翻滚时移动速度为零，
-        // 改用模型面朝的方向，让角色向前翻出一段距离而不是原地翻滚。
-        Vector3 rollDirection = moveSpeedVector.sqrMagnitude > 0.01f ? moveSpeedVector.normalized : PlayerModel.transform.forward;
+        rollRecoveryDeceleration = 0f;
+        rollLoadLevel = CurrentLoadLevel;
+        Vector3 rollDirection = rollRequestDirection;
+        rollRequestDirection = Vector3.zero;
+        if (rollDirection != Vector3.zero)
+        {
+            // 前滚动画沿模型正面播放，起手时让模型朝向本次位移方向。
+            PlayerModel.transform.forward = rollDirection;
+        }
+        else
+        {
+            rollDirection = moveSpeedVector.sqrMagnitude > 0.01f ? moveSpeedVector.normalized : PlayerModel.transform.forward;
+        }
+        rollFacing = Quaternion.LookRotation(rollDirection);
         // 按当前负重档位读取Inspector配置，设置本次翻滚的前进速度。
-        // 翻滚期间移动更新被锁定，这里设置的值会一直沿用到翻滚结束。
-        moveSpeedVector = rollDirection * GetRollForwardSpeed(CurrentLoadLevel);
-        thrustVector = new Vector3(0, RollVelocity, 0);
+        // 翻滚期间锁定普通移动；玩家开始起身时由动画事件逐步收掉前滚速度。
+        moveSpeedVector = rollDirection * GetRollForwardSpeed(rollLoadLevel);
+        float liftMultiplier = rollLoadLevel switch
+        {
+            EquipLoadLevel.Medium => mediumRollLiftMultiplier,
+            EquipLoadLevel.Heavy => heavyRollLiftMultiplier,
+            _ => 1f
+        };
+        thrustVector = Vector3.up * (RollVelocity * liftMultiplier);
         trackDirection = true;
+    }
+
+    /// <summary>玩家进入翻滚起身段时开始减速，并按本次翻滚的负重调整动画播放速度。</summary>
+    internal void OnRollRecovery()
+    {
+        if (!CheckState("Roll") || animator.IsInTransition(0)) return;
+
+        rollRecoveryDeceleration = moveSpeedVector.magnitude / 0.13f;
+        animator.SetFloat("RollSpeed", GetRollRecoverySpeed(rollLoadLevel));
     }
 
     /// <summary>后跳进入时取消普通移动，后续位移由后跳速度曲线提供。</summary>
@@ -494,8 +770,18 @@ public class ActorController : MonoBehaviour
 
     public void OnJBackJumpUpdate()
     {
-        // 这里在 BackJump 的 curves 中设置为最小值 -3 的曲线
+        if (animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName("BackStepAttack")) return;
+        // 后跳速度来自当前动画的BackJumpVelocity曲线。
         thrustVector = PlayerModel.transform.forward * animator.GetFloat("BackJumpVelocity");
+    }
+
+    /// <summary>闪避或格挡转入攻击时停止翻滚后跳水平速度并恢复输入；地面直接起手跑攻保留短暂平滑收速，避免切入瞬间急停。</summary>
+    public void OnSpecialAttackEnter()
+    {
+        if (this is not PlayerController || !animator.GetCurrentAnimatorStateInfo(0).IsName("Ground"))
+            moveSpeedVector = Vector3.zero;
+        thrustVector = Vector3.up * thrustVector.y;
+        PI.inputEnabled = !IsDead && !IsExecuting && !animator.GetBool("Lock");
     }
 
     /// <summary>传感器接地时更新动画；起跳尚在上升且未离地时不提前结束跳跃。</summary>
@@ -513,16 +799,50 @@ public class ActorController : MonoBehaviour
         animator.SetBool("IsGround", false);
     }
 
+    /// <summary>跳重接地时沿用下劈的碰撞窗口，直到落地剪辑关窗。</summary>
+    public void OnJumpHeavyLandEnter()
+    {
+        actorManager.weaponManager.WeaponEnable();
+    }
+
+    /// <summary>空中跳重接自己的落地段时保持刀路连续，被其他动作打断时立即关闭伤害。</summary>
+    public void OnJumpHeavyAirExit()
+    {
+        var state = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+        if (!state.IsName("JumpHeavyLand")) actorManager.weaponManager.WeaponDisable();
+    }
+
+    /// <summary>进入落地动作时停止空中水平速度并关闭武器伤害。</summary>
+    public void OnLandEnter()
+    {
+        moveSpeedVector = Vector3.zero;
+        actorManager.weaponManager.WeaponDisable();
+    }
+
     // 挂载在 Animator 的 Ground 状态的 FSMOnEnter 上
-    // 无论是从 Jump 直接落地，还是从 Fall 落地，只要脚踩实了地面就会触发
+    /// <summary>进入Ground时恢复普通移动和摩擦力；死亡、处决、Timeline锁或打开的背包仍保持输入关闭。</summary>
     public void OnGroundEnter()
     {
+        if (CompareTag("Player"))
+        {
+            animator.ResetTrigger("JumpHeavyAttack");
+            animator.ResetTrigger("HeavyAttack");
+            animator.ResetTrigger("HeavyAttackRelease");
+            animator.ResetTrigger("HeavyAttackCancel");
+            animator.ResetTrigger("GuardCounter");
+            animator.ResetTrigger("RunAttack");
+            animator.ResetTrigger("RollAttack");
+            animator.ResetTrigger("RollAttackLate");
+            animator.ResetTrigger("BackStepAttack");
+            animator.ResetTrigger("BackStepAttackLate");
+        }
         jumpTakingOff = false;
-        // 恢复玩家的摇杆/键盘输入，让 PlayerInput 重新开始计算方向进度
-        PI.inputEnabled = true;
+        rollRecoveryDeceleration = 0f;
+        // Ground回调只能解除动作本身的输入限制，不能覆盖死亡、处决、Timeline锁或背包暂停。
+        PI.inputEnabled = !IsDead && actorManager.stateManager.HP > 0 && !IsExecuting &&
+            !animator.GetBool("Lock") && (actorManager.inventoryManager == null || !actorManager.inventoryManager.IsOpen);
         // 解除移动输入锁定
         isMovementLocked = false;
-        canAttack = true;
         // 设置刚体物理材质为正常摩擦力（FrictionOne），确保地面上移动稳定，不会随意滑动
         collider.material = FrictionOne;
         trackDirection = false;
@@ -535,7 +855,7 @@ public class ActorController : MonoBehaviour
     }
 
     // 挂载在 Animator 的 Fall 状态的 FSMOnEnter 上
-    // 触发场景：1. 跳跃达到最高点转为下落； 2. 没有按跳跃键，直接从悬崖/边缘跑出去（走下平台）
+    // 玩家走下平台，或完整跳跃播完后仍未接地时，进入下落循环。
     public void OnFallEnter()
     {
         // 1. 禁用玩家输入，切断空中变向
@@ -545,11 +865,11 @@ public class ActorController : MonoBehaviour
         isMovementLocked = true;
     }
 
-    /// <summary>攻击开始时立即停止普通走路速度；不关闭输入，保留方向转向和后续轻攻击，连段节奏仍由动画事件控制。</summary>
+    /// <summary>敌人进入单手第一段攻击时立即停止普通走路速度；玩家由UpdateMovementVelocity在起手混合期内平滑收速，消除出刀瞬间的急停顿挫。</summary>
     public void OnAttack1HandAEnter()
     {
-        // 角色不能带着攻击前的走路速度滑行；攻击推力和根运动另行保留。
-        moveSpeedVector = Vector3.zero;
+        if (this is not PlayerController)
+            moveSpeedVector = Vector3.zero;
     }
 
     // 删除 Attack 层后需要在 Ground 的 ClearSignals 中增加清除 Attack 信号, 避免累计
@@ -572,6 +892,9 @@ public class ActorController : MonoBehaviour
 
     public void OnHitEnter()
     {
+#if UNITY_EDITOR
+        BossAttackAudit.HitEntered(actorManager);
+#endif
         PI.inputEnabled = false;
         moveSpeedVector = Vector3.zero;
         PlayerModel.SendMessage("WeaponDisable");
@@ -586,6 +909,7 @@ public class ActorController : MonoBehaviour
     // 避免死亡时仍然有速度
     public void OnDieEnter()
     {
+        if (this is PlayerController player) player.CancelShieldGuard();
         PI.inputEnabled = false;
         moveSpeedVector = Vector3.zero;
         PlayerModel.SendMessage("WeaponDisable");
@@ -610,16 +934,59 @@ public class ActorController : MonoBehaviour
         PlayerModel.SendMessage("WeaponDisable");
     }
 
-    // 接收由子物体通过 SendMessageUpwards 传上来的动画位移数据
-    public void OnUpdateRootMotion(object _deltaPosition)
+    /// <summary>接收模型传来的根位移，为玩家地面攻击累计水平位移。</summary>
+    public virtual void OnUpdateRootMotion(Vector3 _deltaPosition)
     {
-        if (IsExecuting) return;
+        if (IsExecuting)
+        {
+            if (executionUsesRootMotion)
+            {
+                // 把处决动画的水平位移交给父物体；运动学刚体期间主动检测墙壁与家具障碍，防止起身退步把敌人推进长椅或墙体内部导致寻路失效。
+                Vector3 executionDelta = _deltaPosition;
+                executionDelta.y = 0;
+                float stepDistance = executionDelta.magnitude;
+                if (stepDistance > 0.0001f)
+                {
+                    Vector3 stepDirection = executionDelta / stepDistance;
+                    float bodyRadius = collider != null ? Mathf.Max(0.25f, collider.radius * 0.9f) : 0.35f;
+                    int obstacleMask = LayerMask.GetMask("Ground", "Obstacle");
+                    Vector3 probeOrigin = executionPosition + Vector3.up * 0.95f;
+                    if (Physics.SphereCast(probeOrigin, bodyRadius, stepDirection, out RaycastHit hit, stepDistance + 0.08f, obstacleMask, QueryTriggerInteraction.Ignore)
+                        && hit.normal.y < 0.55f)
+                    {
+                        stepDistance = Mathf.Max(0f, hit.distance - 0.08f);
+                        executionDelta = stepDirection * stepDistance;
+                    }
+                }
+                executionPosition += executionDelta;
+                executionRotation *= animator.deltaRotation;
+            }
+            return;
+        }
+        // 单手和双手地面攻击都使用动画根位移，竖直方向仍由刚体决定。
+        if (CompareTag("Player") && CanProcessActions() && IsInAttackState())
+        {
+            Vector3 attackDelta = _deltaPosition;
+            attackDelta.y = 0;
+            // 仅保留沿角色模型正前方的进退根位移，滤掉剪辑自带的侧向偏摆（如单手轻击第三段向左横移0.37米导致刀路偏离正前方目标）。
+            Vector3 modelForward = Vector3.ProjectOnPlane(PlayerModel.transform.forward, Vector3.up);
+            if (modelForward.sqrMagnitude > 0.0001f)
+            {
+                modelForward.Normalize();
+                attackDelta = modelForward * Vector3.Dot(attackDelta, modelForward);
+            }
+            // 后撤攻击的源剪辑前冲近四米，减半后仍能补回后跳拉开的距离。
+            if (CheckState("BackStepAttack") || animator.GetNextAnimatorStateInfo(0).IsName("BackStepAttack"))
+                attackDelta *= 0.5f;
+            deltaPosition += attackDelta;
+            return;
+        }
         // 检查条件的作用: 玩家推摇杆的日常移动（如跑步）会和 Root Motion 叠加，导致速度翻倍或失控。
         // 所以这里只允许特定的攻击动作接管 Root Motion，保证跑步等日常移动的速度正常。
         if (CheckState("Attack1HandC"))
         {
             // OnUpdateRootMotion基于动画渲染帧（Update）, 往往比物理运算帧（FixedUpdate）执行得更快、次数更多, 所以用+=
-            deltaPosition += (Vector3)_deltaPosition;
+            deltaPosition += _deltaPosition;
         }
     }
 

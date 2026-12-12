@@ -1,12 +1,12 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>显示主快捷栏或随身包的一个绑定；编辑格接收库存拖入、右键解绑和原生Button确认，数量为零时仍显示绑定物品。</summary>
+/// <summary>显示主快捷栏或随身包的一个绑定；编辑格接收库存拖入和辅助菜单操作，数量为零时仍显示绑定物品。</summary>
 public class QuickbarSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandler
 {
     /// <summary>这个快捷格属于主快捷栏还是随身包，不是物品分类。</summary>
     public QuickUseBarType barType;
-    /// <summary>这个快捷格在所属栏内的下标，主栏为0到4，随身包为0到5，不是库存下标。</summary>
+    /// <summary>这个快捷格在所属栏内的下标，主栏为0到9，随身包为0到5。</summary>
     public int slotIndex;
 
     /// <summary>
@@ -39,10 +39,10 @@ public class QuickbarSlotUI : InventorySlotUI, IDropHandler, IPointerClickHandle
         if (source != null) GetComponentInParent<QuickbarHUD>().BindSlot(barType, slotIndex, source.Item);
     }
 
-    /// <summary>玩家右键点击快捷格时，格子请求解除绑定；库存物品和数量保持原样。</summary>
+    /// <summary>右键点击快捷格时打开辅助菜单，由玩家确认解绑。</summary>
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Right)
-            GetComponentInParent<QuickbarHUD>().BindSlot(barType, slotIndex, null);
+            GetComponentInParent<QuickbarHUD>().inventory.panelUI.OpenQuickbarMenu(this);
     }
 }

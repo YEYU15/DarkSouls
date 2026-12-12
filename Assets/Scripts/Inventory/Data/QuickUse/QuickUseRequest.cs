@@ -13,7 +13,7 @@ public sealed class QuickUseRequest
     public QuickUseBarType BarType { get; }
 
     /// <summary>
-    /// 栏内从0开始的格下标：主栏0–4，随身包0–5，不是背包列表下标。
+    /// 栏内从0开始的格下标，主栏0–9，随身包0–5。
     /// </summary>
     public int SlotIndex { get; }
 

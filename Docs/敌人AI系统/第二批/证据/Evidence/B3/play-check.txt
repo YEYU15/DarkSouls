@@ -1,0 +1,28 @@
+未满韧性时受击继续砸地，假人扣血
+满条后攻击被打断一次，失衡恢复后重新累计
+atk_front01 PASS 目标血量 465
+atk_front02 PASS 目标血量 430
+atk_front03 PASS 目标血量 465
+atk_back01 PASS 目标血量 465
+atk_ground PASS 目标血量 465
+atk_ground02 PASS 目标血量 465
+atk_L_foot PASS 目标血量 465
+atk_R_foot PASS 目标血量 465
+atk_dash PASS 目标血量 465
+atk_jump PASS 目标血量 465
+atk_jumpZ1 PASS 目标血量 465
+atk_whirlwind PASS 目标血量 430
+atk_throwstone PASS 目标血量 465
+defence01 PASS 目标血量 500
+defence02 PASS 目标血量 500
+defence03 PASS 目标血量 500
+Down PASS 目标血量 500
+hit_light_front PASS 目标血量 500
+hit_light_back PASS 目标血量 500
+hit_light_left PASS 目标血量 500
+hit_light_right PASS 目标血量 500
+hit_light_shoulder PASS 目标血量 500
+hit_left_shoulder PASS 目标血量 500
+隔墙投石：已离手，墙后的假人血量不变
+致死优先，停留在后仰死亡状态
+PASS ALL

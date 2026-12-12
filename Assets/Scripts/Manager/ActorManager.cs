@@ -3,8 +3,8 @@ using UnityEngine;
 /// <summary>连接角色动作、战斗、交互、生命值和Timeline，负责命中与死亡的实际结算。</summary>
 public class ActorManager : MonoBehaviour
 {
-    /// <summary>最近成功弹反本角色的攻击者，其他角色不能借用这次弹反机会。</summary>
-    private ActorManager parriedBy;
+    /// <summary>本次弹反或破韧的发起者，只有该角色能在硬直窗口内正面处决。</summary>
+    private ActorManager riposteOwner;
     /// <summary>同物体的角色控制器，负责动作、移动和背包输入消费。</summary>
     public ActorController actorController;
 
@@ -27,7 +27,10 @@ public class ActorManager : MonoBehaviour
     public AnimatorOverrideController OneHand;
     /// <summary>右手武器双手持握时使用的动画覆盖控制器。</summary>
     public AnimatorOverrideController TwoHands;
+    /// <summary>双手持盾时使用的动画覆盖，和剑共用玩家状态机。</summary>
+    public AnimatorOverrideController TwoHandShield;
 
+    /// <summary>创建并绑定角色的动作、战斗和交互组件。玩家单独设置交互距离。</summary>
     void Awake()
     {
         actorController = GetComponent<ActorController>();
@@ -51,28 +54,39 @@ public class ActorManager : MonoBehaviour
         directorManager = Bind<DirectorManager>(gameObject);
 
         // Sensor 和 InteractionManager 双向连接
-        interactionManager = Bind<InteractionManager>(sensor);
+        // 玩家拾取和交互沿用原来的触发距离，调大受击胶囊时不会隔得更远就能开箱。
+        GameObject interactionSensor = sensor;
+        if (actorController is PlayerController && System.Array.Exists(
+                FindObjectsByType<EnemyCombatB4Panel>(FindObjectsInactive.Include), panel => panel.player == this))
+        {
+            battleManager.HurtRadius = .35f;
+            interactionSensor = new GameObject("交互范围");
+            interactionSensor.layer = sensor.layer;
+            interactionSensor.transform.SetParent(sensor.transform, false);
+            var range = interactionSensor.AddComponent<CapsuleCollider>();
+            range.isTrigger = true;
+            range.center = Vector3.up;
+            range.height = 2f;
+            range.radius = .25f;
+        }
+        interactionManager = Bind<InteractionManager>(interactionSensor);
 
         actorController.OnAction += DoAction;
     }
 
     /// <summary>
-    /// 背包关闭且本帧没有开关背包、角色没有攻击或过渡到攻击、Timeline未播放时，执行范围内优先级最高的有效交互事件。
-    /// 正面处决需要成功弹反，背刺需要后方站位；导演管理器统一检查距离、朝向并锁定双方。开箱和拉杆仍检查90度朝向。
+    /// 背包关闭且本帧没有开关背包、共同动作许可通过且动画处于Ground时，执行范围内优先级最高的有效交互事件。
+    /// 正面处决需要成功弹反或打破大剑兵韧性，背刺需要后方站位；导演管理器统一检查距离、朝向并锁定双方。开箱和拉杆仍检查90度朝向。
     /// 选中目标后失败，不改执行低优先级事件；拾取成功后关闭事件、移出列表并隐藏拾取物。
     /// </summary>
     public void DoAction()
     {
-        if (actorController.IsExecuting) return;
+        if (!actorController.CanProcessActions() || !actorController.IsInGroundState() || directorManager.IsPlaying()) return;
         // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆、检查点休息或处决。
         if (inventoryManager != null && (inventoryManager.IsOpen || inventoryManager.LastVisibilityChangeFrame == Time.frameCount)) return;
 
-        // 角色攻击期间仍能读取方向和轻攻击，但不能同时处决、开箱、拉杆或拾取。
-        // 所有DoAction调用共用这个守卫，不只依赖角色控制器的按键入口。
-        if (actorController != null && actorController.IsInAttackState()) return;
-
-        // 交互或Timeline引用未就绪、Timeline正在播放：角色管理器不开始另一段交互。
-        if (interactionManager == null || directorManager == null || directorManager.IsPlaying()) return;
+        // 所有DoAction调用共用上面的地面许可，过渡到攻击或受击时也不能开始交互。
+        if (interactionManager == null) return;
 
         // 交互管理器先选择一个有效目标；角色管理器只执行这个目标，不按列表进入顺序跨类型选择。
         EventCasterManager evt = interactionManager.FindHighestPriorityEvent();
@@ -128,11 +142,8 @@ public class ActorManager : MonoBehaviour
         }
         else if (evt.EventName == "Pickup")
         {
-            // 玩家背包和普通输入必须可用；外部暂停、死亡或Animator锁定时不拾取。
-            if (!CompareTag("Player") || inventoryManager == null || !inventoryManager.isActiveAndEnabled ||
-                actorController == null || !actorController.isActiveAndEnabled || actorController.IsDead ||
-                actorController.PI == null || !actorController.PI.isActiveAndEnabled || !actorController.PI.inputEnabled ||
-                Time.timeScale <= 0 || actorController.animator == null || actorController.animator.GetBool("Lock")) return;
+            // 共同动作许可已在入口检查；拾取还要求玩家背包组件可用。
+            if (!CompareTag("Player") || inventoryManager == null || !inventoryManager.isActiveAndEnabled) return;
 
             // 添加返回0时保留拾取物，玩家之后仍可拾取。
             int added = inventoryManager.AddItem(evt.pickupItem, evt.pickupCount);
@@ -165,101 +176,166 @@ public class ActorManager : MonoBehaviour
     }
 
     /// <summary>接收武器和近似命中信息，沿用遮挡、弹反、无敌和格挡规则；通过伤害判定时把位置与方向交给HitOrDie。</summary>
-    public void TryDamage(WeaponController targetWeaponController, bool attackValid, bool counterBackValid, Vector3 hitPosition, Vector3 hitDirection)
+    public void TryDamage(WeaponController targetWeaponController, bool counterBackValid, Vector3 hitPosition, Vector3 hitDirection)
     {
         // 武器卸下后，旧碰撞体要到帧末才销毁；如果对应控制器的WeaponData已经清空，TryDamage不再处理这次命中。
         if (targetWeaponController == null || targetWeaponController.weaponData == null) return;
         // 处决双方从开始这一刻就免疫普通碰撞伤害，也不能用旧攻击碰撞体伤害第三方。
-        if (actorController.IsExecuting || targetWeaponController.weaponManager.actorManager.actorController.IsExecuting) return;
+        if (actorController.IsExecuting || targetWeaponController.weaponManager.actorManager.actorController.IsExecuting)
+        {
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "处决保护");
+#endif
+            return;
+        }
         // 武器碰到身体时，再从攻击者身体检查到受击者身体之间有没有墙。
         // 例如敌人已经开始挥刀，玩家随后躲到墙后：即使剑的触发器穿过墙碰到玩家，也不扣血、不格挡、不弹反。
         // 玩家攻击敌人也使用同一个入口，避免只有敌人的武器不能穿墙，玩家的武器却仍能穿墙。
-        if (!targetWeaponController.weaponManager.actorManager.battleManager.HasClearAttackPath(transform)) return;
+        ActorManager attacker = targetWeaponController.weaponManager.actorManager;
+        if (!attacker.battleManager.HasClearAttackPath(transform))
+        {
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "攻击者与假人之间有遮挡");
+#endif
+            return;
+        }
+        ActorController attackActor = attacker.actorController;
+        if (attackActor is GreatswordEnemyController greatsword && !greatsword.TryRegisterGreatswordHit(this))
+        {
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "该刀已登记命中或攻击失效");
+#endif
+            return;
+        }
+        if (attackActor is GolemEnemyController golem)
+        {
+            var stone = targetWeaponController.GetComponent<GolemStone>();
+            if (!(stone != null ? stone.Register(this) : golem.RegisterHit(this))) return;
+        }
+        float damageMultiplier = attackActor is GreatswordEnemyController swordActor ? swordActor.GreatswordDamageMultiplier : 1f;
+        if (attackActor.CheckState("GuardCounter") || attackActor.CheckState("JumpHeavyAttack") ||
+            attackActor.CheckState("JumpHeavyLand")) damageMultiplier = 1.5f;
+        else if (attackActor.CheckState("HeavyAttack"))
+            damageMultiplier = attackActor is PlayerController playerAttacker ? playerAttacker.HeavyAttackDamageMultiplier : 1.5f;
         // 1. 完美弹反判定：如果在弹反判定帧内被击中
         if (stateManager.IsCounterBackSuccess)
         {
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, counterBackValid ? "有效弹反" : "弹反窗口内，朝向不满足弹反条件");
+#endif
             if (counterBackValid)
             {
                 // 让攻击方进入大硬直（处决状态）
                 targetWeaponController.weaponManager.actorManager.Stunned(this);
+                if (actorController is GreatswordEnemyController swordDefender) swordDefender.ArmCounter();
             }
         }
         // 2. 弹反失败判定：瞎按弹反，或者在前后摇破绽期间被击中
         else if (stateManager.IsCounterBackFailure)
         {
-            if (attackValid)
-            {
-                // 正常扣血，但不播放受击动画（保留弹反失败的动画破绽，也就是所谓的伪霸体）
-                HitOrDie(targetWeaponController, false, hitPosition, hitDirection);
-            }
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "弹反失败期间扣血，保留原弹反动作");
+#endif
+            // 正常扣血，但不播放受击动画，保留弹反失败的动作破绽。
+            HitOrDie(targetWeaponController, false, hitPosition, hitDirection, damageMultiplier);
         }
         // 3. 无敌帧判定：在翻滚或后跳的无敌期间被击中
-        else if (stateManager.IsInvincible)
+        else if (stateManager.HasInvincibility())
         {
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "无敌状态");
+#endif
             // 免疫伤害，直接跳过处理
             return;
         }
         // 4. 防御判定：举盾状态下被击中
-        else if (stateManager.IsDefense)
+        else if (stateManager.HasActiveDefense())
         {
-            // 触发格挡动作（不扣血，或者可以扩展为扣减体力值/削韧）
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "举盾格挡");
+#endif
+            // 触发格挡动作，玩家格挡成功时按来袭伤害比例扣除耐力。
+            if (actorController is PlayerController player)
+            {
+                if (!weaponManager.IsTwoHandShield) player.RecordSuccessfulGuard();
+                float guardStaminaCost = Mathf.Clamp(targetWeaponController.GetAtk() * damageMultiplier * 0.45f, 12f, 35f);
+                stateManager.ConsumeStaminaForced(guardStaminaCost);
+            }
             Block();
         }
         // 5. 默认判定：没有其他保护状态，结结实实挨打
         else
         {
-            if (attackValid)
-            {
-                // 扣血并播放正常的受击硬直动画
-                HitOrDie(targetWeaponController, true, hitPosition, hitDirection);
-            }
+            // 扣血并播放正常的受击硬直动画。
+            HitOrDie(targetWeaponController, true, hitPosition, hitDirection, damageMultiplier);
         }
     }
 
-    /// <summary>成功弹反时让原攻击者进入Stunned，并只给这次弹反者开放硬直期间的正面处决机会。</summary>
-    public void Stunned(ActorManager parryingActor)
+    /// <summary>弹反或破韧时提交大硬直，让发起者在本次硬直期间可以正面处决。</summary>
+    public void Stunned(ActorManager attacker)
     {
-        parriedBy = parryingActor;
+        riposteOwner = attacker;
         actorController.IssueTrigger("Stunned");
     }
 
-    /// <summary>导演管理器选择正面处决时检查：必须是刚才的弹反者，且敌人仍在弹反硬直中，没有开始退出。</summary>
+    /// <summary>导演管理器选择正面处决时检查：必须是触发本次硬直的攻击者，且敌人仍在硬直中，没有开始退出。</summary>
     public bool CanBeRipostedBy(ActorManager attacker)
     {
-        if (parriedBy != attacker) return false;
+        if (riposteOwner != attacker) return false;
         bool stunned = actorController.CheckState("Stunned") || actorController.CheckState("StunnedIdle");
         AnimatorStateInfo next = actorController.animator.GetNextAnimatorStateInfo(0);
         bool leavingStun = actorController.animator.IsInTransition(0) && !next.IsName("Stunned") && !next.IsName("StunnedIdle");
         return stunned && !leavingStun;
     }
 
+    /// <summary>提交当前持握对应的挡击动画。共持盾维持按键时，已有的挡击动作不重复起播。</summary>
     public void Block()
     {
-        actorController.IssueTrigger("Block");
+        if (!weaponManager.IsTwoHandShield)
+        {
+            actorController.IssueTrigger("Block");
+            return;
+        }
+
+        if (stateManager.IsShieldBlocking()) return;
+        Animator animator = actorController.animator;
+        animator.SetLayerWeight(animator.GetLayerIndex("Shield Guard"), 0f);
+        actorController.IssueTrigger("ShieldBlock");
     }
 
-    /// <summary>按武器攻击力和倍率扣血并喷血；普通命中立即受击或死亡，处决可延迟到Timeline结束再播放死亡。</summary>
+    /// <summary>按武器攻击力和倍率扣血并喷血；存活的大剑兵累积削韧，其他角色按命中类型播放受击，处决可延迟到Timeline结束再播放死亡。</summary>
     public void HitOrDie(WeaponController targetWeaponController, bool doHitAnimation, Vector3 hitPosition, Vector3 hitDirection,
         float damageMultiplier = 1f, bool deferDeath = false)
     {
         if (stateManager.HP <= 0)
         {
-
+#if UNITY_EDITOR
+            BossAttackAudit.Outcome(this, targetWeaponController, "目标生命值已耗尽");
+#endif
         }
         else
         {
             // 记住扣血前的生命值；攻击力为0等没有实际掉血的情况，不让敌人因此发现玩家。
             float hpBeforeDamage = stateManager.HP;
-            stateManager.ChangeHP(-1 * targetWeaponController.GetAtk() * damageMultiplier);
+            float damage = targetWeaponController.GetAtk() * damageMultiplier;
+            if (actorController is GreatswordEnemyController greatsword)
+                damage = greatsword.ResolveIncomingDamage(damage);
+
+            stateManager.ChangeHP(-damage);
+#if UNITY_EDITOR
+            BossAttackAudit.Damage(this, targetWeaponController, hpBeforeDamage, stateManager.HP,
+                doHitAnimation && stateManager.HP > 0 && actorController is not GreatswordEnemyController);
+#endif
             // 扣血后再触发，普通伤害与致命伤害都喷血；零伤害、已死亡及没有通过伤害判定的碰撞不会触发。
             if (stateManager.HP < hpBeforeDamage && TryGetComponent(out BloodHitEffect blood))
                 blood.Play(hitPosition, hitDirection);
             if (stateManager.HP > 0)
             {
-                if (doHitAnimation)
-                {
+                if (actorController is GolemEnemyController golem) golem.ReceivePoiseDamage(hpBeforeDamage - stateManager.HP);
+                if (actorController is GreatswordEnemyController sword)
+                    sword.ReceivePoiseDamage(hpBeforeDamage - stateManager.HP, targetWeaponController.weaponManager.actorManager, doHitAnimation);
+                else if (doHitAnimation)
                     Hit();
-                }
 
                 // 先让原受击流程停止敌人的旧动作，再告诉敌人是谁造成了伤害。
                 // 即使本次不播放受击动画，只要实际掉血且敌人还活着，也要记录攻击者；致死伤害只执行下面的死亡流程。
@@ -291,8 +367,18 @@ public class ActorManager : MonoBehaviour
         // 这里后续可以改进
         actorController.IsDead = true;
         // 玩家死亡才请求检查点复活；敌人使用正式效果组件播放消融，休息或重新加载场景时重生。
-        if (CompareTag("Player")) SaveGameManager.Instance.Respawn();
+        if (CompareTag("Player")) SaveGameManager.Instance?.Respawn();
         else if (TryGetComponent(out EnemyDeathDissolve deathEffect)) deathEffect.PlayAfterDeath();
+    }
+
+    /// <summary>配套处决致死且目标已经倒地时，启动死亡和消融处理，再播放指定的倒地死亡状态。</summary>
+    public void DieFromExecution(string stateName)
+    {
+        Die();
+        actorController.animator.ResetTrigger("Die");
+        string layerPath = actorController is GreatswordEnemyController
+            ? "Base Layer.Executions." : "Base Layer.";
+        actorController.animator.Play(layerPath + stateName, 0, 0);
     }
 
     public void LockUnLockActorController(bool value)
@@ -306,15 +392,11 @@ public class ActorManager : MonoBehaviour
         actorController.IssueBool("Lock", value);
     }
 
-    public void ChangeDualHands(bool DualOn)
+    /// <summary>按持握方式和装备类型选择动画覆盖，继续使用同一份玩家状态图。</summary>
+    public void ChangeDualHands(bool dualOn, bool shield)
     {
-        if (DualOn)
-        {
-            actorController.animator.runtimeAnimatorController = TwoHands;
-        }
-        else
-        {
-            actorController.animator.runtimeAnimatorController = OneHand;
-        }
+        actorController.animator.runtimeAnimatorController = dualOn
+            ? (shield ? TwoHandShield : TwoHands)
+            : OneHand;
     }
 }

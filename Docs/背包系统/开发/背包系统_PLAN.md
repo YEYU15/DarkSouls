@@ -144,7 +144,7 @@
 
 ### 2.5 `PlayerController.cs` —— 统一领取快照并分发玩家操作
 
-2026-10-10控制器拆分后，本节的玩家操作位于PlayerController。ActorController保留运动、动画回调和公共virtual入口；管理器通过基类引用调用时，会执行PlayerController的覆盖方法。拆分没有改变原请求顺序或玩法规则，详见[第一批学习文档](../../敌人AI/学习/角色控制器_拆分第一批_分节学习.md)。
+2026-10-10控制器拆分后，本节的玩家操作位于PlayerController。ActorController保留运动、动画回调和公共virtual入口；管理器通过基类引用调用时，会执行PlayerController的覆盖方法。拆分没有改变原请求顺序或玩法规则，详见[第一批学习文档](../../敌人AI系统/第一批/学习/角色控制器_拆分第一批_分节学习.md)。
 
 - S4a现状：玩家Update先ProcessInventoryInput统一领取快照/开合，背包已开或本帧改变则返回；其余情况下才走原UpdateLockOn → UpdateCombatActions → PlayerInputInterface.InteractRequest/OnAction链。原行号是实施前线索，当前以实际方法为准。
 - S5b前插入的攻击输入修复：攻击开始不再关闭PI.inputEnabled，后续轻攻击和方向输入保留；ActorController.IsInAttackState直接检查当前及过渡目标AttackTagL/R，限制普通走路、跳跃、翻滚、扳机动作、防御及交互。同帧刚提交轻攻击时Update不分发交互，DoAction也共用攻击守卫。攻击状态不等于inputEnabled=false；后续装备和道具消费必须检查实际状态，不能只依赖输入关闭。原ResetTrigger事件、过渡及攻击位移代码不改，不新增连段缓冲；进度与验证见阶段任务§39。

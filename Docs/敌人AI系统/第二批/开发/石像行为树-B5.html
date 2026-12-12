@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石像 Boss · B5 行为树验收</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#202923;--muted:#536259;--line:#c9d1c8;--paper:#f4f4ec;--surface:#fff;--green:#315444}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Inter","Microsoft YaHei","PingFang SC",sans-serif}
+main{width:min(1140px,100% - 48px);margin:0 auto;padding:46px 0 66px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4vw,48px);line-height:1.13;letter-spacing:-.04em}h2{font-size:22px;line-height:1.3}h3{font-size:18px;line-height:1.4}
+.intro{margin-top:12px;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:34px;margin-top:32px;align-items:start}
+.tree{min-width:0}.entry,.end{display:flex;justify-content:center;padding:12px;border-radius:12px;background:#203a30;color:white;font-weight:700;text-align:center}
+.end{background:#e2e9df;color:#254235}.arrow{height:30px;display:grid;place-items:center;color:var(--green);font-weight:700}.guide{color:var(--muted);font-size:14px;margin:10px 0}
+.branches{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:branch}
+.branches li{counter-increment:branch}.branch{cursor:pointer;display:grid;width:100%;grid-template-columns:29px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+.branch::before{content:counter(branch,decimal-leading-zero);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}.branch[aria-pressed=true]{border-color:#344c40;box-shadow:inset 0 0 0 1px #344c40;background:#e9f0e9}
+.branch:focus-visible{outline:3px solid #1979a1;outline-offset:2px}.branch strong{font-weight:750}.branch span{color:var(--muted);font-size:13px;text-align:right}.branch span::before{content:"→ ";color:var(--green)}
+.screen{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:23px;position:sticky;top:20px;min-width:0}
+.screen:focus{outline:none}.screen p{margin:9px 0 0;color:var(--muted)}.screen h3{margin-top:18px}.screen ul{margin:7px 0 0;padding-left:23px}
+.moves{padding:0!important;list-style:none;display:grid;gap:7px}.moves li{background:#f0f3ed;border-radius:7px;padding:7px 10px}.moves strong,.moves span{display:block}.moves span{color:var(--muted);font-size:14px}
+.checklist{margin-top:34px;border-top:1px solid var(--line);padding-top:23px}.checklist ol{padding-left:24px;margin:10px 0}.checklist li+li{margin-top:8px}code{font-size:.9em}
+.note{border-left:3px solid var(--green);padding-left:12px;margin-top:18px;color:var(--muted)}
+@media(max-width:700px){main{width:calc(100% - 30px);padding-top:26px}.layout{grid-template-columns:1fr;gap:18px}.screen{position:static}.branch{padding-inline:9px;gap:6px}}
+@media print{body{background:white}.screen{position:static}.checklist{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>石像 Boss 行为树</h1><p>来源为敌人动作验收项目。主项目接入状态见<a href="敌人动作验收_实施与合并边界.md">实施与合并边界</a>。</p><p class="intro">GolemB5 · 在 Unity 验收前，先看石像会怎样选下一步。</p></header>
+<div class="layout">
+  <section class="tree" aria-label="决策流程">
+    <div class="entry">读取动作状态、目标距离、方位和通路</div>
+    <div class="arrow" aria-hidden="true">↓</div>
+    <h2>按顺序尝试分支</h2>
+    <p class="guide">一轮选中一项就结束。点分支可查看触发条件。</p>
+    <ol class="branches">
+      <li><button class="branch" type="button" data-rule="busy" aria-pressed="false"><strong>无法行动</strong><span>停步等待</span></button></li>
+      <li><button class="branch" type="button" data-rule="return" aria-pressed="false"><strong>目标失效或离开活动区</strong><span>回岗位</span></button></li>
+      <li><button class="branch" type="button" data-rule="rest" aria-pressed="false"><strong>收招后仍有反打时间</strong><span>停步等待</span></button></li>
+      <li><button class="branch" type="button" data-rule="blocked" aria-pressed="false"><strong>出招路线受限</strong><span>绕障或等待</span></button></li>
+      <li><button class="branch" type="button" data-rule="side" aria-pressed="true"><strong>玩家在侧后</strong><span>侧后应对</span></button></li>
+      <li><button class="branch" type="button" data-rule="gap" aria-pressed="false"><strong>处在冲撞或跃击站位</strong><span>位移攻击</span></button></li>
+      <li><button class="branch" type="button" data-rule="throw" aria-pressed="false"><strong>玩家在正面远处</strong><span>远程投石</span></button></li>
+      <li><button class="branch" type="button" data-rule="front" aria-pressed="false"><strong>近身且有可用招式</strong><span>拳击、砸地或连扫</span></button></li>
+      <li><button class="branch" type="button" data-rule="turn" aria-pressed="false"><strong>需要转向 · 超过 28° 起转</strong><span>停步转身</span></button></li>
+      <li><button class="branch" type="button" data-rule="approach" aria-pressed="false"><strong>尚未进入或已离开近身站位</strong><span>靠近</span></button></li>
+      <li><button class="branch" type="button" data-rule="idle" aria-pressed="false"><strong>其余近身情况</strong><span>等待</span></button></li>
+    </ol>
+    <div class="arrow" aria-hidden="true">↓</div>
+    <div class="end">等约 0.15 秒 · 回到开头</div>
+  </section>
+  <section id="detail" class="screen" aria-live="polite" aria-label="所选分支条件" tabindex="-1">
+    <h2 id="rule-title"></h2><p id="rule-body"></p>
+    <ul id="rule-moves" class="moves"></ul>
+    <h3>验收操作</h3><p id="rule-test"></p>
+    <div class="note">距离为水平距离。方位以石像正面为 0°，左为负、右为正。范围和冷却都是首轮试玩值。</div>
+  </section>
+</div>
+<section class="checklist"><h2>明天在 Unity 里怎么验收</h2>
+  <ol>
+    <li>打开 <code>Assets/Scenes/Tests/GolemB5.unity</code> 并播放。在左侧面板看当前行动、上一招、距离、方位和韧性。摆位按钮会等双方动作结束，再恢复原控制模式。</li>
+    <li>依次点「石像左侧」「石像右侧」「石像背后」。看是否先出对应的踏地或横扫，再根据新站位转向。前方远处应能投石，切到「隔墙」后应先绕障或等待。</li>
+    <li>切到手动控制，玩家贴着石像持续向前走。玩家应被挡住，石像应保持站位。也可在编辑模式点 <strong>Tools → Enemy → 运行 B5 身体碰撞测试</strong>。</li>
+    <li>切为手动，点「正面近身」，提交双手砸地后用玩家轻击一次。韧性应增加，砸地继续。随后在待机把条打满，再提交攻击并命中一次，检查只打断一次、清零，恢复后能重新累积。</li>
+    <li>手动点「隔墙」并提交投石，观察石块被墙挡住。也可在无墙时等石块离手再让石像失衡，检查已离手的石块继续飞行。</li>
+    <li>在左前方约 37°、约 1.35 米处引出旋转连扫。等石像收招后，在连扫冷却期间回到同一相对站位，观察它是否短暂转身，再换用能打到这个方向的近战招式。</li>
+    <li>编辑模式可用 <code>Tools → Enemy → 检查 B5 石像行为树</code> 检查资产和场景引用。命中、动画过渡与实际绕墙以 Play 测试为准。</li>
+  </ol>
+</section>
+</main>
+<script>
+const rules = {
+  busy: ["无法行动", "攻击、动画过渡、失衡、暂停或死亡时，优先清掉普通移动。现有动作控制器继续完成攻击、失衡恢复或死亡流程。", "观察石像挥拳或进入失衡时，面板应显示等待，期间不会提交下一招。"],
+  return: ["回到岗位", "玩家失效，或任一方离出生点超过 7 米，需要结束追击。石像回到岗位附近后才会重新接战。", "沿场地跑到岗位 7 米之外，观察石像停止追击并返回。"],
+  rest: ["收招后停顿", "自动攻击收招或失衡恢复后，留出约 0.65 秒反打时间。普通招式结束后冷却 5 秒，投石结束后冷却 12 秒。", "等一招收完，观察是否短暂停步，再选择下一招。"],
+  blocked: ["绕障或等待", "身体连线被墙挡住、脚下导航直线受阻，或高度差超过 0.75 米时，优先沿完整导航路径接近。找不到安全路线就停在原地。", "点「隔墙」，看石像是否先绕开墙或停下等待。绕到看得见玩家的位置后，可以重新选招。"],
+  side: ["侧后应对", "先用石像当前朝向判断玩家在哪一侧。通过这一分支时保持原朝向，让侧踏和回身横扫打向各自的范围。", "分别点「石像左侧」「石像右侧」「石像背后」。每次重新摆位会清空自动选招历史。", [
+    ["回身横扫","≤ 1.65 米，背后 |角度| ≥ 135°"],["左脚踏地","≤ 1.05 米，−110° < 角度 ≤ −38°"],
+    ["右脚踏地","≤ 1.05 米，38° ≤ 角度 < 110°"],
+  ]],
+  gap: ["位移攻击", "两种跃击都从地面出招并自行收招。首轮先覆盖 B3 验证过的右前方跃击站位，两种跃击共用该范围。", "点「冲撞距离」或「跃击站位」，观察位移、命中和收招。手动模式可以单独试高跃和低跃。", [
+    ["冲撞","2.15–2.90 米，|角度| ≤ 24°"],["高跃砸击、低跃砸击","1.05–1.55 米，右前方 36°–73°"],
+  ]],
+  throw: ["远程投石", "3.40–5.50 米、|角度| ≤ 35°，且路径未受限、投石已冷却时使用。动画离手时瞄准玩家，此后石块沿原方向飞行并保留墙体碰撞。", "点「前方远处」观察自动投石。想验证石块碰墙，可切手动后在「隔墙」站位提交投石。"],
+  front: ["近身候选", "在图上这组招式里，先过滤距离、方位和冷却，再优先选较久没用过的招式。有其他候选时避开连续重复。旋转连扫和拳击、砸地一起轮换。", "用「正面近身」试砸地，用「正面拳击距离」试拳击和双臂横扫。", [
+    ["正面挥拳","1.15–1.90 米，|角度| ≤ 32°"],["前进双拳","1.20–2.15 米，|角度| ≤ 28°"],
+    ["正面双臂横扫","1.10–1.95 米，|角度| ≤ 35°"],["单拳砸地","≤ 1.20 米，|角度| ≤ 35°"],
+    ["双手砸地","≤ 1.80 米，|角度| ≤ 36°"],["旋转连扫","≤ 1.75 米，避开右前方跃击区"],
+  ]],
+  turn: ["原地转向", "前面的攻击分支都没有合适招式时，玩家偏离正面超过 28° 才起转。已经开始转身时，转到 20° 以内才停。每轮仍先检查攻击，合适的招式可以直接接上。转身默认每秒最多 135°。", "在左前方约 37° 引出旋转连扫。等收招后回到该站位，连扫冷却时应先转身，再换用近战招式。", [
+    ["尚未转身","|角度| > 28° 时起转"],["正在转身","没有可用招式时转到 |角度| ≤ 20°"],["出现可用招式","先出招，结束这次转身"],
+  ]],
+  approach: ["接近玩家", "前面的分支都没有选中时，石像沿安全的导航路线接近。进到 1.45 米内停步，玩家拉开到 1.65 米外才重新接近。路线方向和当前正面相差超过 25° 时会先停步转身。", "站在正面、投石范围外且仍在 7 米活动区内，观察石像走过来。"],
+  idle: ["近身等待", "前面的分支都没有命中时，最后一条会清除移动并等下一轮。", "保持近身，让刚用过的招式处于冷却，观察面板是否短暂显示等待。"],
+};
+const buttons = Array.from(document.querySelectorAll(".branch"));
+const title = document.getElementById("rule-title");
+const body = document.getElementById("rule-body");
+const test = document.getElementById("rule-test");
+const moves = document.getElementById("rule-moves");
+const detail = document.getElementById("detail");
+function select(button) {
+  const [name, explanation, acceptance, attacks = []] = rules[button.dataset.rule];
+  buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+  title.textContent = name;
+  body.textContent = explanation;
+  test.textContent = acceptance;
+  moves.replaceChildren(...attacks.map(([attack, range]) => {
+    const item = document.createElement("li");
+    const label = document.createElement("strong");
+    const description = document.createElement("span");
+    label.textContent = attack;
+    description.textContent = range;
+    item.append(label, description);
+    return item;
+  }));
+}
+buttons.forEach(button => button.addEventListener("click", () => {
+  select(button);
+  if (window.matchMedia("(max-width: 700px)").matches) {
+    detail.focus({ preventScroll: true });
+    detail.scrollIntoView({ block: "nearest" });
+  }
+}));
+select(buttons.find(button => button.dataset.rule === "side"));
+</script>
+</body>
+</html>

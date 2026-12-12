@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 676500a2e5294f13b8709730537a87d4, type: 3}
+  m_Name: PlayerArmorModels
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerArmorModels
+  bodyReference: {fileID: 100138, guid: 2f9d958fbcd96e44ca35a77a15e3187a, type: 3}
+  helmetReference: {fileID: 919132149155446097, guid: 8eb7ab07999605748af30da5ae31fd1a, type: 3}
+  kits:
+  - {fileID: 919132149155446097, guid: 42619a51cde44c2f8a56f4ffd25f6138, type: 3}
+  - {fileID: 919132149155446097, guid: f92c8fe4da9849459709c596682af5ab, type: 3}
+  - {fileID: 919132149155446097, guid: 2023f912ef2143f2bced736eed396aa0, type: 3}
+  - {fileID: 919132149155446097, guid: 2cd6a84aad1847509f80c488c4ba197d, type: 3}

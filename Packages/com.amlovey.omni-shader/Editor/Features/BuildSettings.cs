@@ -23,13 +23,8 @@ namespace OmniShader.Editor
 
         public void OnProcessComputeShader(ComputeShader shader, string kernelName, IList<ShaderCompilerData> data)
         {
-             var config = OSBuildSetting.Load();
-            if (config.Rules != null && config.Rules.Count == 0)
-            {
-                return;
-            }
-
-            if (!config.Enabled)
+            var config = OSBuildSetting.Load();
+            if (config == null || !config.Enabled || config.Rules == null || config.Rules.Count == 0)
             {
                 return;
             }
@@ -51,12 +46,7 @@ namespace OmniShader.Editor
         public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data)
         {
             var config = OSBuildSetting.Load();
-            if (config.Rules != null && config.Rules.Count == 0)
-            {
-                return;
-            }
-
-            if (!config.Enabled)
+            if (config == null || !config.Enabled || config.Rules == null || config.Rules.Count == 0)
             {
                 return;
             }

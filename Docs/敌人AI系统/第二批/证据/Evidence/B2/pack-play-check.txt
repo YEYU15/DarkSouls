@@ -1,0 +1,20 @@
+Combo_Attack_01_All PASS windows=4 targetHP=120
+Combo_Attack_02_All PASS windows=4 targetHP=160
+Combo_Attack_03_All PASS windows=4 targetHP=140
+Combo_Attack_04_All PASS windows=4 targetHP=140
+Run_Attack_02 PASS windows=1 targetHP=180
+Tornado_Attack PASS windows=2 targetHP=180
+Attack_Up PASS windows=1 targetHP=180
+Attack_Up_Floor_To_Air PASS windows=1 targetHP=200
+Parry_Counter_Attack PASS windows=2 targetHP=160
+Buff PASS windows=0 targetHP=200
+Combo_Attack_Air_All PASS windows=4 targetHP=125
+Tornado_Attack_Air PASS windows=2 targetHP=150
+Attack_Up_Air_To_Air PASS windows=1 targetHP=180
+Dash_Air_Attack PASS windows=1 targetHP=200
+Buff_Air PASS windows=0 targetHP=200
+Attack_Air_to_Floor_01 PASS windows=1 targetHP=175
+Attack_Air_to_Floor_02 PASS windows=1 targetHP=175
+Attack_Air_to_Floor_03 PASS windows=1 targetHP=180
+Execution_01 PASS
+PASS ALL

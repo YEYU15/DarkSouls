@@ -1,0 +1,9 @@
+前置片段握剑检查：事件关闭，仅编辑器动画求值，不代表实战命中验证。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_04_All.anim [1.720–3.460s]：刀尖/剑面每步最大 5.54°/2.41°，保留原事件、片长和武器变换外曲线。
+第四套第三刀源素材 2.100–2.120s：完整转角 44.58°，刀尖 44.58°，剑面 0.04°；原角色上的素材可单独复现。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim [0.000–0.350s]：刀尖/剑面每步最大 1.26°/0.70°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim [0.000–0.150s]：刀尖/剑面每步最大 1.20°/0.05°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim [0.000–0.280s]：刀尖/剑面每步最大 1.71°/1.75°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim [0.000–0.150s]：刀尖/剑面每步最大 18.10°/0.72°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim [0.000–0.550s]：刀尖/剑面每步最大 8.13°/1.75°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim [0.000–0.520s]：刀尖/剑面每步最大 15.56°/1.66°，保留原事件、片长和武器变换外曲线。

@@ -1,0 +1,37 @@
+编辑器骨骼采样，不包含刚体高度；用于检查挑斩末帧到空中等待的姿势差。
+Attack_Up_Floor_To_Air: bakeY=False keepY=False feet=True
+t=0.000 hips=0.68992 left=0.08312 right=0.08238
+t=0.250 hips=0.88465 left=0.08237 right=0.34900
+t=0.500 hips=0.69252 left=0.01605 right=0.34093
+t=0.750 hips=0.59547 left=0.01024 right=0.33481
+t=0.980 hips=0.52337 left=0.00413 right=0.24066
+Attack_Up_Floor_To_Air_AttackGrip: bakeY=False keepY=False feet=True
+t=0.000 hips=0.68992 left=0.08312 right=0.08238
+t=0.250 hips=0.88465 left=0.08237 right=0.34900
+t=0.500 hips=0.69252 left=0.01605 right=0.34093
+t=0.750 hips=0.59547 left=0.01024 right=0.33481
+t=0.980 hips=0.52337 left=0.00413 right=0.24066
+Jump_Combat_Loop_0_AttackGrip: bakeY=True keepY=True feet=False
+t=0.000 hips=1.01489 left=0.49637 right=0.73130
+t=0.083 hips=1.02199 left=0.50232 right=0.72023
+t=0.167 hips=1.02884 left=0.49473 right=0.71563
+t=0.250 hips=1.02155 left=0.48877 right=0.72671
+t=0.327 hips=1.01497 left=0.49570 right=0.73159
+Jump_Combat_End_0_ShoulderRecovery: bakeY=True keepY=True feet=False
+t=0.000 hips=1.01489 left=0.49637 right=0.73130
+t=0.146 hips=0.88138 left=0.09447 right=0.22252
+t=0.292 hips=0.45830 left=0.07402 right=0.09146
+t=0.438 hips=0.69553 left=0.07798 right=0.08449
+t=0.572 hips=0.69078 left=0.08313 right=0.08246
+临时挑斩：bakeY=True feet=False
+t=0.000 hips=0.68999 left=0.08319 right=0.08245
+t=0.250 hips=0.89216 left=0.08988 right=0.35652
+t=0.500 hips=3.27787 left=2.60140 right=2.92628
+t=0.750 hips=4.33848 left=3.75325 right=4.07782
+t=0.980 hips=4.55978 left=4.04054 right=4.27707
+临时挑斩：bakeY=False feet=False
+t=0.000 hips=-0.08132 left=-0.68812 right=-0.68885
+t=0.250 hips=-0.09387 left=-0.89615 right=-0.62952
+t=0.500 hips=-0.08118 left=-0.75765 right=-0.43276
+t=0.750 hips=-0.09200 left=-0.67723 right=-0.35266
+t=0.980 hips=-0.07521 left=-0.59445 right=-0.35792

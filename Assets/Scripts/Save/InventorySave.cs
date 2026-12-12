@@ -24,7 +24,9 @@ public static class InventorySave
             });
         }
 
-        // 遍历七个固定装备位置；空位置也记录，避免以后读取时把空位置误当成初始装备。
+        // 记录所有装备位置和当前手持槽位。
+        data.leftWeaponIndex = inventory.GetActiveHandSlot("L").Index();
+        data.rightWeaponIndex = inventory.GetActiveHandSlot("R").Index();
         data.equipmentSlots.Clear();
         foreach (EquipSlotType slot in Enum.GetValues(typeof(EquipSlotType)))
         {
@@ -36,7 +38,8 @@ public static class InventorySave
             });
         }
 
-        // 主栏五格、随身包六格分别按原位置写编号；空绑定写空字符串，数量用完的绑定仍然保留。
+        // 旧档只有前五格；首次保存时扩为十格，保持各绑定的原位置。
+        Array.Resize(ref data.quickbar, InventoryManager.MainQuickbarSlotCount);
         // 这里不查询库存数量：数量已经逐格记录在inventorySlots，快捷绑定不另存一份数量。
         for (int index = 0; index < data.quickbar.Length; index++)
         {
@@ -78,35 +81,40 @@ public static class InventorySave
             slots.Add(new InventorySlot { item = item, count = record.count, locked = record.locked });
         }
 
-        // Capture已经按七个位置保存装备；空编号表示空装备，不会继续保留场景的初始装备。
+        // 旧档缺少新增槽位，统一从空槽开始恢复。
         var equipped = new Dictionary<EquipSlotType, EquipmentData>();
+        foreach (EquipSlotType slot in Enum.GetValues(typeof(EquipSlotType))) equipped.Add(slot, null);
+        var seen = new HashSet<EquipSlotType>();
         foreach (EquipmentSlotSaveData record in data.equipmentSlots)
         {
-            EquipmentData item = null;
-            // 空编号表示这个位置没有装备，item保持null；有编号时才查询目录。
-            if (!string.IsNullOrEmpty(record.itemId))
+            if (record == null || !equipped.ContainsKey(record.slot) || !seen.Add(record.slot))
             {
-                ItemData definition = catalog.Find(record.itemId);
-                if (definition == null)
-                {
-                    message = "装备物品未登记：" + record.itemId;
-                    return false;
-                }
-                // 玩家换装时已经检查装备类型和位置，读档直接转换回EquipmentData。
-                item = (EquipmentData)definition;
+                message = "存档包含无效或重复的装备位置。";
+                return false;
             }
-            // 字典用装备位置作为键，用物品定义作为值；null也要记录，恢复时才知道应该清空哪个位置。
-            equipped.Add(record.slot, item);
+            if (string.IsNullOrEmpty(record.itemId)) continue;
+            if (catalog.Find(record.itemId) is not EquipmentData item || !item.CanEquipIn(record.slot))
+            {
+                message = "存档装备未登记或与槽位不兼容：" + record.itemId;
+                return false;
+            }
+            equipped[record.slot] = item;
         }
 
         // 两次调用分别把主栏和随身包的编号转为物品定义数组，通过out带回quickbar和pouch。
         // 任意一栏转换失败，TryRestore就返回false；主栏失败时，||不会继续调用随身包的转换。
+        if (data.quickbar == null || (data.quickbar.Length != InventoryManager.MainQuickbarColumns &&
+            data.quickbar.Length != InventoryManager.MainQuickbarSlotCount))
+        {
+            message = "存档的主快捷栏格数不正确。";
+            return false;
+        }
         if (!TryResolveBindings(data.quickbar, catalog, out ItemData[] quickbar, out message) ||
             !TryResolveBindings(data.pouch, catalog, out ItemData[] pouch, out message)) return false;
 
         // 到这里，背包里的编号全部转换完成。模型准备失败时，背包也不会提交这批记录。
         // TryRestoreContents才实际更换人物模型、装备记录、两栏绑定和库存，并通知界面刷新。
-        if (!inventory.TryRestoreContents(slots, equipped, quickbar, pouch))
+        if (!inventory.TryRestoreContents(slots, equipped, quickbar, pouch, data.leftWeaponIndex, data.rightWeaponIndex))
         {
             message = "背包恢复失败：库存正在修改，或手部模型无法创建。";
             return false;

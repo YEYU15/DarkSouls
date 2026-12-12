@@ -1,0 +1,32 @@
+SampleScene Play Mode, layout-round-after
+Camera (-18.92000, 2.23500, 8.11000) (0.12777, 0.00000, 0.00000, 0.99180)
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Captured equipment 1920 x 1080
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Equipment weight and attack are rendered as right-aligned values; artwork fills the viewport and is excluded from raycasts.
+Directional UI events move right and down across weapon slots
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Captured candidate 1920 x 1080
+Viewport (x:0.00, y:-540.00, width:473.00, height:540.00) first item (54.00, -48.00) fifth item (410.00, -48.00) item size (86.00, 96.00)
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Captured inventory 1920 x 1080
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Captured inventory-menu 1920 x 1080
+Backdrop: (0.0, -0.3)–(1920.0, 1080.3), viewport 1920×1080, art (1672.00, 941.00)
+Captured inventory-reading 1920 x 1080
+Backdrop: (0.0, -0.4)–(2560.0, 1440.4), viewport 2560×1440, art (1672.00, 941.00)
+Captured inventory-1440 2560 x 1440
+Backdrop: (0.0, -0.4)–(2560.0, 1440.4), viewport 2560×1440, art (1672.00, 941.00)
+Backdrop: (0.0, -0.4)–(2560.0, 1440.4), viewport 2560×1440, art (1672.00, 941.00)
+Captured equipment-1440 2560 x 1440
+Page title font SimSun (Inventory)
+Actual Input System mappings: virtual keyboard Right Arrow, gamepad D-pad Down and South submit
+Binding: two-row directional relationship and mouse click on slot 10
+Backdrop: (-239.5, 0.0)–(1679.5, 1080.0), viewport 1440×1080, art (1672.00, 941.00)
+Captured equipment-4x3 1440 x 1080
+4:3 equipment footer fits screen and mouse opens consumable choices from slot 10
+Backdrop: (0.0, -180.4)–(2560.0, 1260.4), viewport 2560×1080, art (1672.00, 941.00)
+Captured equipment-wide 2560 x 1080
+Backdrop: (0.0, -180.4)–(2560.0, 1260.4), viewport 2560×1080, art (1672.00, 941.00)
+Wide viewport remains filled and candidate back returns focus to slot 10
+PASS

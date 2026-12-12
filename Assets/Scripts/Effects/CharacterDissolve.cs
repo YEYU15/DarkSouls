@@ -17,6 +17,9 @@ public class CharacterDissolve : MonoBehaviour
     [SerializeField]
     private DissolveEmbers emberEmitter = null;
 
+    /// <summary>模块化多部位角色（如大剑首领披风与胸甲）运行时附加的余烬发射器列表，重置时一并清空粒子。</summary>
+    private DissolveEmbers[] extraEmberEmitters = System.Array.Empty<DissolveEmbers>();
+
     /// <summary>从进度0播放到1所需的秒数，必须大于0。</summary>
     [SerializeField, Min(0.1f)]
     private float duration = 3f;
@@ -143,7 +146,249 @@ public class CharacterDissolve : MonoBehaviour
     {
         isPlaying = false;
         SetDissolveAmount(0f);
-        emberEmitter.ClearParticles();
+        if (emberEmitter != null)
+            emberEmitter.ClearParticles();
+        for (int i = 0; i < extraEmberEmitters.Length; i++)
+        {
+            if (extraEmberEmitters[i] != null && extraEmberEmitters[i] != emberEmitter)
+                extraEmberEmitters[i].ClearParticles();
+        }
+    }
+
+    /// <summary>在首领死亡且二阶段火焰褪尽后，把身体、披风与大剑的现有材质切换为保留原底图和双面镂空设置的消融材质实例。</summary>
+    public void PrepareRuntimeDissolve(Renderer[] renderers, Material dissolveTemplate, DissolveEmbers[] emitters, float dissolveDuration)
+    {
+        ReleaseRuntimeInstances();
+        targetRenderers = renderers ?? System.Array.Empty<Renderer>();
+        duration = Mathf.Max(0.1f, dissolveDuration);
+        extraEmberEmitters = emitters ?? System.Array.Empty<DissolveEmbers>();
+        if (extraEmberEmitters.Length > 0)
+            emberEmitter = extraEmberEmitters[0];
+
+        originalMaterials = new Material[targetRenderers.Length][];
+        for (int i = 0; i < targetRenderers.Length; i++)
+        {
+            Renderer target = targetRenderers[i];
+            if (target == null)
+            {
+                originalMaterials[i] = System.Array.Empty<Material>();
+                continue;
+            }
+
+            Material[] originals = target.sharedMaterials;
+            originalMaterials[i] = originals;
+            var instances = new Material[originals.Length];
+
+            for (int j = 0; j < originals.Length; j++)
+            {
+                Material original = originals[j];
+                if (original == null)
+                    continue;
+
+                if (!materialInstances.TryGetValue(original, out Material instance))
+                {
+                    instance = new Material(dissolveTemplate);
+                    CopySurfacePropertiesToDissolveInstance(original, instance);
+                    materialInstances.Add(original, instance);
+                }
+
+                instances[j] = instance;
+            }
+
+            target.sharedMaterials = instances;
+        }
+
+        SetDissolveAmount(0f);
+    }
+
+    /// <summary>从首领或敌人的原有PBR、自定义武器ORM或ShaderGraph材质中解析主颜色贴图及其属性名，防止切换到消融材质时丢失贴图变成白模。</summary>
+    private static bool TryResolveSourceBaseTexture(Material source, out string propertyName, out Texture texture)
+    {
+        string[] candidateProps =
+        {
+            "_BaseMap",
+            "_MainTex",
+            "Texture2D_F892CEB7",
+            "_AlbedoMap",
+            "_ColorMap",
+            "_Diffuse"
+        };
+
+        for (int i = 0; i < candidateProps.Length; i++)
+        {
+            string prop = candidateProps[i];
+            if (source.HasProperty(prop))
+            {
+                Texture candidate = source.GetTexture(prop);
+                if (candidate != null)
+                {
+                    propertyName = prop;
+                    texture = candidate;
+                    return true;
+                }
+            }
+        }
+
+        Shader shader = source.shader;
+        if (shader != null)
+        {
+            int count = shader.GetPropertyCount();
+            for (int i = 0; i < count; i++)
+            {
+                if (shader.GetPropertyType(i) != UnityEngine.Rendering.ShaderPropertyType.Texture)
+                    continue;
+
+                string prop = shader.GetPropertyName(i);
+                string desc = shader.GetPropertyDescription(i) ?? string.Empty;
+                string combined = (prop + " " + desc).ToLowerInvariant();
+                if (combined.Contains("normal") || combined.Contains("bump") || combined.Contains("orm") ||
+                    combined.Contains("mask") || combined.Contains("metal") || combined.Contains("rough") ||
+                    combined.Contains("occlusion") || combined.Contains("noise") || combined.Contains("emission"))
+                    continue;
+
+                if (combined.Contains("color") || combined.Contains("base") || combined.Contains("albedo") || combined.Contains("diffuse"))
+                {
+                    Texture candidate = source.GetTexture(prop);
+                    if (candidate != null)
+                    {
+                        propertyName = prop;
+                        texture = candidate;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        propertyName = null;
+        texture = null;
+        return false;
+    }
+
+    /// <summary>从原有的角色身体或武器材质读取底色贴图、PBR金属度光滑度、法线、环境遮蔽、二阶段披风烧损缺口及双面镂空设置并写入消融材质实例。</summary>
+    private static void CopySurfacePropertiesToDissolveInstance(Material source, Material target)
+    {
+        if (TryResolveSourceBaseTexture(source, out string texProp, out Texture baseTex))
+        {
+            target.SetTexture("_BaseMap", baseTex);
+            target.SetTextureScale("_BaseMap", source.GetTextureScale(texProp));
+            target.SetTextureOffset("_BaseMap", source.GetTextureOffset(texProp));
+        }
+
+        if (source.HasProperty("_BaseColor"))
+            target.SetColor("_BaseColor", source.GetColor("_BaseColor"));
+        else if (source.HasProperty("_Color"))
+            target.SetColor("_BaseColor", source.GetColor("_Color"));
+
+        bool alphaClipEnabled = source.IsKeywordEnabled("_ALPHATEST_ON")
+            || (source.HasProperty("_AlphaClip") && source.GetFloat("_AlphaClip") > 0.5f)
+            || source.GetTag("RenderType", false) == "TransparentCutout";
+        target.SetFloat("_Cutoff", alphaClipEnabled && source.HasProperty("_Cutoff") ? source.GetFloat("_Cutoff") : (alphaClipEnabled ? 0.33f : 0f));
+
+        if (source.HasProperty("_Cull"))
+            target.SetFloat("_Cull", source.GetFloat("_Cull"));
+
+        // 同步原PBR金属度、光滑度、法线与AO贴图，防止金属度为1的黑铁盔甲在消融前变成纯漫反射白膜。
+        target.SetFloat("_UsePBRSurface", 1f);
+
+        Texture normalTex = null;
+        if (source.HasProperty("_BumpMap"))
+            normalTex = source.GetTexture("_BumpMap");
+        if (normalTex == null && source.HasProperty("Texture2D_BD29A88"))
+            normalTex = source.GetTexture("Texture2D_BD29A88");
+        if (normalTex != null)
+        {
+            target.SetTexture("_BumpMap", normalTex);
+            target.SetFloat("_HasNormalMap", 1f);
+            target.SetFloat("_BumpScale", source.HasProperty("_BumpScale") ? source.GetFloat("_BumpScale") : 1f);
+        }
+        else
+        {
+            target.SetFloat("_HasNormalMap", 0f);
+        }
+
+        Texture weaponOrmTex = source.HasProperty("Texture2D_42B296A") ? source.GetTexture("Texture2D_42B296A") : null;
+        if (weaponOrmTex != null)
+        {
+            target.SetTexture("_MetallicGlossMap", weaponOrmTex);
+            target.SetFloat("_HasMetallicMap", 1f);
+            target.SetFloat("_UseWeaponORM", 1f);
+            float forceMetal = (source.HasProperty("_MetalOnly") && source.GetFloat("_MetalOnly") > 0.5f) ? 1f : 0f;
+            target.SetFloat("_Metallic", forceMetal);
+            target.SetFloat("_Smoothness", 1f);
+            target.SetFloat("_OcclusionStrength", 1f);
+        }
+        else
+        {
+            target.SetFloat("_UseWeaponORM", 0f);
+            bool isBossEmberShader = source.shader != null && source.shader.name == "EnemyEffects/Boss Armor Embers";
+            Texture metalGlossTex = source.HasProperty("_MetallicGlossMap") ? source.GetTexture("_MetallicGlossMap") : null;
+            if (metalGlossTex != null)
+            {
+                target.SetTexture("_MetallicGlossMap", metalGlossTex);
+                target.SetFloat("_HasMetallicMap", 1f);
+                float smoothScale = isBossEmberShader
+                    ? (source.HasProperty("_GlossMapScale") ? source.GetFloat("_GlossMapScale") : 1f)
+                    : (source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : 1f);
+                target.SetFloat("_Smoothness", smoothScale);
+            }
+            else
+            {
+                target.SetFloat("_HasMetallicMap", 0f);
+                target.SetFloat("_Metallic", source.HasProperty("_Metallic") ? source.GetFloat("_Metallic") : 0f);
+                float scalarSmooth = isBossEmberShader
+                    ? (source.HasProperty("_Glossiness") ? source.GetFloat("_Glossiness") : 0.5f)
+                    : (source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : 0.35f);
+                target.SetFloat("_Smoothness", scalarSmooth);
+            }
+
+            Texture aoTex = source.HasProperty("_OcclusionMap") ? source.GetTexture("_OcclusionMap") : null;
+            if (aoTex != null)
+            {
+                target.SetTexture("_OcclusionMap", aoTex);
+                target.SetFloat("_HasOcclusionMap", 1f);
+                target.SetFloat("_OcclusionStrength", source.HasProperty("_OcclusionStrength") ? source.GetFloat("_OcclusionStrength") : 1f);
+            }
+            else
+            {
+                target.SetFloat("_HasOcclusionMap", 0f);
+            }
+        }
+
+        bool hasClothBurn = (source.IsKeywordEnabled("_CLOTH_BURN") || (source.HasProperty("_ClothBurn") && source.GetFloat("_ClothBurn") > 0.5f))
+            && source.HasProperty("_ClothWearMap")
+            && source.GetTexture("_ClothWearMap") != null;
+        if (hasClothBurn)
+        {
+            target.SetFloat("_UseClothBurn", 1f);
+            target.SetTexture("_ClothWearMap", source.GetTexture("_ClothWearMap"));
+            if (source.HasProperty("_EmberGrain") && source.GetTexture("_EmberGrain") != null)
+                target.SetTexture("_EmberGrain", source.GetTexture("_EmberGrain"));
+            target.SetFloat("_ClothBurnProgress", source.HasProperty("_ClothBurnProgress") ? source.GetFloat("_ClothBurnProgress") : 0f);
+        }
+        else
+        {
+            target.SetFloat("_UseClothBurn", 0f);
+        }
+    }
+
+    /// <summary>重新绑定运行时消融渲染器前，先将已有渲染器恢复原材质并销毁旧的消融材质实例。</summary>
+    private void ReleaseRuntimeInstances()
+    {
+        if (originalMaterials != null)
+        {
+            for (int i = 0; i < targetRenderers.Length && i < originalMaterials.Length; i++)
+            {
+                if (targetRenderers[i] != null)
+                    targetRenderers[i].sharedMaterials = originalMaterials[i];
+            }
+        }
+
+        foreach (Material material in materialInstances.Values)
+        {
+            if (material != null)
+                Destroy(material);
+        }
+        materialInstances.Clear();
     }
 
     /// <summary>调用方传入0到1的进度，同时更新滑动条和材质，下一次绘制就使用这个值。</summary>
@@ -174,12 +419,6 @@ public class CharacterDissolve : MonoBehaviour
     /// <summary>组件移除时恢复仍存在的渲染器，再释放本角色创建的实例；场景卸载时渲染器可能已被销毁。</summary>
     private void OnDestroy()
     {
-        for (int i = 0; i < targetRenderers.Length; i++)
-        {
-            if (targetRenderers[i] != null)
-                targetRenderers[i].sharedMaterials = originalMaterials[i];
-        }
-        foreach (Material material in materialInstances.Values)
-            Destroy(material);
+        ReleaseRuntimeInstances();
     }
 }

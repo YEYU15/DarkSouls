@@ -1,0 +1,23 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.4.10f1
+CRC: 948499826
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: a10ad1916cb8fd3f8416f98099eea21a
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: bc9f87c7e64ff656997db0f2b2a91703
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: acd1ea301ddcc4584196c0947e62fc62
+HashAppended: 0
+ClassTypes:
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers: []
+Assets:
+- Assets/Art/Textures/Inventory/InventoryIcons.png
+Dependencies: []

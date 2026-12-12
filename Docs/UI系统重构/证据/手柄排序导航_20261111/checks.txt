@@ -1,0 +1,4 @@
+SampleScene Play Mode
+Virtual gamepad: Up from item to category, Up to Sort, South to open, Down to Name, South to apply; list reorders and Sort keeps focus.
+Cancel restores Sort; D-pad returns to the list. Shortcut preserves item focus, mouse opens Sort, and empty/Recent categories skip it.
+PASS

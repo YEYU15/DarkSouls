@@ -95,12 +95,39 @@ public class DissolveEmbers : MonoBehaviour
         var shape = particles.shape;
         shape.enabled = false;
 
-        // 缓存网格拓扑和UV：这两样不随动画变，只读一次。
-        triangles = sourceMesh.sharedMesh.triangles;
-        uvs = sourceMesh.sharedMesh.uv;
         // 准备一块空Mesh，之后每帧把当前骨骼姿势烘进来（顶点位置会变）。
         bakedMesh = new Mesh();
         bakedMesh.name = "Runtime Dissolve Skinned Mesh";
+
+        // 缓存网格拓扑和UV：开启读写的网格直接读取，未开启读写的网格先烘焙一次提取拓扑与UV。
+        if (sourceMesh.sharedMesh.isReadable)
+        {
+            triangles = sourceMesh.sharedMesh.triangles;
+            uvs = sourceMesh.sharedMesh.uv;
+        }
+        else
+        {
+            sourceMesh.BakeMesh(bakedMesh, false);
+            triangles = bakedMesh.triangles;
+            uvs = bakedMesh.uv;
+        }
+
+        // 按顶点数一次性预分配位置与法线缓冲区，避免消融首帧 LateUpdate 反复扩容造成 80+ KB 托管内存尖峰。
+        int vertexCount = uvs != null ? uvs.Length : 0;
+        if (vertexCount > 0)
+        {
+            vertices.Capacity = vertexCount;
+            normals.Capacity = vertexCount;
+        }
+    }
+
+    /// <summary>供首领死亡消融在激活余烬子节点前绑定消融进度源、取样蒙皮网格、火星材质与每秒取样次数。</summary>
+    public void Configure(CharacterDissolve group, SkinnedMeshRenderer mesh, Material sparkMat, float samplesPerSecond = 640f)
+    {
+        dissolveGroup = group;
+        sourceMesh = mesh;
+        sparkMaterial = sparkMat;
+        candidateSamplesPerSecond = samplesPerSecond;
     }
 
     /// <summary>Awake调用本方法，修改出生差异、寿命变化与图集UV；不参与边缘筛选。</summary>

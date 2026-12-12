@@ -1,0 +1,453 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+[InitializeOnLoad]
+public static class ReferenceUiValidation
+{
+    const string Key = "ReferenceUiValidation";
+    static int phase;
+    static int frames;
+    static double start;
+    static InventoryManager inventory;
+    static Camera camera;
+    static RenderTexture target;
+    static Vector3 cameraPosition;
+    static Quaternion cameraRotation;
+    static ItemData flask;
+    static Keyboard keyboard;
+    static Gamepad gamepad;
+    static int inputFrame;
+    static string Folder => SessionState.GetString(Key + "Folder", "");
+    static bool IsFinal => Folder.EndsWith("iteration-final");
+    static bool UsesHudStyle => IsFinal || Folder.EndsWith("iteration-hud");
+    static InventoryPanelUI Panel => inventory.panelUI;
+
+    static ReferenceUiValidation()
+    {
+        if (SessionState.GetBool(Key, false)) EditorApplication.update += Tick;
+    }
+
+    public static void Before() => Run("before");
+    public static void After() => Run("after");
+    public static void IterationBefore() => Run("iteration-before");
+    public static void IterationMenu() => Run("iteration-menu");
+    public static void IterationHud() => Run("iteration-hud");
+    public static void IterationFinal() => Run("iteration-final");
+
+    static void Run(string version)
+    {
+        if (!Application.productName.Contains("ReferenceUiValidation")) throw new Exception("Wrong project");
+        var folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), version);
+        Directory.CreateDirectory(folder);
+        SessionState.SetString(Key + "Folder", folder);
+        File.WriteAllText(Path.Combine(folder, "checks.txt"), "SampleScene Play Mode, " + version + "\n");
+        EditorSceneManager.OpenScene("Assets/UnityDefaults/Scenes/SampleScene.unity");
+        SessionState.SetBool(Key, true);
+        EditorApplication.update -= Tick;
+        EditorApplication.update += Tick;
+        EditorApplication.isPlaying = true;
+    }
+
+    static T Load<T>(string name) where T : UnityEngine.Object =>
+        AssetDatabase.LoadAssetAtPath<T>("Assets/Data/Inventory/" + name + ".asset");
+
+    static EquipmentSlotUI Equipment(EquipSlotType id) => Panel.equipmentSlots.First(x => x.slotId == id);
+    static InventoryItemDragUI[] Items() => Panel.contentRoot.GetComponentsInChildren<InventoryItemDragUI>();
+    static GameObject Focus => EventSystem.current.currentSelectedGameObject;
+
+    static void Tick()
+    {
+        if (!EditorApplication.isPlaying) return;
+        if (start == 0) start = EditorApplication.timeSinceStartup;
+        try
+        {
+            Assert(EditorApplication.timeSinceStartup - start < 100, "timeout phase " + phase);
+            switch (phase)
+            {
+                case 0:
+                    inventory = UnityEngine.Object.FindObjectsByType<InventoryManager>(FindObjectsSortMode.None)
+                        .FirstOrDefault(x => x.panelUI != null && x.mainMenuUI != null);
+                    if (inventory == null || SaveGameManager.Instance == null || SaveGameManager.Instance.CurrentData == null ||
+                        !inventory.actorManager.actorController.CanOpenInventory() || ++frames < 4) return;
+                    Assert(SaveFile.SavePath.Contains("ReferenceUiValidation"), "isolated save namespace");
+                    flask = Load<ItemData>("EstusFlask_Test");
+                    inventory.AddItem(flask, 5);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        inventory.AddItem(Load<ItemData>("LongSword_Test"), 1);
+                        inventory.AddItem(Load<ItemData>("Shield_Test"), 1);
+                    }
+                    inventory.AddItem(Load<ItemData>("GateKey_Test"), 1);
+                    inventory.AddItem(Load<ItemData>("UpgradeStone_Test"), 3);
+                    Assert(inventory.ToggleMainMenu(), "open main menu");
+                    inventory.EnterInventory(true);
+                    Assert(inventory.IsInventoryVisible && Panel.IsEquipmentPage, "open equipment");
+                    Assert(inventory.BindQuickbar(0, flask), "bind slot 1");
+                    Assert(inventory.BindQuickbar(9, flask), "bind slot 10");
+                    var swordSlot = Equipment(EquipSlotType.WeaponR);
+                    if (inventory.GetEquipped(swordSlot.slotId) == null)
+                    {
+                        swordSlot.GetComponent<Button>().onClick.Invoke();
+                        Panel.SubmitInventorySlot(Items().First(x => x.Item == Load<ItemData>("LongSword_Test")));
+                    }
+                    var shieldSlot = Equipment(EquipSlotType.WeaponL);
+                    if (inventory.GetEquipped(shieldSlot.slotId) == null)
+                    {
+                        shieldSlot.GetComponent<Button>().onClick.Invoke();
+                        Panel.SubmitInventorySlot(Items().First(x => x.Item == Load<ItemData>("Shield_Test")));
+                    }
+                    Assert(inventory.GetEquipped(swordSlot.slotId) != null && inventory.GetEquipped(shieldSlot.slotId) != null, "sword and shield equipped");
+                    EventSystem.current.SetSelectedGameObject(swordSlot.gameObject);
+                    camera = Camera.main;
+                    cameraPosition = camera.transform.position;
+                    cameraRotation = camera.transform.rotation;
+                    Check("Camera " + cameraPosition.ToString("F5") + " " + cameraRotation.ToString("F5"));
+                    ConfigureCapture(1920, 1080);
+                    phase++;
+                    break;
+                case 1:
+                    Capture("equipment");
+                    Assert(Panel.quickbarHUD.quickbarSlots.Length == 10, "ten equipment quick items");
+                    Move(MoveDirection.Right, Equipment(EquipSlotType.WeaponR2).gameObject);
+                    Move(MoveDirection.Down, Equipment(EquipSlotType.WeaponL2).gameObject);
+                    Check("Directional UI events move right and down across weapon slots");
+                    Click(Equipment(EquipSlotType.WeaponR).gameObject, PointerEventData.InputButton.Left);
+                    phase++;
+                    break;
+                case 2:
+                    Assert(Panel.scrollRect.isActiveAndEnabled && Items().Length > 0, "mouse opens compatible choices");
+                    Capture("candidate");
+                    Panel.GoBack();
+                    Assert(Focus == Equipment(EquipSlotType.WeaponR).gameObject, "candidate returns focus");
+                    phase = 22;
+                    break;
+                case 22:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Panel.GoBack();
+                    Assert(inventory.IsMainMenuVisible, "return to main menu");
+                    inventory.EnterInventory(false);
+                    Assert(inventory.IsInventoryVisible && !Panel.IsEquipmentPage, "open inventory");
+                    EventSystem.current.SetSelectedGameObject(Items().First(x => x.Item == flask).gameObject);
+                    phase = 3;
+                    break;
+                case 3:
+                    var first = (RectTransform)Items()[0].transform;
+                    var next = (RectTransform)Items()[4].transform;
+                    Check("Viewport " + Panel.scrollRect.viewport.rect + " first item " + first.anchoredPosition +
+                        " fifth item " + next.anchoredPosition + " item size " + first.rect.size);
+                    if (Folder.EndsWith("after")) Assert(Mathf.Approximately(first.anchoredPosition.y, next.anchoredPosition.y),
+                        "five inventory columns fit with scrollbar");
+                    Capture("inventory");
+                    Click(Focus, PointerEventData.InputButton.Right);
+                    phase++;
+                    break;
+                case 4:
+                    Assert(Focus != null && !Focus.GetComponent<InventoryItemDragUI>(), "mouse opens item actions");
+                    Capture("inventory-menu");
+                    Panel.CloseItemActions();
+                    Assert(Focus != null && Focus.GetComponent<InventoryItemDragUI>(), "close action menu restores item focus");
+                    Panel.HandleCenterDisplayShortcut();
+                    Capture("inventory-reading");
+                    Panel.HandleCenterDisplayShortcut();
+                    ConfigureCapture(2560, 1440);
+                    phase++;
+                    break;
+                case 5:
+                    if (Math.Abs(Panel.GetComponentInParent<Canvas>().scaleFactor - 1.6f) > 0.02f) return;
+                    Capture("inventory-1440");
+                    Panel.GoBack();
+                    inventory.EnterInventory(true);
+                    EventSystem.current.SetSelectedGameObject(Equipment(EquipSlotType.WeaponR).gameObject);
+                    phase++;
+                    break;
+                case 6:
+                    Capture("equipment-1440");
+                    Check("Page title font " + Panel.GetComponentsInChildren<TMPro.TMP_Text>().First(x => x.text == "装备").font.name);
+                    InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    keyboard = InputSystem.AddDevice<Keyboard>();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(UnityEngine.InputSystem.Key.RightArrow));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 7:
+                    if (Time.frameCount <= inputFrame + 3) return;
+                    Assert(Focus == Equipment(EquipSlotType.WeaponR2).gameObject,
+                        "virtual keyboard Right Arrow selects R2: " + Focus?.name + ", pressed " + keyboard.rightArrowKey.isPressed);
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    gamepad = InputSystem.AddDevice<Gamepad>();
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.DpadDown));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 8:
+                    if (Time.frameCount <= inputFrame + 3) return;
+                    Assert(Focus == Equipment(EquipSlotType.WeaponL2).gameObject, "virtual gamepad Down selects L2");
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.South));
+                    inputFrame = Time.frameCount;
+                    phase++;
+                    break;
+                case 9:
+                    if (Time.frameCount <= inputFrame + 3) return;
+                    Assert(Panel.scrollRect.isActiveAndEnabled && Items().Length > 0, "virtual gamepad confirm opens candidates");
+                    Check("Actual Input System mappings: virtual keyboard Right Arrow, gamepad D-pad Down and South submit");
+                    Panel.GoBack();
+                    phase++;
+                    break;
+                case 10:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Panel.GoBack();
+                    inventory.EnterInventory(false);
+                    Panel.OpenItemMenu(Items().First(x => x.Item == flask).SourceIndex);
+                    Panel.SelectQuickbarAction();
+                    phase++;
+                    break;
+                case 11:
+                    Canvas.ForceUpdateCanvases();
+                    var bar = Panel.quickbarHUD.quickbarSlots;
+                    Assert(bar[0].GetComponent<Button>().navigation.selectOnDown.gameObject == bar[5].gameObject,
+                        "bindings navigate to the next row");
+                    Assert(inventory.BindQuickbar(9, null), "clear tenth slot for click test");
+                    Click(bar[9].gameObject, PointerEventData.InputButton.Left);
+                    Assert(inventory.GetQuickbarSlot(9) == flask, "mouse binds the tenth quick item through canvas raycast");
+                    Check("Binding: two-row directional relationship and mouse click on slot 10");
+                    Assert(inventory.BindPouch(0, flask), "seed first pouch slot");
+                    Assert(inventory.BindPouch(3, flask), "seed fourth pouch slot");
+                    inventory.Close();
+                    phase++;
+                    break;
+                case 12:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    ConfigureCapture(1920, 1080);
+                    phase++;
+                    break;
+                case 13:
+                    if (Math.Abs(Panel.GetComponentInParent<Canvas>().scaleFactor - 1.2f) > 0.02f) return;
+                    var hud = Panel.quickbarHUD;
+                    Assert(hud.gameplayDisplay.activeInHierarchy && !hud.pouchDisplay.activeInHierarchy, "normal gameplay HUD");
+                    Capture("hud");
+                    Assert(hud.leftHandSlot.iconImage.sprite == inventory.GetHeldWeapon("L").icon &&
+                        hud.rightHandSlot.iconImage.sprite == inventory.GetHeldWeapon("R").icon, "HUD uses real held icons");
+                    Assert(hud.currentItemSlot.countText.text == inventory.GetItemCount(flask).ToString(), "HUD uses real stack count");
+                    if (UsesHudStyle)
+                    {
+                        var preview = hud.gameplayDisplay.transform.Find("NextQuickbarFrame/NextQuickbarItem").GetComponent<Image>();
+                        Assert(preview.enabled && preview.sprite == flask.icon, "preview uses the next bound item");
+                        inventory.CycleQuickbar();
+                        Assert(inventory.CurrentQuickbarIndex == 9 && hud.currentItemLabel.text == "10/10" && preview.sprite == flask.icon,
+                            "preview and actual cycle both skip blank slots");
+                        inventory.CycleQuickbar();
+                        Check("HUD preview matches the real quick item rotation and count");
+                    }
+                    hud.input.PouchMode = true;
+                    typeof(QuickbarHUD).GetMethod("RefreshVisibility", System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic).Invoke(hud, null);
+                    Assert(hud.pouchDisplay.activeInHierarchy && !hud.gameplayDisplay.activeInHierarchy, "pouch view replaces gameplay view");
+                    Capture("hud-pouch");
+                    hud.input.PouchMode = false;
+                    Assert(inventory.ToggleMainMenu(), "reopen main menu");
+                    EventSystem.current.SetSelectedGameObject(inventory.mainMenuUI.menuButtons[0].gameObject);
+                    phase++;
+                    break;
+                case 14:
+                    var menu = inventory.mainMenuUI;
+                    Assert(menu.gameObject.activeInHierarchy, "main menu visible");
+                    Capture("main-menu");
+                    if (UsesHudStyle)
+                    {
+                        var mouse = InputSystem.AddDevice<Mouse>();
+                        var hover = new ExtendedPointerEventData(EventSystem.current) { device = mouse, delta = Vector2.one };
+                        ExecuteEvents.Execute(menu.menuButtons[1].gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                        Assert(Focus == menu.menuButtons[1].gameObject, "mouse hover syncs menu focus");
+                        hover.delta = Vector2.zero;
+                        ExecuteEvents.Execute(menu.menuButtons[0].gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                        Assert(Focus == menu.menuButtons[1].gameObject, "stationary mouse does not steal focus");
+                        EventSystem.current.SetSelectedGameObject(menu.menuButtons[0].gameObject);
+                        Check("Pointer entry syncs menu focus; a stationary pointer leaves directional focus unchanged");
+                    }
+                    Move(MoveDirection.Down, menu.menuButtons[1].gameObject);
+                    Move(MoveDirection.Right, menu.pouchButtons[2].gameObject);
+                    Click(menu.pouchButtons[3].gameObject, PointerEventData.InputButton.Left);
+                    Assert(Focus == Panel.quickbarHUD.pouchSlots[3].gameObject, "fourth pouch entry opens the matching binding");
+                    phase++;
+                    break;
+                case 15:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Assert(inventory.ReturnFromMenu(), "pouch editor returns");
+                    Assert(inventory.IsMainMenuVisible && Focus == inventory.mainMenuUI.pouchButtons[3].gameObject, "pouch return restores focus");
+                    Check("Menu: equipment -> inventory -> pouch direction, raycast opens slot 4, back restores slot 4");
+                    phase++;
+                    break;
+                case 16:
+                    Capture("main-pouch-focus");
+                    if (!UsesHudStyle)
+                    {
+                        Finish(0);
+                        break;
+                    }
+                    var state = inventory.actorManager.stateManager;
+                    state.HP = state.MaxHP * 0.60f;
+                    ConfigureCapture(1440, 1080);
+                    phase++;
+                    break;
+                case 17:
+                    if (Math.Abs(Panel.GetComponentInParent<Canvas>().scaleFactor - 0.9f) > 0.02f) return;
+                    var health = Panel.quickbarHUD.transform.Find("HealthTrack/HealthFill").GetComponent<Image>();
+                    Assert(health.isActiveAndEnabled && Mathf.Abs(health.fillAmount - 0.60f) < 0.002f, "health meter tracks the real 60% value");
+                    Capture("main-menu-4x3");
+                    Click(inventory.mainMenuUI.menuButtons[0].gameObject, PointerEventData.InputButton.Left);
+                    Assert(inventory.IsInventoryVisible && Panel.IsEquipmentPage && (!IsFinal || !health.isActiveAndEnabled),
+                        "4:3 equipment button can be clicked and hides the health bar during the same transition");
+                    phase++;
+                    break;
+                case 18:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Assert(!Panel.quickbarHUD.transform.Find("HealthTrack").gameObject.activeInHierarchy, "equipment hides gameplay health");
+                    if (IsFinal)
+                    {
+                        var footer = Panel.quickbarHUD.bindingEditor.transform.Find("InventoryControlsHint").GetComponent<RectTransform>();
+                        var corners = new Vector3[4];
+                        footer.GetWorldCorners(corners);
+                        Vector2 bottom = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+                        Assert(bottom.y >= 0 && bottom.y < 35, "equipment controls keep the bottom safe margin in 4:3");
+                    }
+                    Capture("equipment-4x3");
+                    Panel.GoBack();
+                    ConfigureCapture(2560, 1080);
+                    phase++;
+                    break;
+                case 19:
+                    if (Math.Abs(Panel.GetComponentInParent<Canvas>().scaleFactor - 1.2f) > 0.02f) return;
+                    Assert(inventory.IsMainMenuVisible, "menu visible at wide aspect");
+                    Capture("main-menu-wide");
+                    Click(inventory.mainMenuUI.pouchButtons[5].gameObject, PointerEventData.InputButton.Left);
+                    Assert(Focus == Panel.quickbarHUD.pouchSlots[5].gameObject, "wide menu pouch button can be clicked");
+                    Check("4:3 and 64:27: menu controls remain raycastable and 60% health is reflected from StateManager");
+                    if (!IsFinal)
+                    {
+                        Finish(0);
+                        break;
+                    }
+                    phase++;
+                    break;
+                case 20:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    Assert(inventory.ReturnFromMenu() && inventory.IsMainMenuVisible, "return from wide pouch editor");
+                    phase++;
+                    break;
+                case 21:
+                    if (inventory.LastVisibilityChangeFrame == Time.frameCount) return;
+                    inventory.EnterInventory(false);
+                    Assert(!Panel.quickbarHUD.transform.Find("HealthTrack").gameObject.activeInHierarchy,
+                        "entering the inventory immediately hides the gameplay health bar");
+                    inventory.AddItem(Load<ItemData>("LongSword_Test"), 27);
+                    Panel.SelectCategory(-1);
+                    Canvas.ForceUpdateCanvases();
+                    var panelRect = (RectTransform)Panel.transform;
+                    Vector2 center = RectTransformUtility.WorldToScreenPoint(camera, panelRect.TransformPoint(panelRect.rect.center));
+                    Assert(Mathf.Abs(center.x - target.width * 0.5f) < 2f, "wide inventory columns centered in the viewport");
+                    Assert(Mathf.Approximately(Panel.scrollRect.viewport.rect.height, 540f), "viewport shows five full rows without a sixth-row sliver");
+                    Assert(Items().Length > 30, "overflowing inventory");
+                    Panel.StepInventoryPage(1);
+                    var visible = RectTransformUtility.CalculateRelativeRectTransformBounds(Panel.scrollRect.viewport, Focus.transform);
+                    Assert(Focus == Items()[25].gameObject && Panel.scrollRect.viewport.rect.Contains(visible.center),
+                        "page advance selects a visible slot in the next five-column page");
+                    Panel.StepInventoryPage(-1);
+                    Assert(Focus == Items()[0].gameObject, "reverse paging restores first slot");
+                    Capture("inventory-wide");
+                    Click(Panel.categoryButtons[1].gameObject, PointerEventData.InputButton.Left);
+                    Assert(Items().Length == 1 && Items()[0].Item == flask && Focus == Items()[0].gameObject,
+                        "category button selects the real matching item");
+                    flask.description = string.Join("\n", Enumerable.Repeat("这段说明用于验证长文本翻页。", 85));
+                    Focus.GetComponent<InventorySlotUI>().ShowDetails();
+                    Panel.HandleCenterDisplayShortcut();
+                    phase = 30;
+                    break;
+                case 30:
+                    Assert(Panel.tooltip.label.textInfo.pageCount > 1, "actual TextMeshPro description has multiple pages");
+                    Panel.StepInventoryPage(1);
+                    Assert(Panel.tooltip.label.pageToDisplay == 2, "description page advances instead of moving item focus");
+                    Capture("long-description-page2");
+                    Panel.tooltip.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = Vector2.up });
+                    Assert(Panel.tooltip.label.pageToDisplay == 1, "description wheel returns to the previous page");
+                    Check("Wide inventory centers five columns, keeps the next full page visible, and hides the health bar in the same transition. Category raycast and both description paging routes work.");
+                    Finish(0);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Check(ex.ToString());
+            Debug.LogException(ex);
+            Finish(1);
+        }
+    }
+
+    static void Move(MoveDirection direction, GameObject expected)
+    {
+        ExecuteEvents.Execute(Focus, new AxisEventData(EventSystem.current) { moveDir = direction }, ExecuteEvents.moveHandler);
+        Assert(Focus == expected, "directional focus " + direction);
+    }
+
+    static void Click(GameObject item, PointerEventData.InputButton button)
+    {
+        var rect = (RectTransform)item.transform;
+        Vector2 point = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+        var evt = new PointerEventData(EventSystem.current) { position = point, button = button };
+        var hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(evt, hits);
+        Assert(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(item.transform), "canvas raycast reaches " + item.name);
+        ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, evt, ExecuteEvents.pointerClickHandler);
+    }
+
+    static void ConfigureCapture(int width, int height)
+    {
+        var old = target;
+        target = new RenderTexture(width, height, 24);
+        target.Create();
+        camera.targetTexture = target;
+        if (old != null) old.Release();
+        var canvas = Panel.GetComponentInParent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = camera;
+        canvas.planeDistance = camera.nearClipPlane + 0.1f;
+    }
+
+    static void Capture(string name)
+    {
+        camera.transform.SetPositionAndRotation(cameraPosition, cameraRotation);
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        RenderTexture.active = target;
+        var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+        image.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, name + ".png"), image.EncodeToPNG());
+        RenderTexture.active = null;
+        UnityEngine.Object.Destroy(image);
+        Check("Captured " + name + " " + target.width + " x " + target.height);
+    }
+
+    static void Assert(bool condition, string message) { if (!condition) throw new Exception(message); }
+    static void Check(string message) => File.AppendAllText(Path.Combine(Folder, "checks.txt"), message + "\n");
+
+    static void Finish(int code)
+    {
+        Check(code == 0 ? "PASS" : "FAIL");
+        SessionState.SetBool(Key, false);
+        EditorApplication.update -= Tick;
+        EditorApplication.Exit(code);
+    }
+}

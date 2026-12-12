@@ -10,6 +10,12 @@ using System;
 [Serializable]
 public class InventorySlot
 {
+    /// <summary>每堆库存物品的运行时标识，库存格移动时保留，供界面刷新后找回同一堆物品。</summary>
+    internal object Identity { get; } = new object();
+
+    /// <summary>复制格子的数量和锁定状态，同时保留物品配置引用与运行时标识。</summary>
+    internal InventorySlot CreateSnapshot() => (InventorySlot)MemberwiseClone();
+
     /// <summary>
     /// 这个格子引用的物品配置。
     /// 有物品时指向对应的 ItemData；空格子时为 null。

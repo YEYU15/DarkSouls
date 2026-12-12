@@ -1,0 +1,35 @@
+2026-11-17T23:27:36.4570919+08:00 2026-11-17 R12 请求=Combo_Attack_01_Two
+程序集=42beacb4-9db9-49b6-a995-89ef02bdefd4
+当前覆盖器=收剑验收 2026-11-17 R12 旧转剑启用=False
+Attack_Air_to_Floor_03_Start -> Attack_Air_to_Floor_03_Start_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Start_AttackGrip.anim
+Run_Attack_01 -> Run_Attack_01_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Run_Attack_01.anim
+Combo_Attack_Air_All -> Combo_Attack_Air_All_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_Air_All_AttackGrip.anim
+Attack_Up_Floor_To_Air -> Attack_Up_Floor_To_Air_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Up_Floor_To_Air_AttackGrip.anim
+Attack_Air_to_Floor_02_Start -> Attack_Air_to_Floor_02_Start_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim
+Jump_Combat_Loop_0 -> Jump_Combat_Loop_0_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Loop_0_AttackGrip.anim
+Attack_Air_to_Floor_01_Loop -> Attack_Air_to_Floor_01_Loop_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Loop_AttackGrip.anim
+Combo_Attack_03_All -> Combo_Attack_03_All_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_03_All.anim
+Jump_Combat_Start_0 -> Jump_Combat_Start_0_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_Start_0_AttackGrip.anim
+Dash_Air_Attack -> Dash_Air_Attack_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Dash_Air_Attack_AttackGrip.anim
+Tornado_Attack_Air_End -> Tornado_Attack_Air_End_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_Air_End_AttackGrip.anim
+Attack_Up_Air_To_Air -> Attack_Up_Air_To_Air_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Up_Air_To_Air_AttackGrip.anim
+Tornado_Attack_End -> Tornado_Attack_End_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_End.anim
+Combo_Attack_02_All -> Combo_Attack_02_All_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_02_All.anim
+Attack_Air_to_Floor_01_Start -> Attack_Air_to_Floor_01_Start_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_Start_AttackGrip.anim
+Idle_Combat -> Idle_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+Tornado_Attack_Loop -> Tornado_Attack_Loop_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_Loop_AttackGrip.anim
+Jump_Combat_End_0 -> Jump_Combat_End_0_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Jump_Combat_End_0.anim
+Tornado_Attack_Start -> Tornado_Attack_Start_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_Start_AttackGrip.anim
+Combo_Attack_01_All -> Combo_Attack_01_All_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_All.anim
+Attack_Air_to_Floor_02_End -> Attack_Air_to_Floor_02_End_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim
+Combo_Attack_01_02 -> Combo_Attack_01_02_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_02.anim
+Tornado_Attack_Air_Loop -> Tornado_Attack_Air_Loop_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_Air_Loop_AttackGrip.anim
+Attack_Air_to_Floor_02_Loop -> Attack_Air_to_Floor_02_Loop_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim
+Attack_Air_to_Floor_03_End -> Attack_Air_to_Floor_03_End_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_End.anim
+Combo_Attack_01_01 -> Combo_Attack_01_01_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_01_01_AttackGrip.anim
+Combo_Attack_04_All -> Combo_Attack_04_All_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Combo_Attack_04_All.anim
+Attack_Air_to_Floor_01_End -> Attack_Air_to_Floor_01_End_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_01_End.anim
+Attack_Air_to_Floor_03_Loop -> Attack_Air_to_Floor_03_Loop_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_03_Loop_AttackGrip.anim
+Tornado_Attack_Air_Start -> Tornado_Attack_Air_Start_AttackGrip | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Tornado_Attack_Air_Start_AttackGrip.anim
+Run_Attack_02 -> Run_Attack_02_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Run_Attack_02.anim
+Attack_Up -> Attack_Up_ShoulderRecovery | Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Up.anim

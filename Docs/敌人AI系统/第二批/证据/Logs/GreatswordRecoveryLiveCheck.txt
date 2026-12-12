@@ -1,0 +1,15 @@
+实际播放检查：2026-11-16T23:24:58.8862975+08:00
+控制器：
+Animator 更新模式：Fixed
+Idle_Combat → Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+手腕曲线首值：0.1345502
+Combo_Attack_01_01 → Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/SingleAttack.anim
+手腕曲线首值：0.1345502
+层 Base Layer：权重 1，时间 0.009666849
+  动画 Idle_ShoulderRecovery，权重 1，路径 Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Idle.anim
+层 Defense：权重 0，时间 0
+层 Sidestep：权重 0，时间 15.88807
+  动画 A_Dash_IdleFwdLt_90，权重 1，路径 Assets/ThirdParty/VanillaLoopStudio/RollDodgeDashSet/Art/Animations/InPlace/Mannequin/Dash/A_INP_Dash_IdleFwdLt_90.fbx
+旧转剑组件启用：False
+刀尖方向：向上 -0.5584，朝后 0.3989。
+实际手腕肌肉值：-0.4488852

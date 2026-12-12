@@ -9,23 +9,35 @@ public sealed class InventoryEquipment
     private readonly InventoryManager _owner;
     /// <summary>玩家已有的库存；换装从这里取出或放回物品，操作没有结束时由它拒绝其他库存或装备修改。</summary>
     private readonly InventoryStorage _storage;
-    /// <summary>记录七个位置各装备了哪份EquipmentData；没有装备的位置为null，这里不保存人物模型或库存数量。</summary>
+    /// <summary>记录各个位置各装备了哪份EquipmentData；没有装备的位置为null，这里不保存人物模型或库存数量。</summary>
     private readonly Dictionary<EquipSlotType, EquipmentData> _equipped = new Dictionary<EquipSlotType, EquipmentData>();
+    /// <summary>左手当前槽位的下标。</summary>
+    private int _leftWeaponIndex;
+    /// <summary>右手当前槽位的下标。</summary>
+    private int _rightWeaponIndex;
+    /// <summary>持有槽位或手持装备变化时通知监听方。</summary>
+    public event Action OnActiveHandChanged;
     /// <summary>初始化成功后使用的武器工厂，不由辅助类重复创建数据库。</summary>
     private WeaponFactory _factory;
+    /// <summary>玩家首次穿戴护甲时创建，后续穿脱和读档都更新同一个模型。</summary>
+    private YBotArmorPreview _armor;
     /// <summary>初始左右手模型和装备记录都已准备好时为true；初始化失败时保持false，不允许继续换装。</summary>
     public bool Initialized { get; private set; }
     /// <summary>人物模型、装备记录和库存都改好后，执行登记在这里的监听方法；参数为位置、旧装备和新装备。</summary>
     public event Action<EquipSlotType, EquipmentData, EquipmentData> OnEquipmentChanged;
     /// <summary>把已装备物品的重量相加，不计算背包里的物品；使用double，避免多件装备的float重量相加后超出float范围。</summary>
-    public double EquipWeight
+    public double EquipWeight => GetEquipWeight();
+
+    /// <summary>统计装备重量。传入替换位置时，该位置按候选装备计算，实际装备记录不参与修改。</summary>
+    internal double GetEquipWeight(EquipSlotType? replacementSlot = null, EquipmentData replacement = null)
     {
-        get
+        double weight = 0;
+        foreach (var entry in _equipped)
         {
-            double weight = 0;
-            foreach (EquipmentData item in _equipped.Values) if (item != null) weight += item.weight;
-            return weight;
+            EquipmentData item = entry.Key == replacementSlot ? replacement : entry.Value;
+            if (item != null) weight += item.weight;
         }
+        return weight;
     }
 
     public InventoryEquipment(InventoryManager owner, InventoryStorage storage)
@@ -37,6 +49,26 @@ public sealed class InventoryEquipment
 
     /// <summary>查询指定位置装备的EquipmentData；没有装备或位置无效时返回null，返回的是物品定义，不是人物模型。</summary>
     public EquipmentData GetEquipped(EquipSlotType slot) => _equipped.TryGetValue(slot, out EquipmentData item) ? item : null;
+
+    /// <summary>返回指定手当前持有的槽位。</summary>
+    internal EquipSlotType GetActiveHandSlot(string side) =>
+        HandWeaponSlots.At(side, side == "L" ? _leftWeaponIndex : _rightWeaponIndex);
+
+    /// <summary>查询指定手当前持有的装备。</summary>
+    internal EquipmentData GetHeldWeapon(string side) => GetEquipped(GetActiveHandSlot(side));
+
+    /// <summary>读取目标槽装备和候选装备的攻击力；空位或不可读取的值返回空。</summary>
+    internal (float? Current, float? Candidate) GetHandAttackComparison(EquipSlotType slot, EquipmentData candidate)
+    {
+        if (slot.Side() == null || _factory == null) return (null, null);
+
+        EquipmentData current = GetEquipped(slot);
+        float? currentAttack = current != null && _factory.TryReadWeaponDefinition(current.weaponName, out _, out float before)
+            ? before : null;
+        float? candidateAttack = candidate != null && _factory.TryReadWeaponDefinition(candidate.weaponName, out _, out float after)
+            ? after : null;
+        return (currentAttack, candidateAttack);
+    }
 
     /// <summary>
     /// Initialize在游戏启动时记录初始左右手装备；已有模型继续使用，挂点没有模型时才创建。
@@ -89,8 +121,11 @@ public sealed class InventoryEquipment
             // 模型和装备记录都已准备好：Initialize先通知左手，再通知右手；每只手先执行武器监听方法，再执行装备监听方法。
             // 参数依次为：位置、旧EquipmentData、新EquipmentData、武器管理器、旧WeaponData、新WeaponData。
             // 两个旧数据传null，因为这是第一次记录装备；场景里原本仍然可以有盾牌模型。
-            NotifyEquipment(EquipSlotType.WeaponL, null, left, weapons, null, leftWeapon);
-            NotifyEquipment(EquipSlotType.WeaponR, null, right, weapons, null, rightWeapon);
+            weapons.NotifyWeaponChanged("L", null, leftWeapon);
+            weapons.NotifyWeaponChanged("R", null, rightWeapon);
+            OnActiveHandChanged?.Invoke();
+            OnEquipmentChanged?.Invoke(EquipSlotType.WeaponL, null, left);
+            OnEquipmentChanged?.Invoke(EquipSlotType.WeaponR, null, right);
         });
     }
 
@@ -110,99 +145,167 @@ public sealed class InventoryEquipment
         return Change(-1, slot, null);
     }
 
-    /// <summary>背包关闭且角色能在地面正常操作时，切换右手武器的单手或双手持；右手为空或拿盾时拒绝，不改变库存和装备记录。</summary>
-    public bool ToggleTwoHand()
+    /// <summary>背包关闭且角色能在地面正常操作时，切换指定槽位武器的双手持握；槽位为空或所需动画未配置时拒绝，不改变库存和装备记录。</summary>
+    public bool ToggleTwoHand(string side)
     {
         // 切换持握和打开背包使用相同的地面、死亡、动作锁及Timeline限制。
-        if (!Initialized || _owner.IsOpen || _owner.LastVisibilityChangeFrame == Time.frameCount ||
-            !_owner.actorManager.actorController.CanOpenInventory()) return false;
-        EquipmentData right = GetEquipped(EquipSlotType.WeaponR);
-        if (right == null || right.handEquipmentType != HandEquipmentType.Weapon) return false;
-        WeaponManager weapons = _owner.actorManager.weaponManager;
-        weapons.ChangeDualHands(!weapons.IsTwoHanded);
+        if (!CanChangeHeldWeapon(side)) return false;
+        EquipmentData item = GetHeldWeapon(side);
+        if (item == null) return false;
+
+        ActorManager actor = _owner.actorManager;
+        bool shield = item.handEquipmentType == HandEquipmentType.Shield;
+        if (shield ? actor.TwoHandShield == null : item.handEquipmentType != HandEquipmentType.Weapon) return false;
+
+        WeaponManager weapons = actor.weaponManager;
+        weapons.ChangeDualHands(weapons.TwoHandSide != side, side, shield);
         return true;
     }
 
-    /// <summary>
-    /// TryEquip和TryUnequip都调用Change；调用前已经检查角色状态和装备位置。
-    /// TryEquip先检查来源；库存准备放回旧装备的格子，Change更换手部模型、写好装备记录后，库存才取出新装备、放回旧装备，最后执行监听方法。
-    /// 来源无效或新模型准备失败时返回false，保留原装备；如果后续操作中途抛异常，已经改过的模型和数据不会自动恢复。
-    /// </summary>
+    /// <summary>轮换该手的已装备武器，跳过空槽并保持库存不变。</summary>
+    internal bool TryCycleHand(string side)
+    {
+        if (!CanChangeHeldWeapon(side)) return false;
+
+        EquipSlotType current = GetActiveHandSlot(side);
+        EquipSlotType next = FindOccupied(_equipped, side, current);
+        if (next == current) return false;
+
+        WeaponManager weapons = _owner.actorManager.weaponManager;
+        WeaponData oldWeapon = weapons.GetWeaponData(side);
+        return _storage.TryExchangeEquipment(-1, null, () =>
+        {
+            if (!weapons.TryReplaceWeapon(side, GetEquipped(next), _factory)) return false;
+            SetActiveSlot(side, next);
+            return true;
+        }, () => NotifyHeldWeapon(weapons, side, oldWeapon));
+    }
+
+    /// <summary>菜单打开或角色不能正常操作时保留当前持有的装备。</summary>
+    private bool CanChangeHeldWeapon(string side) =>
+        (side == "L" || side == "R") && Initialized && !_owner.IsOpen &&
+        _owner.LastVisibilityChangeFrame != Time.frameCount &&
+        _owner.actorManager.actorController.CanOpenInventory();
+
+    /// <summary>在库存事务内替换目标装备；仅在手持装备变化时替换对应手的模型。</summary>
     private bool Change(int sourceIndex, EquipSlotType slot, EquipmentData next)
     {
-        // Change记住当前位置的旧装备，稍后把它放回库存，并告诉监听方法这次换掉了哪件装备。
         EquipmentData previous = GetEquipped(slot);
-
-        // 左右手位置需要更换人物手里的模型；防具和护符暂时只修改装备记录和库存，不改变人物外观。
-        bool handSlot = slot == EquipSlotType.WeaponL || slot == EquipSlotType.WeaponR;
-
-        // 武器管理器使用L/R区分左右手；非手部位置不会使用这个值。
-        string side = slot == EquipSlotType.WeaponL ? "L" : "R";
-
-        // Change记住当前武器管理器；监听方法即使改变了玩家与背包的连接，后面的通知仍使用这个管理器。
+        string side = slot.Side();
+        EquipSlotType active = side != null ? GetActiveHandSlot(side) : slot;
+        EquipSlotType nextActive = active;
+        EquipmentData nextHeld = next;
+        bool replaceHeld = false;
         WeaponManager weapons = _owner.actorManager.weaponManager;
 
-        // Change记住更换前的WeaponData，稍后传给武器监听方法；空手或非手部位置为null。
-        WeaponData oldWeapon = handSlot ? weapons.GetWeaponData(side) : null;
+        if (side != null)
+        {
+            if (active == slot && next == null)
+            {
+                nextActive = FindOccupied(_equipped, side, active);
+                nextHeld = nextActive != active ? GetEquipped(nextActive) : null;
+            }
+            else if (GetEquipped(active) == null && next != null)
+            {
+                nextActive = slot;
+            }
+            replaceHeld = active == slot || active != nextActive;
+            if (!replaceHeld && next != null && !_factory.CanCreateWeapon(next.weaponName)) return false;
+        }
 
-        // Change会在手部模型换好后记住新的WeaponData；只卸下装备或修改非手部位置时保持null。
-        WeaponData newWeapon = null;
-
-        // TryExchangeEquipment会在换装和通知期间，拒绝其他增删物品或换装操作，结束后解除限制。
-        // TryEquip已经检查来源装备；库存准备放回旧装备previous，sourceIndex=-1表示不从库存取装备。
-        // 第一个匿名方法更换手部模型并写好装备记录；返回true后，库存才取出新装备、放回旧装备。
-        // 库存改好后先执行库存监听方法，再调用第二个匿名方法，执行武器及装备监听方法。
+        WeaponData oldWeapon = replaceHeld ? weapons.GetWeaponData(side) : null;
         return _storage.TryExchangeEquipment(sourceIndex, previous, () =>
         {
-            // 手部位置：武器管理器先准备新模型，成功后才替换旧模型；next=null表示只卸下。
-            // TryReplaceWeapon返回false时，装备辅助类不写装备记录，库存也不转移物品或发送成功通知。
-            if (handSlot && !weapons.TryReplaceWeapon(side, next, _factory)) return false;
-
-            // 手部模型已经更换或卸下；非手部位置不需要改模型。Change现在把next写进装备记录，null表示该位置为空。
+            if (replaceHeld && !weapons.TryReplaceWeapon(side, nextHeld, _factory)) return false;
+            UpdateArmor(slot, previous, next);
             _equipped[slot] = next;
-
-            // 手部位置：Change记住该手现在的WeaponData，稍后传给监听方法；卸下时取到null。
-            if (handSlot) newWeapon = weapons.GetWeaponData(side);
-
-            // 返回true只表示模型和装备记录已经改好；库存接下来还要取出新装备、放回旧装备，之后才执行监听方法。
+            if (replaceHeld) SetActiveSlot(side, nextActive);
             return true;
         }, () =>
         {
-            // 模型、装备记录和库存都已改好：NotifyEquipment执行该位置的变化监听方法，不会再次换装。
-            // 参数依次为：位置、旧EquipmentData、新EquipmentData、武器管理器、旧WeaponData、新WeaponData。
-            NotifyEquipment(slot, previous, next, weapons, oldWeapon, newWeapon);
+            if (replaceHeld) NotifyHeldWeapon(weapons, side, oldWeapon);
+            OnEquipmentChanged?.Invoke(slot, previous, next);
         });
     }
 
-    /// <summary>
-    /// InventoryManager.TryRestoreContents传入按存档编号找到的七个装备位置和恢复库存、绑定的方法。
-    /// 沿用TryExchangeEquipment限制其他修改；先准备两只手的模型，成功后覆盖装备记录，再调用restoreContents恢复绑定与库存，最后执行装备变化监听方法。
-    /// 不从库存逐件取装备，也不把场景的初始装备放回库存；模型准备失败时保留原来的数据和装备。
-    /// </summary>
-    internal bool TryRestore(Dictionary<EquipSlotType, EquipmentData> equipped, Action restoreContents)
+    /// <summary>准备读档的两手模型，随后在同一次提交中恢复所有装备槽和库存。</summary>
+    internal bool TryRestore(Dictionary<EquipSlotType, EquipmentData> equipped, int leftIndex, int rightIndex, Action restoreContents)
     {
+        if (!Initialized) return false;
+        foreach (var entry in equipped)
+        {
+            EquipmentData item = entry.Value;
+            if (item != null && (!ValidEquipment(item, entry.Key) ||
+                (entry.Key.Side() != null && !_factory.CanCreateWeapon(item.weaponName)))) return false;
+        }
+
+        EquipSlotType left = RestoreActiveSlot(equipped, "L", leftIndex);
+        EquipSlotType right = RestoreActiveSlot(equipped, "R", rightIndex);
         WeaponManager weapons = _owner.actorManager.weaponManager;
         var previous = new Dictionary<EquipSlotType, EquipmentData>(_equipped);
         WeaponData oldLeft = weapons.GetWeaponData("L");
         WeaponData oldRight = weapons.GetWeaponData("R");
         return _storage.TryExchangeEquipment(-1, null, () =>
         {
-            if (!weapons.TryRestoreWeapons(equipped[EquipSlotType.WeaponL], equipped[EquipSlotType.WeaponR], _factory))
-                return false;
-            foreach (var entry in equipped) _equipped[entry.Key] = entry.Value;
+            if (!weapons.TryRestoreWeapons(equipped[left], equipped[right], _factory)) return false;
+            foreach (var entry in equipped)
+            {
+                UpdateArmor(entry.Key, previous[entry.Key], entry.Value);
+                _equipped[entry.Key] = entry.Value;
+            }
+            SetActiveSlot("L", left);
+            SetActiveSlot("R", right);
             restoreContents();
             return true;
         }, () =>
         {
+            weapons.NotifyWeaponChanged("L", oldLeft, weapons.GetWeaponData("L"));
+            weapons.NotifyWeaponChanged("R", oldRight, weapons.GetWeaponData("R"));
+            OnActiveHandChanged?.Invoke();
             foreach (var entry in equipped)
-            {
-                WeaponData oldWeapon = entry.Key == EquipSlotType.WeaponL ? oldLeft :
-                    entry.Key == EquipSlotType.WeaponR ? oldRight : null;
-                WeaponData newWeapon = entry.Key == EquipSlotType.WeaponL ? weapons.GetWeaponData("L") :
-                    entry.Key == EquipSlotType.WeaponR ? weapons.GetWeaponData("R") : null;
-                NotifyEquipment(entry.Key, previous[entry.Key], entry.Value, weapons, oldWeapon, newWeapon);
-            }
+                OnEquipmentChanged?.Invoke(entry.Key, previous[entry.Key], entry.Value);
         });
+    }
+
+    /// <summary>穿脱或读档改变护甲时，只替换该部位的可见模型。</summary>
+    private void UpdateArmor(EquipSlotType slot, EquipmentData previous, EquipmentData next)
+    {
+        string kit = next != null ? next.armorKit : null;
+        if (string.IsNullOrEmpty(kit) && (previous == null || string.IsNullOrEmpty(previous.armorKit))) return;
+        _armor ??= YBotArmorPreview.Create(_owner.actorManager.actorController.animator);
+        _armor.SetEquipped((int)slot - (int)EquipSlotType.Head, string.IsNullOrEmpty(kit) ? null : kit);
+    }
+
+    /// <summary>从当前槽之后查找下一件已装备武器，找不到则保留原槽。</summary>
+    private static EquipSlotType FindOccupied(Dictionary<EquipSlotType, EquipmentData> equipment, string side, EquipSlotType current)
+    {
+        for (int offset = 1; offset < HandWeaponSlots.Count; offset++)
+        {
+            EquipSlotType slot = HandWeaponSlots.At(side, (current.Index() + offset) % HandWeaponSlots.Count);
+            if (equipment[slot] != null) return slot;
+        }
+        return current;
+    }
+
+    /// <summary>恢复有效的持有槽；所选槽为空时尝试使用这只手的下一件武器。</summary>
+    private static EquipSlotType RestoreActiveSlot(Dictionary<EquipSlotType, EquipmentData> equipped, string side, int index)
+    {
+        EquipSlotType slot = HandWeaponSlots.At(side, index >= 0 && index < HandWeaponSlots.Count ? index : 0);
+        return equipped[slot] != null ? slot : FindOccupied(equipped, side, slot);
+    }
+
+    /// <summary>在装备事务成功提交模型时写入当前槽位。</summary>
+    private void SetActiveSlot(string side, EquipSlotType slot)
+    {
+        if (side == "L") _leftWeaponIndex = slot.Index();
+        else _rightWeaponIndex = slot.Index();
+    }
+
+    /// <summary>模型和装备状态提交后刷新依赖手持武器的系统。</summary>
+    private void NotifyHeldWeapon(WeaponManager weapons, string side, WeaponData previous)
+    {
+        weapons.NotifyWeaponChanged(side, previous, weapons.GetWeaponData(side));
+        OnActiveHandChanged?.Invoke();
     }
 
     /// <summary>初始化时检查玩家组件和绑定关系，并确认Animator存在；缺少任何一项就返回false。</summary>
@@ -232,19 +335,5 @@ public sealed class InventoryEquipment
     {
         return item != null && !string.IsNullOrWhiteSpace(item.itemId) && item.maxStack == 1 &&
             !float.IsNaN(item.weight) && !float.IsInfinity(item.weight) && item.weight >= 0 && item.CanEquipIn(slot);
-    }
-
-    /// <summary>
-    /// 人物模型、装备记录和库存都改好后，NotifyEquipment执行已经登记的监听方法，不再修改装备。
-    /// 左右手位置且武器管理器仍存在时，先由武器管理器执行OnWeaponChanged的监听方法，再执行OnEquipmentChanged的监听方法。
-    /// 其他装备位置只执行装备变化监听方法。
-    /// </summary>
-    private void NotifyEquipment(EquipSlotType slot, EquipmentData previous, EquipmentData next, WeaponManager weapons, WeaponData oldWeapon, WeaponData newWeapon)
-    {
-        // 左右手位置且武器管理器仍存在：调用NotifyWeaponChanged执行武器事件的监听方法，不是再次换装。
-        if (weapons != null && (slot == EquipSlotType.WeaponL || slot == EquipSlotType.WeaponR))
-            weapons.NotifyWeaponChanged(slot == EquipSlotType.WeaponL ? "L" : "R", oldWeapon, newWeapon);
-
-        OnEquipmentChanged?.Invoke(slot, previous, next);
     }
 }

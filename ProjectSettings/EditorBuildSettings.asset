@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Levels/Cemetery_Of_Ash.unity
+    guid: f27842ea551071545bab8885427105af
+  - enabled: 1
+    path: Assets/Scenes/Levels/Cemetery_Nave.unity
+    guid: a745f865c703f044e9ac6eac37e8234e
+  - enabled: 1
     path: Assets/UnityDefaults/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

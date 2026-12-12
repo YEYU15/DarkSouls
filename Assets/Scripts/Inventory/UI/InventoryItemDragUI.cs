@@ -17,13 +17,16 @@ public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, 
     public int SourceIndex { get; private set; } = -1;
     /// <summary>这个格子显示的物品定义；面板用它显示预览，放下位置决定排序、换装或快捷绑定。</summary>
     public ItemData Item { get; private set; }
+    /// <summary>当前显示的这一堆物品的标识，供面板刷新后恢复选中位置。</summary>
+    internal object SlotIdentity { get; private set; }
 
-    /// <summary>面板生成每个库存格子后传入真实库存下标和物品定义；不由Inspector填写下标。</summary>
-    public void Bind(InventoryPanelUI panel, int sourceIndex, ItemData item)
+    /// <summary>面板生成每个库存格子后传入真实库存下标和格子快照。</summary>
+    public void Bind(InventoryPanelUI panel, int sourceIndex, InventorySlot snapshot)
     {
         _panel = panel;
         SourceIndex = sourceIndex;
-        Item = item;
+        Item = snapshot.item;
+        SlotIdentity = snapshot.Identity;
         // 原生Selectable只改变细边框的颜色，格子底色和物品图标保持原样。
         targetGraphic = GetComponent<InventorySlotUI>().focusFrame;
         ColorBlock slotColors = colors;
@@ -37,11 +40,14 @@ public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, 
         colors = slotColors;
     }
 
-    /// <summary>手柄方向移动或鼠标左键选中这个格子时，Unity调用；原生Selectable显示高亮，面板把格子滚动到可见区域。</summary>
+    /// <summary>Unity选中格子时显示高亮；方向导航时滚动到可见区域，鼠标选中时保留列表位置。</summary>
     public override void OnSelect(BaseEventData eventData)
     {
         base.OnSelect(eventData);
-        _panel.ScrollToInventorySlot((RectTransform)transform);
+        _panel.RememberInventorySlot(gameObject);
+        if (eventData is AxisEventData) MarkViewed();
+        if (eventData is not PointerEventData)
+            _panel.ScrollToInventorySlot((RectTransform)transform);
     }
 
     /// <summary>
@@ -52,7 +58,14 @@ public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, 
     /// </summary>
     public void OnSubmit(BaseEventData eventData)
     {
+        MarkViewed();
         _panel.SubmitInventorySlot(this);
+    }
+
+    /// <summary>通知面板玩家主动查看了这一格，程序自动选中格子时不调用。</summary>
+    internal void MarkViewed()
+    {
+        _panel.MarkAcquisitionViewed(Item);
     }
 
     /// <summary>Unity在左键拖动超过距离阈值时调用这个方法，来源格通知面板显示物品预览。</summary>
@@ -89,10 +102,18 @@ public class InventoryItemDragUI : Selectable, IBeginDragHandler, IDragHandler, 
         if (source != null) _panel.MoveInventorySlot(source.SourceIndex, SourceIndex);
     }
 
-    /// <summary>玩家右键点击库存格时，Unity调用这个方法；格子把真实库存下标交给面板，打开该物品的锁定或丢弃菜单。</summary>
+    /// <summary>左键执行确认，右键打开库存辅助菜单。拖拽由 Unity 的拖拽事件处理。</summary>
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Right)
+        {
+            MarkViewed();
             _panel.OpenItemMenu(SourceIndex);
+        }
+        else if (eventData.button == PointerEventData.InputButton.Left && !eventData.dragging)
+        {
+            MarkViewed();
+            _panel.SubmitInventorySlot(this);
+        }
     }
 }

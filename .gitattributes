@@ -71,101 +71,299 @@ Assets/Plugins/**           linguist-generated
 Packages/packages-lock.json linguist-generated
 
 # Unity LFS
-*.cubemap               lfs
-*.unitypackage          lfs
+*.cubemap               binary
+*.unitypackage          binary
 
 # 3D models
-*.3dm                   lfs
-*.3ds                   lfs
-*.blend                 lfs
-*.blend1                lfs
-*.c4d                   lfs
-*.collada               lfs
-*.dae                   lfs
-*.dxf                   lfs
-*.FBX                   lfs
-*.fbx                   lfs
-*.jas                   lfs
-*.lws                   lfs
-*.lxo                   lfs
-*.ma                    lfs
-*.max                   lfs
-*.mb                    lfs
-*.obj                   lfs
-*.ply                   lfs
-*.skp                   lfs
-*.stl                   lfs
-*.ztl                   lfs
+*.3dm                   binary
+*.3ds                   binary
+*.blend                 binary
+*.blend1                binary
+*.c4d                   binary
+*.collada               binary
+*.dae                   binary
+*.dxf                   binary
+*.FBX                   binary
+*.fbx                   binary
+*.jas                   binary
+*.lws                   binary
+*.lxo                   binary
+*.ma                    binary
+*.max                   binary
+*.mb                    binary
+*.obj                   binary
+*.ply                   binary
+*.skp                   binary
+*.stl                   binary
+*.ztl                   binary
 
 # Audio
-*.aif                   lfs
-*.aiff                  lfs
-*.it                    lfs
-*.mod                   lfs
-*.mp3                   lfs
-*.ogg                   lfs
-*.s3m                   lfs
-*.wav                   lfs
-*.xm                    lfs
+*.aif                   binary
+*.aiff                  binary
+*.it                    binary
+*.mod                   binary
+*.mp3                   binary
+*.ogg                   binary
+*.s3m                   binary
+*.wav                   binary
+*.xm                    binary
 
 # Video
-*.asf                   lfs
-*.avi                   lfs
-*.flv                   lfs
-*.mov                   lfs
-*.mp4                   lfs
-*.mpeg                  lfs
-*.mpg                   lfs
-*.ogv                   lfs
-*.wmv                   lfs
+*.asf                   binary
+*.avi                   binary
+*.flv                   binary
+*.mov                   binary
+*.mp4                   binary
+*.mpeg                  binary
+*.mpg                   binary
+*.ogv                   binary
+*.wmv                   binary
 
 # Images
-*.bmp                   lfs
-*.exr                   lfs
-*.gif                   lfs
-*.hdr                   lfs
-*.iff                   lfs
-*.jpeg                  lfs
-*.jpg                   lfs
-*.pict                  lfs
-*.png                   lfs
-*.psd                   lfs
-*.tga                   lfs
-*.tif                   lfs
-*.tiff                  lfs
-*.webp                  lfs
+*.bmp                   binary
+*.exr                   binary
+*.gif                   binary
+*.hdr                   binary
+*.iff                   binary
+*.jpeg                  binary
+*.jpg                   binary
+*.pict                  binary
+*.png                   binary
+*.psd                   binary
+*.tga                   binary
+*.TGA                   binary
+*.tif                   binary
+*.tiff                  binary
+*.webp                  binary
 
 # Compressed Archive
-*.7z                    lfs
-*.bz2                   lfs
-*.gz                    lfs
-*.rar                   lfs
-*.tar                   lfs
-*.zip                   lfs
+*.7z                    binary
+*.bz2                   binary
+*.gz                    binary
+*.rar                   binary
+*.tar                   binary
+*.zip                   binary
 
 # Compiled Dynamic Library
-*.dll                   lfs
-*.pdb                   lfs
-*.so                    lfs
+*.dll                   binary
+*.pdb                   binary
+*.so                    binary
 
 # Fonts
-*.otf                   lfs
-*.ttf                   lfs
+*.otf                   binary
+*.ttf                   binary
 
 # Executable/Installer
-*.apk                   lfs
-*.exe                   lfs
+*.apk                   binary
+*.exe                   binary
 
 # Documents
-*.pdf                   lfs
+*.pdf                   binary
 
 # ETC
-*.a                     lfs
-*.reason                lfs
-*.rns                   lfs
+*.a                     binary
+*.reason                binary
+*.rns                   binary
 
 # Spine export file for Unity
-*.skel.bytes            lfs
+*.skel.bytes            binary
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Legacy tracked LFS files preserved from earlier commits so existing pointers stay clean
+Assets/Art/Animations/2hands/a10_0000out.fbx lfs
+Assets/Art/Animations/2hands/a10_0001out.fbx lfs
+Assets/Art/Animations/2hands/a10_0200out.fbx lfs
+Assets/Art/Animations/2hands/a10_0201out.fbx lfs
+Assets/Art/Animations/2hands/a10_0202out.fbx lfs
+Assets/Art/Animations/2hands/a10_0203out.fbx lfs
+Assets/Art/Animations/2hands/a10_0500out.fbx lfs
+Assets/Art/Animations/2hands/a10_0501out.fbx lfs
+Assets/Art/Animations/2hands/a10_0502out.fbx lfs
+Assets/Art/Animations/2hands/a10_0503out.fbx lfs
+Assets/Art/Animations/2hands/a20_4000out.fbx lfs
+Assets/Art/Animations/2hands/a20_4001out.fbx lfs
+Assets/Art/Animations/2hands/a20_4002out.fbx lfs
+Assets/Art/Fonts/NotoSansSC-VF.ttf lfs
+Assets/Art/Materials/images.jpg lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9500_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/AM_A_9501.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_1_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_2_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_3.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/BD_A_9500_4.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9500_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9501.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9550_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/HD_A_9551.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_n 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_n 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_n.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_s 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_s 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9500_s.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/LG_M_9501.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/lightmap_white 1.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/lightmap_white 2.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/Textures/lightmap_white.png" lfs
+"Assets/Art/Models/Astora's Elite Knight/eliteKnight.fbx" lfs
+Assets/Art/Models/Backups/darksouls_base2_backup.fbx lfs
+Assets/Art/Models/BoxAndLever/CharacterMotion/a00_7521out.fbx lfs
+Assets/Art/Models/BoxAndLever/CharacterMotion/a00_8000out.fbx lfs
+Assets/Art/Models/BoxAndLever/o0110/TreasureBox.fbx lfs
+Assets/Art/Models/BoxAndLever/o7201/Lever.fbx lfs
+Assets/Art/Models/C2410andAnims/C2410/a00_2510out.fbx lfs
+Assets/Art/Models/C2410andAnims/C2410/c2410out.fbx lfs
+Assets/Art/Models/C2410andAnims/a20_3201out.fbx lfs
+Assets/Art/Models/C2410andAnims/darksouls_base2.fbx lfs
+Assets/Art/Models/EQ9440/AM9440/AM_M_9440out.fbx lfs
+Assets/Art/Models/EQ9440/BD9440/BD_M_9440out.fbx lfs
+Assets/Art/Models/EQ9440/BD9440/BD_M_9440out_modify.fbx lfs
+Assets/Art/Models/EQ9440/HD9440/HD_M_9440out.fbx lfs
+Assets/Art/Models/EQ9440/LG9440/LG_M_9440out.fbx lfs
+Assets/Art/Models/EQ9440/chara180530_2_normalEdited.fbm/eyes.png lfs
+Assets/Art/Models/EQ9440/chara180530_2_normalEdited.fbx lfs
+Assets/Art/Models/Models181118/WPA0201/WP_A_0201out.fbx lfs
+Assets/Art/Models/Models181118/WPA0280/WP_A_0280out.fbx lfs
+Assets/Art/Models/Models181118/WPA0603/WP_A_0603out.fbx lfs
+"Assets/Art/Models/YBot/Extra/ybot@Falling Idle.fbx" lfs
+Assets/Art/Models/YBot/Extra/ybot@Jump.fbx lfs
+"Assets/Art/Models/YBot/Extra/ybot@Sprinting Forward Roll.fbx" lfs
+"Assets/Art/Models/YBot/Extra/ybot@Stable Sword Inward Slash.fbx" lfs
+"Assets/Art/Models/YBot/HomeMade/Jog Strafe Left.fbx" lfs
+"Assets/Art/Models/YBot/HomeMade/Left Strafe.fbx" lfs
+"Assets/Art/Models/YBot/HomeMade/Running Backward.fbx" lfs
+"Assets/Art/Models/YBot/HomeMade/shieldUp 1.fbx" lfs
+Assets/Art/Models/YBot/Localmotion/idle.fbx lfs
+Assets/Art/Models/YBot/Localmotion/jump.fbx lfs
+"Assets/Art/Models/YBot/Localmotion/left strafe walking.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/left strafe.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/left turn 90.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/left turn.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/right strafe walking.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/right strafe.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/right turn 90.fbx" lfs
+"Assets/Art/Models/YBot/Localmotion/right turn.fbx" lfs
+Assets/Art/Models/YBot/Localmotion/running.fbx lfs
+Assets/Art/Models/YBot/Localmotion/walking.fbx lfs
+"Assets/Art/Models/YBot/SwordAndShield/draw sword 1.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/draw sword 2.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sheath sword 1.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sheath sword 2.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield 180 turn (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield 180 turn.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield attack (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield attack (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield attack (4).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield attack.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield block (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield block idle.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield block.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield casting (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield casting.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouch block (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouch block idle.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouch block.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouch idle.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouch.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouching (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouching (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield crouching.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield death (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield death.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield idle (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield idle (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield idle (4).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield idle.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield impact (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield impact (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield impact.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield jump (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield jump.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield kick.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield power up.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield run (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield run.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield slash (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield slash (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield slash (4).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield slash (5).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield slash.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield strafe (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield strafe (3).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield strafe (4).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield strafe.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield turn (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield turn.fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield walk (2).fbx" lfs
+"Assets/Art/Models/YBot/SwordAndShield/sword and shield walk.fbx" lfs
+Assets/Art/Models/YBot/ybot.fbx lfs
+Assets/Art/Models/brick/brick180404LQ.fbx lfs
+Assets/Art/Models/brick/exports/brick180404LQ_base_AlbedoTransparency.png lfs
+Assets/Art/Models/brick/exports/brick180404LQ_base_Height.png lfs
+Assets/Art/Models/brick/exports/brick180404LQ_base_Normal.png lfs
+Assets/Art/Models/darksouls_base2.fbx lfs
+Assets/Art/Models/manModel/manModel.export2.fbx lfs
+Assets/Art/Models/manModel/manModel_body_derm.png lfs
+Assets/Art/Models/manModel/manModel_body_displ.png lfs
+Assets/Art/Textures/Effects/BloodDropletAtlas.png lfs
+Assets/Art/Textures/Effects/BloodGroundAtlas.png lfs
+Assets/Art/Textures/Effects/BloodWallAtlas.png lfs
+Assets/Art/Textures/Effects/DissolveNoise.png lfs
+Assets/Art/Textures/Effects/EmberAtlas.png lfs
+Assets/Art/Textures/Inventory/InventoryIcons.png lfs
+Assets/Art/Textures/Inventory/PanelLeather.png lfs
+Assets/Art/Textures/Sky/Sky_Cloud_Equirect.png lfs
+Assets/Art/Textures/brick_pavement_0100_02_preview.jpg lfs
+Assets/ShaderLearning/Textures/LearningDissolveNoise.png lfs
+Assets/ShaderLearning/Textures/LearningDissolveNoise_Detail.png lfs
+Assets/ShaderLearning/Textures/S6c_DissolveNoise.png lfs
+Assets/ShaderLearning/Textures/S6e_EmberAtlas.png lfs
+"Assets/ThirdParty/TextMesh Pro/Fonts/LiberationSans.ttf" lfs
+Assets/ThirdParty/UnityTechnologies/DefaultPlayables/DefaultPlayablesDocumentation.pdf lfs
+Assets/ThirdParty/UnityTechnologies/DefaultPlayables/VideoScriptPlayable.pdf lfs
+Assets/ThirdParty/UnityTemplate/Icons/URP.png lfs
+Assets/UnityDefaults/Scenes/SampleScene/ReflectionProbe-0.exr lfs
+Packages/com.amlovey.omni-shader/Documents/Manual.pdf lfs
+Packages/com.amlovey.omni-shader/Editor/Styles/MaterialIcons.ttf lfs
+Packages/com.amlovey.omni-shader/Image~/preview.jpg lfs
+generated-images/Dark_Souls_style_game_inventor_2026-10-01T16-14-39.png lfs
+generated-images/Dark_fantasy_game_inventory_it_2026-10-01T16-14-39.png lfs

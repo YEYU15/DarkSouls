@@ -284,7 +284,7 @@ public class EnemyController : ActorController
     /// <summary>追击中的敌人在水平攻击距离内、导航直线和双方身体之间都没有遮挡时，提交右手轻攻击；出招后不追踪玩家转向。</summary>
     private bool TryStartAttack()
     {
-        if (currentState != EnemyState.Chase || !canAttack) return false;
+        if (currentState != EnemyState.Chase) return false;
         Vector3 direction = player.position - transform.position;
         direction.y = 0;
         if (direction.magnitude > attackDistance || !HasDirectNavigationPath(player.position) ||
@@ -526,9 +526,9 @@ public class EnemyController : ActorController
         pathCorners = Array.Empty<Vector3>();
         pathCornerIndex = 0;
 
-        // 在敌人和目标位置附近1米内寻找导航点；追击中的玩家普通跳跃时，仍可以使用脚下的导航地面。
-        if (!NavMesh.SamplePosition(transform.position, out NavMeshHit start, 1f, NavMesh.AllAreas) ||
-            !NavMesh.SamplePosition(destination, out NavMeshHit target, 1f, NavMesh.AllAreas)) return;
+        // 在敌人和目标位置附近寻找导航点；放宽起点采样半径以兼容处决起身退步后靠近墙边或障碍边缘的站位。
+        if (!NavMesh.SamplePosition(transform.position, out NavMeshHit start, 2.4f, NavMesh.AllAreas) ||
+            !NavMesh.SamplePosition(destination, out NavMeshHit target, 1.6f, NavMesh.AllAreas)) return;
 
         // 从敌人附近的导航点start出发，到目标位置附近的导航点target去，在所有导航区域里算路径，结果放到navigationPath里。
         // CalculatePath返回 true 也可能代表只有半条路径的结果，必须再检查PathComplete。
@@ -597,13 +597,8 @@ public class EnemyController : ActorController
     /// <summary>普通追击、返回、巡逻与新攻击都要求敌人处于可行动的Ground状态；任何等待结束也不能绕过受击、死亡或动画锁。</summary>
     private bool CanActOnGround()
     {
-        if (!isActiveAndEnabled || IsDead || !PI.isActiveAndEnabled || !PI.inputEnabled ||
-            Time.timeScale <= 0 || interruptionFrame == Time.frameCount || isMovementLocked || animator.GetBool("Lock")) return false;
-
-        // 直接检查Animator，受击或攻击刚开始过渡时就停止追击，不等待StateManager下一帧同步。
-        int baseLayer = animator.GetLayerIndex("Base Layer");
-        if (baseLayer < 0 || !animator.GetCurrentAnimatorStateInfo(baseLayer).IsName("Ground")) return false;
-        return !animator.IsInTransition(baseLayer) || animator.GetNextAnimatorStateInfo(baseLayer).IsName("Ground");
+        // 敌人保留中断当帧与移动锁限制；共同输入条件和Ground过渡判断由ActorController提供。
+        return CanProcessActions() && interruptionFrame != Time.frameCount && !isMovementLocked && IsInGroundState();
     }
 
 }

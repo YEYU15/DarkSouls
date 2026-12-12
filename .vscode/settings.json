@@ -67,7 +67,7 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "main-8a58218a.slnx",
+    "dotnet.defaultSolution": "DarkSouls-main-8a58218a.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false,
     "git.ignoreLimitWarning": true
 }

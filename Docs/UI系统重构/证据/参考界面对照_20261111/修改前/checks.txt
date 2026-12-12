@@ -1,0 +1,12 @@
+SampleScene Play Mode, before
+Camera (-18.92000, 2.23500, 8.11000) (0.12777, 0.00000, 0.00000, 0.99180)
+Captured equipment 1920 x 1080
+Directional UI events move right and down across weapon slots
+Captured candidate 1920 x 1080
+Viewport (x:0.00, y:-552.00, width:493.00, height:552.00) first item (47.00, -49.00) fifth item (47.00, -154.00) item size (94.00, 98.00)
+Captured inventory 1920 x 1080
+Captured inventory-menu 1920 x 1080
+Captured inventory-reading 1920 x 1080
+Captured inventory-1440 2560 x 1440
+Captured equipment-1440 2560 x 1440
+PASS

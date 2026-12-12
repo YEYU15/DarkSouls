@@ -1,0 +1,142 @@
+diff --git a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+index f5fe2acb..7e2da8a5 100644
+--- a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
++++ b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+@@ -29,6 +29,10 @@ internal static class InventoryPageStyle
+     private static Sprite _focus;
+     /// <summary>操作菜单使用的横向渐隐行底。</summary>
+     private static Sprite _menuBand;
++    /// <summary>物品操作与排序窗口的渐隐暗底。</summary>
++    private static Sprite _actionPopup;
++    /// <summary>丢弃确认窗使用的高遮盖暗底。</summary>
++    private static Sprite _confirmationPopup;
+     /// <summary>标题左侧向场景渐隐的暖灰底纹。</summary>
+     private static Sprite _headerBand;
+     /// <summary>详情和角色数据使用的局部渐隐分隔线。</summary>
+@@ -45,7 +49,7 @@ internal static class InventoryPageStyle
+ 
+     /// <summary>优先加载新版装备格底纹，资源缺失时使用原底纹。</summary>
+     private static Sprite EquipmentSlotSurface => _equipmentSlotSurface != null ? _equipmentSlotSurface
+-        : _equipmentSlotSurface = Resources.Load<Sprite>("EquipmentSlotSurfaceV2") ?? SlotSurface;
++        : _equipmentSlotSurface = LoadEquipmentSlotSurface();
+ 
+     /// <summary>返回一级菜单和物品操作菜单的渐隐行底。</summary>
+     internal static Sprite MenuBand => _menuBand != null ? _menuBand : _menuBand = CreateSprite(96, "Inventory Menu Band", (u, v, grain) =>
+@@ -248,10 +252,11 @@ internal static void ApplyPanel(Image backdrop, Image equipment, Image list, Too
+             if (_detailFrame == null) _detailFrame = CreateSprite(128, "Inventory Detail Frame", (u, v, grain) =>
+             {
+                 float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+-                float rim = Mathf.Exp(-Mathf.Abs(edge - 0.033f) * 100f) +
+-                    0.60f * Mathf.Exp(-Mathf.Abs(edge - 0.065f) * 140f);
+-                float value = 0.11f + 0.25f * rim + grain * 0.017f;
+-                return new Color(value, value * 0.95f, value * 0.81f, Mathf.Clamp01(edge * 95f) * 0.86f);
++                float rim = Mathf.Exp(-Mathf.Pow((edge - 0.037f) / 0.014f, 2f)) +
++                    0.57f * Mathf.Exp(-Mathf.Pow((edge - 0.067f) / 0.010f, 2f));
++                float value = 0.092f + 0.245f * rim + grain * 0.015f;
++                float opacity = Mathf.SmoothStep(0f, 0.86f, edge / 0.045f);
++                return new Color(value, value * 0.95f, value * 0.80f, opacity);
+             });
+             Image frame = AddIcon(body, "DetailIconFrame", _detailFrame, 402f, 38f, 130f, 151f);
+             frame.preserveAspect = false;
+@@ -364,6 +369,20 @@ private static Sprite LoadSlotSurface()
+         });
+     }
+ 
++    /// <summary>只淡化装备格底纹最外层，保留织纹、压边和独立的选中光。</summary>
++    private static Sprite LoadEquipmentSlotSurface()
++    {
++        Texture2D source = Resources.Load<Texture2D>("EquipmentSlotSurfaceV2");
++        if (source == null) return SlotSurface;
++        return CreateSprite(source.width, source.name, (u, v, grain) =>
++        {
++            Color pixel = source.GetPixelBilinear(u, v);
++            float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
++            pixel.a *= Mathf.SmoothStep(0f, 1f, edge / 0.026f);
++            return pixel;
++        });
++    }
++
+     /// <summary>按参考图的固定网格摆放装备格，格内显示图标和当前持用状态。</summary>
+     internal static void LayoutEquipmentSlot(EquipmentSlotUI view, Vector2Int position)
+     {
+@@ -449,6 +468,34 @@ private static Sprite[] SliceAtlas(string resource, string spriteName)
+         return sprites;
+     }
+ 
++    /// <summary>窗口使用渐隐暗底，隐藏原先独立的硬描边。排序窗口继承物品菜单的底图。</summary>
++    internal static void StylePopup(GameObject popup, bool confirmation = false)
++    {
++        var backdrop = popup.GetComponent<Image>();
++        backdrop.sprite = confirmation
++            ? (_confirmationPopup ??= CreatePopupSurface(true))
++            : (_actionPopup ??= CreatePopupSurface(false));
++        backdrop.type = Image.Type.Simple;
++        backdrop.color = Color.white;
++        var outline = popup.transform.Find("FocusFrame")?.GetComponent<Image>();
++        if (outline != null) outline.enabled = false;
++    }
++
++    /// <summary>操作窗口两侧淡出并保留上下淡线，确认窗用窄渐隐和较深的中心托住警告文字。</summary>
++    private static Sprite CreatePopupSurface(bool confirmation)
++    {
++        return CreateSprite(256, confirmation ? "Inventory Confirmation Surface" : "Inventory Action Surface", (u, v, grain) =>
++        {
++            float side = Mathf.Min(u, 1f - u);
++            float end = Mathf.Min(v, 1f - v);
++            float coverage = Mathf.SmoothStep(0f, 1f, side / (confirmation ? 0.025f : 0.075f)) *
++                Mathf.SmoothStep(0f, 1f, end / (confirmation ? 0.036f : 0.035f));
++            float rule = confirmation ? 0f : 0.155f * Mathf.Exp(-Mathf.Pow((end - 0.026f) / 0.009f, 2f));
++            float shade = (confirmation ? 0.071f : 0.090f) + rule + grain * 0.008f;
++            return new Color(shade, shade * 0.93f, shade * 0.79f, coverage);
++        });
++    }
++
+     /// <summary>操作菜单用渐隐行底提示焦点，保留丢弃行的暗红区分。</summary>
+     internal static void StyleMenuRows(GameObject menu, Button destructive)
+     {
+@@ -463,7 +510,7 @@ internal static void StyleMenuRows(GameObject menu, Button destructive)
+             surface.color = Color.white;
+             button.targetGraphic = surface;
+             ColorBlock colors = button.colors;
+-            colors.normalColor = button == destructive ? new Color32(95, 35, 29, 160) : new Color32(77, 70, 57, 110);
++            colors.normalColor = button == destructive ? new Color32(95, 35, 29, 150) : new Color32(77, 70, 57, 88);
+             colors.highlightedColor = new Color32(133, 118, 87, 154);
+             colors.selectedColor = new Color32(181, 158, 112, 165);
+             colors.pressedColor = colors.selectedColor;
+diff --git a/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs b/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
+index 2b67ec25..63161c8c 100644
+--- a/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
++++ b/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
+@@ -532,6 +532,8 @@ private void InitializePageAppearance()
+         InventoryPageStyle.ReferenceRect(unequipButton.transform, 468f, 92f, 116f, 30f);
+         InventoryPageStyle.ReferenceRect(itemMenu.transform, 283f, 239f, 306f, 329f);
+         itemActionsOverlay.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.16f);
++        InventoryPageStyle.StylePopup(itemMenu);
++        InventoryPageStyle.StylePopup(dropDialog, confirmation: true);
+         InventoryPageStyle.StyleMenuRows(itemMenu, dropItemButton);
+         foreach (TMP_Text label in itemMenu.GetComponentsInChildren<TMP_Text>(true))
+             InventoryPageStyle.ReferenceText(label, 18f, TextAlignmentOptions.Center);
+@@ -557,8 +559,8 @@ private void InitializePageAppearance()
+             InventoryPageStyle.Emblem(5) ?? catalog?.Find("upgrade_stone_test")?.icon,
+             InventoryPageStyle.Emblem(6), InventoryPageStyle.Emblem(7)
+         };
+-        var tabs = InventoryPageStyle.AddIcon(transform, "CategoryBand", null, 90f, 128f, 490f, 68f);
+-        tabs.enabled = true;
++        var tabs = InventoryPageStyle.AddIcon(transform, "CategoryBand", InventoryPageStyle.MenuBand, 90f, 128f, 490f, 68f);
++        tabs.preserveAspect = false;
+         tabs.color = new Color(0.07f, 0.065f, 0.05f, 0.44f);
+         tabs.transform.SetAsFirstSibling();
+         foreach (float y in new[] { 0f, 66f })
+diff --git a/Assets/Art/Textures/Inventory/Resources/EquipmentSlotSurfaceV2.png.meta b/Assets/Art/Textures/Inventory/Resources/EquipmentSlotSurfaceV2.png.meta
+index 8430ca06..aabfcf5c 100644
+--- a/Assets/Art/Textures/Inventory/Resources/EquipmentSlotSurfaceV2.png.meta
++++ b/Assets/Art/Textures/Inventory/Resources/EquipmentSlotSurfaceV2.png.meta
+@@ -21,7 +21,7 @@ TextureImporter:
+     heightScale: 0.25
+     normalMapFilter: 0
+     flipGreenChannel: 0
+-  isReadable: 0
++  isReadable: 1
+   streamingMipmaps: 0
+   streamingMipmapsPriority: 0
+   vTOnly: 0

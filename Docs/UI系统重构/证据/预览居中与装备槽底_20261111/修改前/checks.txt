@@ -1,0 +1,28 @@
+SampleScene Play Mode, slots-before
+Camera (-18.92000, 2.23500, 8.11000) (0.12777, 0.00000, 0.00000, 0.99180)
+Captured equipment 1920 x 1080
+LongSword_Test: 58 points, rect (x:0.00, y:724.00, width:386.00, height:362.00), pivot (193.00, 181.00), padding (0.00, 0.00, 0.00, 0.00)
+LongSword_Test preview offset in screen pixels: (0.52, 16.60)
+Shield_Test: 39 points, rect (x:386.00, y:724.00, width:338.00, height:362.00), pivot (169.00, 181.00), padding (0.00, 0.00, 0.00, 0.00)
+Shield_Test preview offset in screen pixels: (2.98, 6.83)
+EstusFlask_Test: 50 points, rect (x:724.00, y:724.00, width:362.00, height:362.00), pivot (181.00, 181.00), padding (0.00, 0.00, 0.00, 0.00)
+EstusFlask_Test preview offset in screen pixels: (2.22, 9.82)
+GateKey_Test: 145 points, rect (x:1086.00, y:724.00, width:362.00, height:362.00), pivot (181.00, 181.00), padding (0.00, 0.00, 0.00, 0.00)
+GateKey_Test preview offset in screen pixels: (9.66, 8.33)
+UpgradeStone_Test: 40 points, rect (x:0.00, y:362.00, width:362.00, height:362.00), pivot (181.00, 181.00), padding (0.00, 0.00, 0.00, 0.00)
+UpgradeStone_Test preview offset in screen pixels: (3.15, 6.66)
+Captured shield 1920 x 1080
+Directional UI events move right and down across weapon slots
+Captured candidate 1920 x 1080
+Viewport (x:0.00, y:-540.00, width:473.00, height:540.00) first item (54.00, -48.00) fifth item (410.00, -48.00) item size (86.00, 96.00)
+Captured inventory 1920 x 1080
+Captured inventory-menu 1920 x 1080
+Captured inventory-reading 1920 x 1080
+Captured inventory-1440 2560 x 1440
+Captured equipment-1440 2560 x 1440
+Page title font SimSun (Inventory)
+Actual Input System mappings: virtual keyboard Right Arrow, gamepad D-pad Down and South submit
+Binding: two-row directional relationship and mouse click on slot 10
+Captured equipment-4x3 1440 x 1080
+4:3 equipment footer fits screen and mouse opens consumable choices from slot 10
+PASS

@@ -24,6 +24,28 @@ Shader "DarkSouls/Effects/CharacterDissolve"
         _FlickerStrength ("Flicker Strength", Range(0, 1)) = 0.25
 
         _FlickerSpeed ("Flicker Speed", Range(0, 10)) = 3
+
+        _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0
+
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull Mode", Float) = 2
+
+        // 运行时转换首领PBR盔甲、披风与武器时启用：保留原金属度、法线、环境遮蔽与二阶段披风烧损缺口，防止高金属黑铁甲退化为纯漫反射白膜。
+        [HideInInspector] _UsePBRSurface ("Use PBR Surface", Float) = 0
+        [HideInInspector] _HasNormalMap ("Has Normal Map", Float) = 0
+        [Normal] _BumpMap ("Normal Map", 2D) = "bump" {}
+        _BumpScale ("Normal Scale", Float) = 1
+        [HideInInspector] _HasMetallicMap ("Has Metallic Map", Float) = 0
+        [HideInInspector] _UseWeaponORM ("Use Weapon ORM", Float) = 0
+        _MetallicGlossMap ("Metallic Smoothness Map", 2D) = "white" {}
+        _Metallic ("Metallic", Range(0, 1)) = 0
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.5
+        [HideInInspector] _HasOcclusionMap ("Has Occlusion Map", Float) = 0
+        _OcclusionMap ("Occlusion Map", 2D) = "white" {}
+        _OcclusionStrength ("Occlusion Strength", Range(0, 1)) = 1
+        [HideInInspector] _UseClothBurn ("Use Cloth Burn", Float) = 0
+        [NoScaleOffset] _ClothWearMap ("Cloth Wear Map", 2D) = "black" {}
+        [NoScaleOffset] _EmberGrain ("Ember Grain", 2D) = "gray" {}
+        [HideInInspector] _ClothBurnProgress ("Cloth Burn Progress", Float) = 0
     }
 
     // ============================================================
@@ -58,12 +80,21 @@ Shader "DarkSouls/Effects/CharacterDissolve"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_NoiseMap);
         SAMPLER(sampler_NoiseMap);
+        TEXTURE2D(_BumpMap);
+        SAMPLER(sampler_BumpMap);
+        TEXTURE2D(_MetallicGlossMap);
+        SAMPLER(sampler_MetallicGlossMap);
+        TEXTURE2D(_OcclusionMap);
+        SAMPLER(sampler_OcclusionMap);
+        TEXTURE2D(_ClothWearMap);
+        TEXTURE2D(_EmberGrain);
+        SAMPLER(sampler_EmberGrain);
 
         CBUFFER_START(UnityPerMaterial)
         half4 _BaseColor;
@@ -80,10 +111,36 @@ Shader "DarkSouls/Effects/CharacterDissolve"
         float _CharStrength;
         float _FlickerStrength;
         float _FlickerSpeed;
+        float _Cutoff;
+
+        float _UsePBRSurface;
+        float _HasNormalMap;
+        float _BumpScale;
+        float _HasMetallicMap;
+        float _UseWeaponORM;
+        float _Metallic;
+        float _Smoothness;
+        float _HasOcclusionMap;
+        float _OcclusionStrength;
+        float _UseClothBurn;
+        float _ClothBurnProgress;
         CBUFFER_END
 
-        float ApplyDissolveClip(float2 noiseUV)
+        float ApplyDissolveClip(float2 baseUV, float2 noiseUV)
         {
+            // 开启镂空阈值时先裁掉披风破边与锁甲空隙的透明像素，默认_Cutoff为0时不影响普通不透明角色。
+            if (_Cutoff > 0.001)
+            {
+                half baseAlpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, baseUV).a * _BaseColor.a;
+                clip(baseAlpha - _Cutoff);
+            }
+            // 二阶段披风与肩部斗篷已烧出的破孔在切换至消融材质时继续按同一遮罩裁剪，避免消融前破洞突然闭合。
+            if (_UseClothBurn > 0.5)
+            {
+                half wear = SAMPLE_TEXTURE2D(_ClothWearMap, sampler_BaseMap, baseUV).r;
+                half wearDetail = SAMPLE_TEXTURE2D(_EmberGrain, sampler_EmberGrain, baseUV * 14.0).g;
+                clip(lerp(1.13, 0.59, _ClothBurnProgress) - wear * (0.78 + 0.31 * wearDetail));
+            }
             float noise = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, noiseUV).r;
             float threshold = lerp(-0.01, 1.01, _DissolveAmount);
             float dissolveDistance = noise - threshold;
@@ -115,18 +172,23 @@ Shader "DarkSouls/Effects/CharacterDissolve"
         {
             Name "ShadowDissolveForward"
             Tags { "LightMode" = "UniversalForwardOnly" }
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
             };
             struct Varyings
@@ -135,7 +197,8 @@ Shader "DarkSouls/Effects/CharacterDissolve"
                 float2 baseUV : TEXCOORD0;
                 float2 noiseUV : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
-                float3 positionWS : TEXCOORD3;
+                float4 positionWSAndFog : TEXCOORD3;
+                half4 tangentWS : TEXCOORD4;
             };
 
             Varyings vert(Attributes input)
@@ -145,13 +208,15 @@ Shader "DarkSouls/Effects/CharacterDissolve"
                 output.baseUV = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.noiseUV = TRANSFORM_TEX(input.uv, _NoiseMap);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionWSAndFog = float4(positionWS, ComputeFogFactor(output.positionHCS.z));
+                output.tangentWS = half4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w * GetOddNegativeScale());
                 return output;
             }
 
-            half4 frag(Varyings input) : SV_Target
+            half4 frag(Varyings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                float dissolveDistance = ApplyDissolveClip(input.noiseUV);
+                float dissolveDistance = ApplyDissolveClip(input.baseUV, input.noiseUV);
 
                 float t = saturate(dissolveDistance / _EdgeWidth);
 
@@ -174,15 +239,98 @@ Shader "DarkSouls/Effects/CharacterDissolve"
 
                 half3 emission = heatColor * (_EdgeIntensity * heat * flicker * burnActive);
 
+                float3 positionWS = input.positionWSAndFog.xyz;
                 float3 normalWS = normalize(input.normalWS);
 
-                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                // 运行时转换PBR盔甲、披风与武器时走URP标准PBR金属反射与高光计算，使高金属度黑铁盔甲保持深沉黑铁质感而非漫反射白膜。
+                if (_UsePBRSurface > 0.5)
+                {
+                    if (_HasNormalMap > 0.5)
+                    {
+                        float3 tangentWS = SafeNormalize(float3(input.tangentWS.xyz));
+                        float3 bitangentWS = cross(normalWS, tangentWS) * input.tangentWS.w;
+                        half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.baseUV), _BumpScale);
+                        normalWS = SafeNormalize(float3(TransformTangentToWorld(normalTS, half3x3(tangentWS, bitangentWS, normalWS))));
+                    }
+                    normalWS = IS_FRONT_VFACE(facing, normalWS, -normalWS);
+
+                    half metallic = _Metallic;
+                    half smoothness = _Smoothness;
+                    half occlusion = 1.0;
+
+                    if (_UseWeaponORM > 0.5)
+                    {
+                        half4 orm = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.baseUV);
+                        occlusion = lerp(1.0, orm.r, _OcclusionStrength);
+                        smoothness = saturate(1.0 - orm.g);
+                        metallic = _Metallic > 0.5 ? 1.0 : orm.b;
+                    }
+                    else
+                    {
+                        if (_HasMetallicMap > 0.5)
+                        {
+                            half4 metalGloss = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.baseUV);
+                            metallic = metalGloss.r;
+                            smoothness = metalGloss.a * _Smoothness;
+                        }
+                        if (_HasOcclusionMap > 0.5)
+                        {
+                            half ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, input.baseUV).g;
+                            occlusion = lerp(1.0, ao, _OcclusionStrength);
+                        }
+                    }
+
+                    smoothness *= (1.0 - 0.65 * charMask);
+
+                    InputData pbrInput = (InputData)0;
+                    pbrInput.positionWS = positionWS;
+                    pbrInput.positionCS = input.positionHCS;
+                    pbrInput.normalWS = normalWS;
+                    pbrInput.viewDirectionWS = GetWorldSpaceNormalizeViewDir(positionWS);
+                    pbrInput.shadowCoord = TransformWorldToShadowCoord(positionWS);
+                    pbrInput.bakedGI = SampleSH(normalWS);
+                    pbrInput.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionHCS);
+                    pbrInput.shadowMask = half4(1.0, 1.0, 1.0, 1.0);
+
+                    SurfaceData pbrSurface = (SurfaceData)0;
+                    pbrSurface.albedo = charredBase;
+                    pbrSurface.metallic = metallic;
+                    pbrSurface.specular = half3(0.0, 0.0, 0.0);
+                    pbrSurface.smoothness = smoothness;
+                    pbrSurface.normalTS = half3(0.0, 0.0, 1.0);
+                    pbrSurface.emission = emission;
+                    pbrSurface.occlusion = occlusion;
+                    pbrSurface.alpha = 1.0;
+
+                    half4 pbrColor = UniversalFragmentPBR(pbrInput, pbrSurface);
+                    pbrColor.rgb = MixFog(pbrColor.rgb, input.positionWSAndFog.w);
+                    return half4(pbrColor.rgb, 1.0);
+                }
+
+                float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
 
                 Light mainLight = GetMainLight(shadowCoord);
 
                 half NdotL = saturate(dot(normalWS, mainLight.direction));
 
-                half3 litBase = charredBase * mainLight.color * (NdotL * mainLight.distanceAttenuation * mainLight.shadowAttenuation);
+                // 同时计入球谐环境光与室内点光源（如主教堂烛台暖光），避免角色在屋顶阴影下切换到消融材质时底色骤暗。
+                half3 totalLight = SampleSH(normalWS) +
+                    mainLight.color * (NdotL * mainLight.distanceAttenuation * mainLight.shadowAttenuation);
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = positionWS;
+                inputData.normalWS = normalWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionHCS);
+                uint pixelLightCount = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light addLight = GetAdditionalLight(lightIndex, positionWS);
+                    half addNdotL = saturate(dot(normalWS, addLight.direction));
+                    totalLight += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
+                LIGHT_LOOP_END
+                #endif
+
+                half3 litBase = charredBase * totalLight;
 
                 return half4(litBase + emission, 1.0);
             }
@@ -214,7 +362,7 @@ Shader "DarkSouls/Effects/CharacterDissolve"
             ZWrite On
             ZTest LEqual
             ColorMask  0
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex ShadowVert
@@ -232,7 +380,8 @@ Shader "DarkSouls/Effects/CharacterDissolve"
             struct ShadowVaryings
             {
                 float4 positionHCS : SV_POSITION;
-                float2 noiseUV : TEXCOORD0;
+                float2 baseUV : TEXCOORD0;
+                float2 noiseUV : TEXCOORD1;
             };
 
             ShadowVaryings ShadowVert(ShadowAttributes input)
@@ -247,13 +396,14 @@ Shader "DarkSouls/Effects/CharacterDissolve"
 
                 output.positionHCS = ApplyShadowClamping(output.positionHCS);
 
+                output.baseUV = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.noiseUV = TRANSFORM_TEX(input.uv, _NoiseMap);
                 return output;
             }
 
             half4 ShadowFrag(ShadowVaryings input) : SV_Target
             {
-                ApplyDissolveClip(input.noiseUV);
+                ApplyDissolveClip(input.baseUV, input.noiseUV);
 
                 return 0;
             }
@@ -296,7 +446,7 @@ Shader "DarkSouls/Effects/CharacterDissolve"
             Tags { "LightMode" = "DepthNormalsOnly" }
             ZWrite On
             ZTest LEqual
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex DepthNormalsVert
@@ -316,10 +466,12 @@ Shader "DarkSouls/Effects/CharacterDissolve"
             {
                 /// <summary>相机裁剪空间位置，GPU据此完成光栅化和深度写入。</summary>
                 float4 positionHCS : SV_POSITION;
+                /// <summary>主贴图UV，用于在开启镂空时同步裁剪深度法线。</summary>
+                float2 baseUV : TEXCOORD0;
                 /// <summary>使用相同材质平铺和偏移的噪声UV。</summary>
-                float2 noiseUV : TEXCOORD0;
+                float2 noiseUV : TEXCOORD1;
                 /// <summary>插值到片元阶段后重新归一化的世界空间法线。</summary>
-                float3 normalWS : TEXCOORD1;
+                float3 normalWS : TEXCOORD2;
             };
 
             DepthNormalsVaryings DepthNormalsVert(DepthNormalsAttributes input)
@@ -327,6 +479,7 @@ Shader "DarkSouls/Effects/CharacterDissolve"
                 DepthNormalsVaryings output;
                 // 用相机矩阵算位置（不是光源矩阵，别混入ShadowBias）
                 output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.baseUV = TRANSFORM_TEX(input.uv, _BaseMap);
                 // 噪声UV，参数必须和主Pass一致，否则消融边界对不上
                 output.noiseUV = TRANSFORM_TEX(input.uv, _NoiseMap);
                 // 法线转世界空间，供SSAO判断面朝向
@@ -337,7 +490,7 @@ Shader "DarkSouls/Effects/CharacterDissolve"
             half4 DepthNormalsFrag(DepthNormalsVaryings input) : SV_Target
             {
                 // 先裁剪，消失的像素不写深度也不写法线，和主画面保持同步
-                ApplyDissolveClip(input.noiseUV);
+                ApplyDissolveClip(input.baseUV, input.noiseUV);
                 // 返回法线（Forward+存带符号值，不映射0~1）；深度由GPU自动写，不用返回
                 return half4(normalize(input.normalWS), 0.0);
             }

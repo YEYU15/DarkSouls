@@ -1,9 +1,12 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 // 输入来源枚举：键盘鼠标 / 手柄
 public enum InputSource { Keyboard, Gamepad }
 
-// 输入管理器：统一管理键鼠和手柄两套输入，自动检测当前使用的输入源并复制对应输入
+/// <summary>输入管理器：统一管理键鼠和手柄两套输入，自动检测当前使用的输入源并复制对应输入。</summary>
+[DefaultExecutionOrder(-100)]
 public class InputManager : PlayerInputInterface
 {
     /// <summary>键鼠输入组件</summary>
@@ -14,6 +17,20 @@ public class InputManager : PlayerInputInterface
 
     /// <summary>当前生效的输入源（外部只读，内部可改）</summary>
     public InputSource CurrentSource { get; private set; }
+    /// <summary>最近操作界面的设备，用于按键提示。游戏暂停时仍会更新。</summary>
+    public InputSource UIPromptSource { get; private set; }
+    /// <summary>提交本帧动作的输入设备。蓄力开始后由玩家控制器保留这个设备。</summary>
+    internal PlayerInputInterface ActiveDevice => CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
+
+    /// <summary>普通输入锁定期间，当前设备本帧按下右手轻击。供空中轻击和滚攻判断。</summary>
+    public bool LockedLightAttackPressed { get; private set; }
+    /// <summary>普通输入锁定期间，当前设备本帧按下左手轻击。</summary>
+    public bool LockedLeftLightAttackPressed { get; private set; }
+    /// <summary>普通输入锁定时保留本帧重击按下，供举盾受击后的反击使用。</summary>
+    public bool LockedHeavyAttackPressed { get; private set; }
+
+    /// <summary>普通输入锁定期间保留左手重击按下，供右手持盾后的左剑反击。</summary>
+    public bool LockedLeftHeavyAttackPressed { get; private set; }
 
     /// <summary>距离上一次切换输入源的最短间隔，单位为秒；冷却期间不再次切换。</summary>
     [Header("输入源切换设置")]
@@ -39,11 +56,52 @@ public class InputManager : PlayerInputInterface
 
     /// <summary>输入代理记住开关背包的帧号；这一帧只接开合，不重新复制普通动作或旧视角。</summary>
     private int gameplayResetFrame = -1;
+    /// <summary>同角色玩家控制器的引用，用于在帧头刚体插值后优先恢复镜头水平偏航角。</summary>
+    private PlayerController ownerPlayerController;
 
-    // 初始化时默认使用键鼠输入
+    /// <summary>初始化默认输入源并缓存同物体的玩家控制器引用。</summary>
     void Awake()
     {
         CurrentSource = InputSource.Keyboard;
+        ownerPlayerController = GetComponent<PlayerController>();
+    }
+
+    /// <summary>在刚体完成本帧帧头插值后、两个输入源与玩家控制器Update执行前，还原镜头水平偏航角以保持移动基准方向与模型朝向稳定。</summary>
+    private void Update()
+    {
+        if (ownerPlayerController != null && ownerPlayerController.cameraController != null)
+            ownerPlayerController.cameraController.RestoreHorizontalYawBeforeUpdate();
+    }
+
+    /// <summary>启用输入代理时监听 Input System 的界面动作。</summary>
+    private void OnEnable()
+    {
+        InputSystem.onActionChange += TrackUIAction;
+    }
+
+    /// <summary>从 UI 动作读取实际触发设备，忽略鼠标按钮松开、滚轮归零和微小位移。</summary>
+    private void TrackUIAction(object value, InputActionChange change)
+    {
+        if (change != InputActionChange.ActionPerformed || value is not InputAction action ||
+            action.actionMap?.name != "UI") return;
+
+        var control = action.activeControl;
+        switch (control?.device)
+        {
+            case Keyboard:
+                UIPromptSource = InputSource.Keyboard;
+                break;
+            case Gamepad:
+            case Joystick:
+                UIPromptSource = InputSource.Gamepad;
+                break;
+            case Mouse mouse:
+                if ((control is ButtonControl button && button.isPressed) ||
+                    (action.name == "ScrollWheel" && action.ReadValue<Vector2>() != Vector2.zero) ||
+                    (action.name == "Point" && mouse.delta.ReadValue().sqrMagnitude >= 4f))
+                    UIPromptSource = InputSource.Keyboard;
+                break;
+        }
     }
 
     // 每帧末尾检测输入源并复制对应输入（LateUpdate 保证在输入采集之后执行）
@@ -63,6 +121,21 @@ public class InputManager : PlayerInputInterface
         {
             // 输入代理清移动、战斗、交互和随身包长按状态，不让角色继续执行普通操作。
             ClearOutput();
+            // 仅在游戏未暂停、且本帧不是开关背包重置帧时（即跳跃、翻滚、后跳或举盾受击把 inputEnabled 关掉的情况），
+            // 单独把当前生效设备本帧刚按下的左右手轻击和重击保留到 Locked*AttackPressed 字段里；
+            // 这样普通移动和常规地面连招仍然被 ClearOutput() 拦截，而 PlayerController 可以从这四个字段读取跳劈、滚攻、后撤攻和防御反击的按键。
+            if (Time.timeScale > 0 && gameplayResetFrame != Time.frameCount)
+            {
+                PlayerInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
+                // 排除在打开背包暂停期间采集到的旧按键，避免恢复游戏的同一帧误触发派生攻击。
+                if (source != null && source.isActiveAndEnabled && !source.InventoryRequestsCapturedWhilePaused)
+                {
+                    LockedLightAttackPressed = source.RB;
+                    LockedLeftLightAttackPressed = source.LB;
+                    LockedHeavyAttackPressed = source.RT;
+                    LockedLeftHeavyAttackPressed = source.LeftHeavyAttackPressed;
+                }
+            }
             // 暂停时取消旧闪避按压；普通跳跃或受击只清代理输出，允许按住快跑键恢复移动。
             if (Time.timeScale <= 0) SuppressSourceLocomotion();
 
@@ -74,7 +147,7 @@ public class InputManager : PlayerInputInterface
             return;
         }
 
-        // 输入正常时，输入代理按原规则选择设备，并复制该设备的动作和持续状态。
+        // 输入正常时，先选设备，再复制该设备的动作和持续状态。
         DetectSource();
         CopyActiveInput();
     }
@@ -83,6 +156,7 @@ public class InputManager : PlayerInputInterface
     void ClearOutput()
     {
         HasMovementInput = false;
+        DodgeDirection = Vector3.zero;
         DirectionForward = 0;
         DirectionRight = 0;
         DirectionMagnitude = 0;
@@ -102,6 +176,8 @@ public class InputManager : PlayerInputInterface
         LT = false;
         RB = false;
         RT = false;
+        LockedLightAttackPressed = LockedLeftLightAttackPressed = LockedHeavyAttackPressed = LockedLeftHeavyAttackPressed = false;
+        RightDefenseHeld = HeavyAttackHeld = LeftHeavyAttackPressed = LeftHeavyAttackHeld = false;
 
         lockOn = false;
         lockOnLongPress = false;
@@ -120,6 +196,7 @@ public class InputManager : PlayerInputInterface
 
         // 输入代理不再对外转发开合bool；玩家输入基类与输入源共享，所以保留字段但让代理上的值为false。
         InventoryOpenRequested = false;
+        MainMenuRequested = false;
         InventoryCloseRequested = false;
     }
 
@@ -127,9 +204,20 @@ public class InputManager : PlayerInputInterface
     public bool TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot)
     {
         // 输入代理传入领取时的最新状态，避免采集后刚打开背包，旧动作仍被交出去。
-        return inventoryInputBuffer.TryConsume(Time.frameCount, isActiveAndEnabled,
+        if (!inventoryInputBuffer.TryConsume(Time.frameCount, isActiveAndEnabled,
             isPaused: Time.timeScale <= 0, inputEnabled: inputEnabled,
-            gameplayResetThisFrame: gameplayResetFrame == Time.frameCount, snapshot: out snapshot);
+            gameplayResetThisFrame: gameplayResetFrame == Time.frameCount, snapshot: out snapshot)) return false;
+
+        // 这些按键从旧输入系统进入。按 PlayerController 的处理顺序记录开关或返回的来源。
+        if (snapshot.HasRequest(InventoryInputRequest.ToggleMainMenuFromKeyboard)) UIPromptSource = InputSource.Keyboard;
+        else if (snapshot.HasRequest(InventoryInputRequest.ToggleMainMenu)) UIPromptSource = InputSource.Gamepad;
+        else if (snapshot.HasRequest(InventoryInputRequest.OpenInventory | InventoryInputRequest.CloseInventory)) UIPromptSource = InputSource.Keyboard;
+        else if (snapshot.HasRequest(InventoryInputRequest.KeyboardUnequip)) UIPromptSource = InputSource.Keyboard;
+        else if (snapshot.HasRequest(InventoryInputRequest.CancelInventoryAction | InventoryInputRequest.UnequipSelectedEquipment |
+            InventoryInputRequest.GamepadListNavigation))
+            UIPromptSource = InputSource.Gamepad;
+        else if (snapshot.HasRequest(InventoryInputBuffer.ListNavigationRequests)) UIPromptSource = InputSource.Keyboard;
+        return true;
     }
 
     /// <summary>玩法消费方通过输入代理丢弃快照；辅助类清除唯一的待领取引用，不在恢复后重放。</summary>
@@ -161,8 +249,10 @@ public class InputManager : PlayerInputInterface
         if (psInput != null) psInput.SuppressLocomotionUntilRelease();
     }
 
+    /// <summary>停用输入代理时取消界面动作监听，并清理待领取的玩法输入。</summary>
     private void OnDisable()
     {
+        InputSystem.onActionChange -= TrackUIAction;
         SuppressSourceLocomotion();
         // 输入代理组件被停用：输入代理丢弃快照，并清请求、普通动作和视角输出。
         // 只把inputEnabled设为false不会触发OnDisable。
@@ -180,7 +270,7 @@ public class InputManager : PlayerInputInterface
     /// </summary>
     private bool HasInventoryRequest(PlayerInputInterface source)
     {
-        return source.InventoryToggleRequest || source.ToggleTwoHandRequest || source.PouchMode ||
+        return source.InventoryToggleRequest || source.ToggleTwoHandRequest || source.ToggleTwoHandLeftRequest || source.PouchMode ||
             source.SwitchLeftHandRequest || source.SwitchRightHandRequest ||
             source.SwitchSpellRequest || source.QuickbarCycleRequest || source.QuickbarUseRequest ||
             source.pouchUse1 || source.pouchUse2 || source.pouchUse3 ||
@@ -193,6 +283,20 @@ public class InputManager : PlayerInputInterface
     void DetectSource()
     {
         float now = Time.time;
+
+        // 重击只有按下这一帧能起手。只收到一个设备的重击时，优先保留这次输入。
+        bool keyboardHeavy = HasHeavyAttackPress(keyboardInput);
+        bool gamepadHeavy = HasHeavyAttackPress(psInput);
+        if (keyboardHeavy != gamepadHeavy)
+        {
+            InputSource pressedSource = gamepadHeavy ? InputSource.Gamepad : InputSource.Keyboard;
+            if (CurrentSource != pressedSource)
+            {
+                CurrentSource = pressedSource;
+                lastSwitchTime = now;
+            }
+            return;
+        }
 
         // 冷却期间不切换，防止两个输入源反复横跳
         if (now - lastSwitchTime < switchCooldown) return;
@@ -219,6 +323,11 @@ public class InputManager : PlayerInputInterface
         }
     }
 
+    private static bool HasHeavyAttackPress(PlayerInputInterface source)
+    {
+        return source != null && source.isActiveAndEnabled && (source.RT || source.LeftHeavyAttackPressed) && !source.InventoryRequestsCapturedWhilePaused;
+    }
+
     // 判断键鼠输入组件本帧是否有实际输入
     bool CheckKeyboardActive()
     {
@@ -234,12 +343,12 @@ public class InputManager : PlayerInputInterface
             keyboardInput.run ||
             keyboardInput.jump ||
             keyboardInput.roll ||
-            keyboardInput.defense ||
+            keyboardInput.defense || keyboardInput.RightDefenseHeld ||
             keyboardInput.InteractRequest ||
             keyboardInput.LB ||
             keyboardInput.LT ||
             keyboardInput.RB ||
-            keyboardInput.RT ||
+            keyboardInput.RT || keyboardInput.HeavyAttackHeld ||
             keyboardInput.lockOn ||
             keyboardInput.lockOnLongPress ||
             Mathf.Abs(keyboardInput.lockOnSwitch) > 0.01f ||
@@ -258,12 +367,12 @@ public class InputManager : PlayerInputInterface
             psInput.run ||
             psInput.jump ||
             psInput.roll ||
-            psInput.defense ||
+            psInput.defense || psInput.RightDefenseHeld ||
             psInput.InteractRequest ||
             psInput.LB ||
             psInput.LT ||
             psInput.RB ||
-            psInput.RT ||
+            psInput.RT || psInput.HeavyAttackHeld ||
             psInput.lockOn ||
             psInput.lockOnLongPress ||
             Mathf.Abs(psInput.lockOnSwitch) > 0.01f ||
@@ -289,6 +398,8 @@ public class InputManager : PlayerInputInterface
     // 把当前生效输入源的数据复制到本管理器（对外暴露统一接口）
     void CopyActiveInput()
     {
+        LockedLightAttackPressed = LockedLeftLightAttackPressed = LockedHeavyAttackPressed = LockedLeftHeavyAttackPressed = false;
+        RightDefenseHeld = HeavyAttackHeld = LeftHeavyAttackPressed = LeftHeavyAttackHeld = false;
         // 根据当前输入源选择对应的输入组件
         PlayerInputInterface source = CurrentSource == InputSource.Gamepad ? psInput : keyboardInput;
 
@@ -314,10 +425,15 @@ public class InputManager : PlayerInputInterface
 
         // 复制动作按键
         HasMovementInput = source.HasMovementInput;
+        DodgeDirection = source.DodgeDirection;
         run = source.run;
         jump = source.jump;
         roll = source.roll;
         defense = source.defense;
+        RightDefenseHeld = source.RightDefenseHeld;
+        HeavyAttackHeld = source.HeavyAttackHeld;
+        LeftHeavyAttackPressed = source.LeftHeavyAttackPressed;
+        LeftHeavyAttackHeld = source.LeftHeavyAttackHeld;
         InteractRequest = source.InteractRequest;
 
         // 复制肩键/扳机键

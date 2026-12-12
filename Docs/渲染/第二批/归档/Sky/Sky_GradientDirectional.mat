@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Sky_GradientDirectional
+  m_Shader: {fileID: 4800000, guid: 3fc7e3a7e7c990e4f98e35af2ad5d887, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CloudTex:
+        m_Texture: {fileID: 2800000, guid: c6b788fc661f2e94fb97d4c292fa9713, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CloudAmount: 1
+    - _CloudContrast: 3
+    - _CloudSoftness: 0.01
+    - _CloudThreshold: 0
+    - _CloudUvScale: 1
+    - _DirectionPower: 2.2
+    - _DirectionStrength: 0.08
+    - _Exposure: 1
+    - _GradientExponent: 1.3
+    - _MidPivot: 0.32
+    - _SunGlowStrength: 0.1
+    - _VignetteStart: 0.55
+    - _VignetteStrength: 0.22
+    m_Colors:
+    - _BacksideColor: {r: 0.42, g: 0.5, b: 0.66, a: 1}
+    - _CloudColorBright: {r: 0.55, g: 0.6, b: 0.68, a: 1}
+    - _CloudColorDark: {r: 0.13, g: 0.16, b: 0.22, a: 1}
+    - _CloudTint: {r: 0.8, g: 0.9, b: 1.05, a: 1}
+    - _HorizonColor: {r: 0.3, g: 0.34, b: 0.39, a: 1}
+    - _MidColor: {r: 0.16, g: 0.21, b: 0.29, a: 1}
+    - _SunDirection: {r: 0.35, g: 0.45, b: 0.82, a: 0}
+    - _SunsideColor: {r: 0.9, g: 0.86, b: 0.8, a: 1}
+    - _ZenithColor: {r: 0.05, g: 0.08, b: 0.15, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -1,0 +1,66 @@
+13:24:10 open scene Assets/UnityDefaults/Scenes/SampleScene.unity dirty=False
+13:24:10 saved sword=(-14.00, 0.03, 0.00) golem=(-12.00, 0.03, 22.00) player=(-18.92, 0.00, 10.82)
+13:24:15 runtime autosave disabled before Start=True
+13:24:16 entered Play
+13:24:16 phase=1 spawn+1.4 player=(-14.63, 0.03, 1.38) enemy=(-14.05, 0.00, 0.10)
+13:24:16 phase=1 clip=Idle_ShoulderRecovery t=0.09
+13:24:16 phase=1 clip=Walk_Combat_Loop_F_0 t=0.23
+13:24:16 phase=1 clip=Idle_ShoulderRecovery t=0.34
+13:24:16 phase=1 clip=SingleAttack_ShoulderRecovery t=0.37
+13:24:16 phase=1 HP 1000 -> 980 clip=SingleAttack_ShoulderRecovery intent=等待状态机恢复
+13:24:16 set sword HP 1000 / 2000
+13:24:16 phase=2 clip=SingleAttack_ShoulderRecovery t=0.63
+13:24:18 phase=2 clip=Idle_ShoulderRecovery t=2.54
+13:24:18 phase=2 clip=Buff t=2.60
+13:24:22 phase=2 clip=Idle_ShoulderRecovery t=6.56
+13:24:22 phase=2 clip=Combo_Attack_01_All_ShoulderRecovery t=6.66
+13:24:23 Empowered sword/eye/armor/trail active; trail vertices=14
+13:24:23 phase=3 spawn+1.35 player=(-12.71, 0.03, 20.85) enemy=(-12.00, 0.00, 22.00)
+13:24:23 phase=3 clip=idle t=6.85
+13:24:23 phase=3 clip=atk_front01 t=7.00
+13:24:24 phase=3 HP 980 -> 945 clip=atk_front01 intent=正面挥拳
+13:24:24 Golem strike window observed=True
+13:24:24 PASS
+13:25:38 runtime autosave disabled before Start=True
+13:25:39 entered Play
+13:25:39 phase=1 spawn+1.4 player=(-14.63, 0.03, 1.38) enemy=(-14.05, 0.00, 0.10)
+13:25:39 phase=1 clip=Idle_ShoulderRecovery t=0.08
+13:25:39 phase=1 clip=Walk_Combat_Loop_F_0 t=0.11
+13:25:39 phase=1 clip=Idle_ShoulderRecovery t=0.21
+13:25:39 phase=1 clip=SingleAttack_ShoulderRecovery t=0.22
+13:25:39 phase=1 HP 1000 -> 980 clip=SingleAttack_ShoulderRecovery intent=等待状态机恢复
+13:25:39 set sword HP 1000 / 2000
+13:25:39 phase=2 clip=SingleAttack_ShoulderRecovery t=0.49
+13:25:41 phase=2 clip=Idle_ShoulderRecovery t=2.40
+13:25:41 phase=2 clip=Buff t=2.46
+13:25:45 phase=2 clip=Idle_ShoulderRecovery t=6.42
+13:25:45 phase=2 clip=Attack_Up_Floor_To_Air_AttackGrip t=6.60
+13:25:46 Empowered sword/eye/armor/trail active; trail vertices=14
+13:25:46 phase=3 spawn+1.35 player=(-12.71, 0.03, 20.85) enemy=(-12.00, 0.00, 22.00)
+13:25:46 phase=3 clip=idle t=6.72
+13:25:46 phase=3 clip=atk_front01 t=6.86
+13:25:47 phase=3 HP 980 -> 945 clip=atk_front01 intent=正面挥拳
+13:25:47 Golem strike window observed=True
+13:25:47 PASS
+13:26:49 runtime autosave disabled before Start=True
+13:26:49 entered Play
+13:26:49 phase=1 spawn+1.4 player=(-14.63, 0.03, 1.38) enemy=(-14.05, 0.00, 0.10)
+13:26:49 phase=1 clip=Idle_ShoulderRecovery t=0.09
+13:26:49 phase=1 clip=Walk_Combat_Loop_F_0 t=0.11
+13:26:49 phase=1 clip=Idle_ShoulderRecovery t=0.20
+13:26:49 phase=1 clip=SingleAttack_ShoulderRecovery t=0.23
+13:26:50 phase=1 HP 1000 -> 980 clip=SingleAttack_ShoulderRecovery intent=等待状态机恢复
+13:26:50 set sword HP 1000 / 2000
+13:26:50 phase=2 clip=SingleAttack_ShoulderRecovery t=0.49
+13:26:52 phase=2 clip=Idle_ShoulderRecovery t=2.40
+13:26:52 phase=2 clip=Buff t=2.46
+13:26:56 phase=2 clip=Idle_ShoulderRecovery t=6.42
+13:26:56 phase=2 clip=Combo_Attack_04_All_ShoulderRecovery t=6.60
+13:26:56 eye closeup red pixel change: core=2648 tail=3516
+13:26:56 Empowered sword/eye/armor/trail active; trail vertices=14
+13:26:56 phase=3 spawn+1.35 player=(-12.71, 0.03, 20.85) enemy=(-12.00, 0.00, 22.00)
+13:26:56 phase=3 clip=idle t=6.71
+13:26:56 phase=3 clip=atk_front01 t=6.86
+13:26:58 phase=3 HP 980 -> 945 clip=atk_front01 intent=正面挥拳
+13:26:58 Golem strike window observed=True
+13:26:58 PASS

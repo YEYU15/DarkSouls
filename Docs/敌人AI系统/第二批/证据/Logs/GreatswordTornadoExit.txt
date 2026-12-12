@@ -1,0 +1,132 @@
+编辑器静态采样：model=模型局部位置，hips/feet=相对模型的位置；不是刚体实测。
+Tornado_Attack_End 0.283: root=(-0.0093,0.6663,1.0608) model=(0.0000, 0.0037, 0.0000) hips=(0.1574, 0.6123, -0.0996) left=(-0.1550, 0.0872, 0.3352) right=(0.5227, 0.1443, -0.6746)
+Tornado_Attack_End 0.600: root=(0.0516,0.6253,1.0728) model=(0.0000, 0.0037, 0.0000) hips=(0.1451, 0.5187, -0.0548) left=(-0.2087, 0.0839, 0.4634) right=(0.5094, 0.0871, -0.5458)
+Tornado_Attack_End 1.000: root=(0.0044,0.7985,1.0579) model=(0.0000, 0.0037, 0.0000) hips=(0.2294, 0.7331, -0.0743) left=(-0.2136, 0.0858, 0.2954) right=(0.5683, 0.1075, -0.5145)
+Tornado_Attack_End 1.500: root=(0.0078,0.7376,1.0417) model=(0.0000, 0.0037, 0.0000) hips=(0.1889, 0.6844, -0.1234) left=(-0.2172, 0.0832, 0.3111) right=(0.5734, 0.0825, -0.4443)
+Tornado_Attack_End 1.715: root=(0.0087,0.7502,1.0337) model=(0.0000, 0.0037, 0.0000) hips=(0.1900, 0.6906, -0.1146) left=(-0.2181, 0.0832, 0.3194) right=(0.5725, 0.0825, -0.4360)
+Tornado_Attack_End 1.750: root=(0.0086,0.7498,1.0336) model=(0.0000, 0.0037, 0.0000) hips=(0.1903, 0.6900, -0.1147) left=(-0.2181, 0.0832, 0.3194) right=(0.5726, 0.0825, -0.4360)
+Tornado_Attack_End_ShoulderRecovery 0.283: root=(-0.0093,0.6663,1.0608) model=(0.0000, 0.0037, 0.0000) hips=(0.1574, 0.6123, -0.0996) left=(-0.1550, 0.0872, 0.3352) right=(0.5227, 0.1443, -0.6746)
+Tornado_Attack_End_ShoulderRecovery 0.600: root=(0.0516,0.6253,1.0728) model=(0.0000, 0.0037, 0.0000) hips=(0.1451, 0.5187, -0.0548) left=(-0.2087, 0.0839, 0.4634) right=(0.5094, 0.0871, -0.5458)
+Tornado_Attack_End_ShoulderRecovery 1.000: root=(0.0044,0.7985,1.0579) model=(0.0000, 0.0037, 0.0000) hips=(0.1252, 0.7345, -0.0569) left=(-0.3136, 0.0858, 0.3141) right=(0.4683, 0.1075, -0.4958)
+Tornado_Attack_End_ShoulderRecovery 1.500: root=(0.0078,0.7376,1.0417) model=(0.0000, 0.0037, 0.0000) hips=(-0.0745, 0.6824, -0.0725) left=(-0.4835, 0.0832, 0.3608) right=(0.3071, 0.0825, -0.3946)
+Tornado_Attack_End_ShoulderRecovery 1.715: root=(0.0087,0.7502,1.0337) model=(0.0000, 0.0037, 0.0000) hips=(-0.0801, 0.6904, -0.0640) left=(-0.4884, 0.0832, 0.3699) right=(0.3022, 0.0825, -0.3855)
+Tornado_Attack_End_ShoulderRecovery 1.750: root=(0.0086,0.7498,1.0336) model=(0.0000, 0.0037, 0.0000) hips=(-0.0800, 0.6900, -0.0642) left=(-0.4884, 0.0832, 0.3699) right=(0.3023, 0.0825, -0.3855)
+退出点至待机骨盆及双脚最大水平差 0.000335 模型单位；有效伤害末帧修正为零。
+Idle_ShoulderRecovery 0.000: root=(0.0086,0.7498,0.0822) model=(0.0000, 0.0037, 0.0000) hips=(-0.0800, 0.6900, -0.0643) left=(-0.4884, 0.0832, 0.3699) right=(0.3023, 0.0825, -0.3855)
+Idle_ShoulderRecovery 0.035: root=(0.0085,0.7499,0.0822) model=(0.0000, 0.0037, 0.0000) hips=(-0.0800, 0.6900, -0.0643) left=(-0.4883, 0.0832, 0.3698) right=(0.3024, 0.0825, -0.3856)
+blend=0.00 hips=(-0.08009, 0.69041, -0.06396) delta=(-0.30671, 0.00000, 1.16820)
+blend=0.10 hips=(-0.08007, 0.69030, -0.06404) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.20 hips=(-0.08005, 0.69021, -0.06410) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.30 hips=(-0.08003, 0.69014, -0.06416) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.40 hips=(-0.08002, 0.69009, -0.06420) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.50 hips=(-0.08001, 0.69005, -0.06423) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.60 hips=(-0.08000, 0.69003, -0.06425) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.70 hips=(-0.07999, 0.69002, -0.06426) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.80 hips=(-0.07998, 0.69002, -0.06427) delta=(-0.00001, 0.00000, 0.00000)
+blend=0.90 hips=(-0.07997, 0.69002, -0.06427) delta=(-0.00001, 0.00000, 0.00000)
+blend=1.00 hips=(-0.07996, 0.69003, -0.06427) delta=(-0.00002, 0.00000, 0.00000)
+Animator 退出片段：Tornado_Attack_End
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.08009, 0.69041, -0.06397) state=-1641890008 time=0.98 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.08007, 0.69030, -0.06404) state=-1641890008 time=0.982 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.08005, 0.69021, -0.06410) state=-1641890008 time=0.984 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.08003, 0.69014, -0.06416) state=-1641890008 time=0.9859999 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.08002, 0.69009, -0.06420) state=-1641890008 time=0.9879999 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.08001, 0.69005, -0.06423) state=-1641890008 time=0.9899999 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.08000, 0.69003, -0.06425) state=-1641890008 time=0.9919999 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07999, 0.69002, -0.06426) state=-1641890008 time=0.9939998 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07998, 0.69002, -0.06427) state=-1641890008 time=0.9959998 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07997, 0.69002, -0.06427) state=-1641890008 time=0.9979998 transitioning=True clips=Tornado_Attack_End_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000338 模型单位；重复权重旧算法 0.068877；不包含刚体物理与玩家命中。
+Animator 退出片段：Run_Attack_01
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.08000, 0.69045, -0.06429) state=-1641890008 time=0.98 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07999, 0.69034, -0.06433) state=-1641890008 time=0.9819091 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07998, 0.69024, -0.06436) state=-1641890008 time=0.9838182 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07997, 0.69016, -0.06438) state=-1641890008 time=0.9857273 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07996, 0.69011, -0.06439) state=-1641890008 time=0.9876363 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07996, 0.69006, -0.06439) state=-1641890008 time=0.9895454 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07996, 0.69004, -0.06438) state=-1641890008 time=0.9914545 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07996, 0.69002, -0.06436) state=-1641890008 time=0.9933636 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07996, 0.69002, -0.06433) state=-1641890008 time=0.9952726 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07996, 0.69002, -0.06430) state=-1641890008 time=0.9971817 transitioning=True clips=Run_Attack_01_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000113 模型单位；重复权重旧算法 0.029418；不包含刚体物理与玩家命中。
+Animator 退出片段：Combo_Attack_01_02
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.08000, 0.69057, -0.06429) state=-1641890008 time=0.98 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07999, 0.69044, -0.06434) state=-1641890008 time=0.98168 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07997, 0.69032, -0.06437) state=-1641890008 time=0.9833601 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07997, 0.69023, -0.06439) state=-1641890008 time=0.9850401 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07996, 0.69016, -0.06440) state=-1641890008 time=0.9867201 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07996, 0.69010, -0.06440) state=-1641890008 time=0.9884001 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07995, 0.69006, -0.06439) state=-1641890008 time=0.9900801 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07995, 0.69004, -0.06437) state=-1641890008 time=0.9917601 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07996, 0.69003, -0.06435) state=-1641890008 time=0.9934402 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07996, 0.69003, -0.06431) state=-1641890008 time=0.9951202 transitioning=True clips=Combo_Attack_01_02_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000125 模型单位；重复权重旧算法 0.043247；不包含刚体物理与玩家命中。
+Animator 退出片段：Attack_Air_to_Floor_01_End
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.07996, 0.69034, -0.06427) state=-1641890008 time=0.98 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07996, 0.69024, -0.06432) state=-1641890008 time=0.9822105 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07995, 0.69017, -0.06435) state=-1641890008 time=0.984421 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07994, 0.69011, -0.06436) state=-1641890008 time=0.9866315 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07994, 0.69006, -0.06437) state=-1641890008 time=0.988842 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07995, 0.69003, -0.06437) state=-1641890008 time=0.9910525 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07995, 0.69002, -0.06436) state=-1641890008 time=0.993263 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07995, 0.69001, -0.06434) state=-1641890008 time=0.9954735 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07995, 0.69001, -0.06432) state=-1641890008 time=0.997684 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07996, 0.69002, -0.06430) state=-1641890008 time=0.9998945 transitioning=True clips=Attack_Air_to_Floor_01_End_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000101 模型单位；重复权重旧算法 0.016566；不包含刚体物理与玩家命中。
+Animator 退出片段：Attack_Air_to_Floor_02_End
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.07996, 0.69045, -0.06427) state=-1641890008 time=0.98 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07995, 0.69034, -0.06432) state=-1641890008 time=0.9819091 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07995, 0.69024, -0.06435) state=-1641890008 time=0.9838182 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07994, 0.69016, -0.06438) state=-1641890008 time=0.9857273 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07994, 0.69011, -0.06439) state=-1641890008 time=0.9876363 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07994, 0.69006, -0.06439) state=-1641890008 time=0.9895454 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07994, 0.69004, -0.06438) state=-1641890008 time=0.9914545 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07995, 0.69002, -0.06436) state=-1641890008 time=0.9933636 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07995, 0.69002, -0.06433) state=-1641890008 time=0.9952726 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07995, 0.69002, -0.06430) state=-1641890008 time=0.9971817 transitioning=True clips=Attack_Air_to_Floor_02_End_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000113 模型单位；重复权重旧算法 0.017329；不包含刚体物理与玩家命中。
+Animator 退出片段：Attack_Air_to_Floor_03_End
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.07996, 0.69032, -0.06427) state=-1641890008 time=0.98 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07995, 0.69022, -0.06431) state=-1641890008 time=0.9823077 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07994, 0.69015, -0.06434) state=-1641890008 time=0.9846154 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07994, 0.69009, -0.06436) state=-1641890008 time=0.9869232 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07994, 0.69005, -0.06437) state=-1641890008 time=0.9892309 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07994, 0.69003, -0.06436) state=-1641890008 time=0.9915386 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07994, 0.69002, -0.06435) state=-1641890008 time=0.9938463 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07994, 0.69001, -0.06434) state=-1641890008 time=0.996154 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07995, 0.69001, -0.06432) state=-1641890008 time=0.9984617 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07995, 0.69002, -0.06430) state=-1641890008 time=1.000769 transitioning=True clips=Attack_Air_to_Floor_03_End_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000101 模型单位；重复权重旧算法 0.055442；不包含刚体物理与玩家命中。
+Animator 退出片段：Jump_Combat_End_0
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.07996, 0.69078, -0.06427) state=-1641890008 time=0.98 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.07991, 0.69047, -0.06431) state=-1641890008 time=0.986 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.07988, 0.69024, -0.06434) state=-1641890008 time=0.992 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.07986, 0.69005, -0.06436) state=-1641890008 time=0.998 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.07986, 0.68999, -0.06436) state=-1641890008 time=1.004 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.07988, 0.68999, -0.06435) state=-1641890008 time=1.01 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.07990, 0.69000, -0.06433) state=-1641890008 time=1.016 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.07992, 0.69000, -0.06432) state=-1641890008 time=1.022 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.07993, 0.69001, -0.06430) state=-1641890008 time=1.028 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.07994, 0.69002, -0.06429) state=-1641890008 time=1.034 transitioning=True clips=Jump_Combat_End_0_ShoulderRecovery
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07996, 0.69003, -0.06427) state=1432961145 time=0.0035 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07995, 0.69004, -0.06427) state=1432961145 time=0.00385 transitioning=False clips=Idle_ShoulderRecovery
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.07994, 0.69005, -0.06427) state=1432961145 time=0.004199999 transitioning=False clips=Idle_ShoulderRecovery
+真实 Animator 退出混合的最大水平偏移 0.000135 模型单位；重复权重旧算法 0.016235；不包含刚体物理与玩家命中。

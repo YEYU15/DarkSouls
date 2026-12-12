@@ -9,7 +9,7 @@ public enum InventoryInputRequest
     // None表示没有任何请求，不占用请求位。
     None = 0,
 
-    // 背包开合与只关闭分开记录，避免把Esc误当成打开背包。
+    // 背包直达保留给已有调用，Q 和 Backspace 在界面中逐层返回。
     OpenInventory = 1 << 0,
     CloseInventory = 1 << 1,
 
@@ -33,8 +33,34 @@ public enum InventoryInputRequest
     // 双手持和短按交互只记录操作意图，不表示装备已经切换或交互已经执行。
     ToggleTwoHand = 1 << 13,
     Interact = 1 << 14,
-    /// <summary>只取消背包内菜单或选择，不改变背包开合状态。</summary>
-    CancelInventoryAction = 1 << 15
+    /// <summary>手柄返回请求；先取消物品操作，再返回主菜单或游戏。</summary>
+    CancelInventoryAction = 1 << 15,
+    /// <summary>Options 切换主菜单，暂停时仍保留。</summary>
+    ToggleMainMenu = 1 << 16,
+    /// <summary>切换左槽武器的双手持握。</summary>
+    ToggleTwoHandLeft = 1 << 17,
+    /// <summary>Esc 发起的一级菜单开关。单独记录来源供底栏显示键鼠提示。</summary>
+    ToggleMainMenuFromKeyboard = 1 << 18,
+    /// <summary>手柄方块键在装备页卸下装备，在背包页切换中央详情。</summary>
+    UnequipSelectedEquipment = 1 << 19,
+    /// <summary>键盘 R 在装备页卸下装备，在背包页切换中央详情。</summary>
+    KeyboardUnequip = 1 << 20,
+    /// <summary>键盘 Z 请求切到左边的分类标签。</summary>
+    PreviousCategory = 1 << 21,
+    /// <summary>键盘 X 请求切到右边的分类标签。</summary>
+    NextCategory = 1 << 22,
+    /// <summary>键盘 C 请求向上翻一页。</summary>
+    PreviousInventoryPage = 1 << 23,
+    /// <summary>键盘 V 请求向下翻一页。</summary>
+    NextInventoryPage = 1 << 24,
+    /// <summary>分类、翻页或排序请求来自手柄，底栏据此显示手柄键位。</summary>
+    GamepadListNavigation = 1 << 25,
+    /// <summary>在背包页打开显示顺序菜单。</summary>
+    SortInventory = 1 << 26,
+    /// <summary>切换背包或装备页右栏的信息。</summary>
+    ToggleRightSummary = 1 << 27,
+    /// <summary>切换背包或装备页的简易显示。</summary>
+    ToggleCompactDisplay = 1 << 28
 }
 
 /// <summary>

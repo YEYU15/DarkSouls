@@ -1,0 +1,8 @@
+print('原素瓶测试成功')
+
+function getFlaskHint(count)
+    if count == 1 then
+        return '更新后：仅剩一瓶'
+    end
+    return '更新后持有 ' .. count .. ' 瓶'
+end

@@ -105,3 +105,28 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# === Project Backup Exclusions (Unused Packs & Local Snapshots) ===
+/.workbuddy/
+/ProfilerCaptures/
+/Docs/项目归档_20261111/
+/*.slnx
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+/Assets/Art/Models/Environment/
+/Assets/Art/Models/Environment.meta
+/Assets/Art/Models/Backups/
+/Assets/Art/Models/Backups.meta
+/Assets/Art/Environment/AcademyWard/
+/Assets/Art/Environment/AcademyWard.meta
+/Assets/Art/Materials/Environment/AcademyWard/
+/Assets/Art/Materials/Environment/AcademyWard.meta
+/Assets/Scenes/Levels/AcademyWard_Art_PerimeterCleared.unity
+/Assets/Scenes/Levels/AcademyWard_Art_PerimeterCleared.unity.meta
+/Assets/Scenes/Levels/ShortLevel_Art.unity
+/Assets/Scenes/Levels/ShortLevel_Art.unity.meta
+
+# Ignore unreferenced files inside ThirdParty & Nephilite Studios by default;
+# all referenced files and their .meta GUIDs are tracked explicitly in Git.
+/Assets/ThirdParty/*
+/Assets/Nephilite Studios/*

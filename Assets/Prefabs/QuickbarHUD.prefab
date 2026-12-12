@@ -76,6 +76,7 @@ MonoBehaviour:
   - {fileID: 102416}
   - {fileID: 102516}
   bindingFeedback: {fileID: 103203}
+  controlsHint: {fileID: 20261048003}
 --- !u!1 &101000
 GameObject:
   m_ObjectHideFlags: 0

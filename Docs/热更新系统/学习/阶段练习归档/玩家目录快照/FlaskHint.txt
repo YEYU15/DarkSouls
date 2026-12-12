@@ -1,0 +1,8 @@
+print('原素瓶测试成功')
+
+function getFlaskHint(count)
+    if count == 1 then
+        return '最后一瓶，谨慎使用'
+    end
+    return '这一格还有 ' .. count .. ' 瓶'
+end

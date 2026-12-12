@@ -1,0 +1,59 @@
+{
+  "open": {
+    "scene": "Assets/UnityDefaults/Scenes/SampleScene.unity",
+    "openResult": true,
+    "main": true,
+    "paused": 0,
+    "selected": "Entry0",
+    "summaryBound": true
+  },
+  "equipment": {
+    "inventory": true,
+    "main": false,
+    "paused": 0,
+    "selected": "Equipment_LeftHand",
+    "summary": "生命值\n2000 / 2000\n\n基础攻击\n10",
+    "grid": "(112.00, 130.00)",
+    "binding": true
+  },
+  "return": {
+    "returned": true,
+    "main": true,
+    "inventory": false,
+    "selected": "Entry0",
+    "paused": 0,
+    "frame": 13562
+  },
+  "pouch": {
+    "navigationToPouch": true,
+    "inventory": true,
+    "focusPouch6": true,
+    "paused": 0
+  },
+  "close": {
+    "closed": true,
+    "timeScale": 1,
+    "mainHidden": true,
+    "panelHidden": true
+  },
+  "direct": {
+    "directOpen": true,
+    "inventory": true,
+    "main": false,
+    "paused": 0
+  },
+  "directReturn": {
+    "directReturn": true,
+    "closed": true,
+    "timeScale": 1
+  },
+  "final": {
+    "scene": "Assets/UnityDefaults/Scenes/SampleScene.unity",
+    "dirty": false,
+    "mainMenu": true,
+    "summary": true,
+    "saveActive": true,
+    "saveUnchanged": true,
+    "backupUnchanged": true
+  }
+}

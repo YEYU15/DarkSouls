@@ -6,6 +6,16 @@ public abstract class PlayerInputInterface : UserInputInterface
 {
     /// <summary>当前设备是否有未经平滑的移动输入，供闪避选择翻滚或后跳。</summary>
     public bool HasMovementInput { get; protected set; }
+    /// <summary>短按闪避松手时的世界方向，直接取当前方向键或摇杆输入。</summary>
+    internal Vector3 DodgeDirection { get; set; }
+    /// <summary>本设备的重击键或组合键当前仍按住。一次按下请求继续由RT提供。</summary>
+    public bool HeavyAttackHeld { get; protected set; }
+    /// <summary>左手重击本帧刚按下；与持续的LT分开，避免按住后反复起手。</summary>
+    public bool LeftHeavyAttackPressed { get; protected set; }
+    /// <summary>左手重击键仍按住，供左手剑蓄力判断松手。</summary>
+    public bool LeftHeavyAttackHeld { get; protected set; }
+    /// <summary>右手轻击键仍按住；右手装备盾牌时用于持续举盾。</summary>
+    public bool RightDefenseHeld { get; protected set; }
     /// <summary>输入恢复后是否需要先松开旧闪避按压。</summary>
     private bool ignoreDodgeUntilRelease;
 
@@ -22,6 +32,9 @@ public abstract class PlayerInputInterface : UserInputInterface
         dodgeButton.Tick(dodgeHeld);
         if (Time.timeScale <= 0 || !inputEnabled) SuppressLocomotionUntilRelease();
         roll = !ignoreDodgeUntilRelease && dodgeButton.OnReleased && dodgeButton.IsDelaying;
+        DodgeDirection = roll && HasMovementInput
+            ? (targetDirectionForward * transform.forward + targetDirectionRight * transform.right).normalized
+            : Vector3.zero;
         run = !ignoreDodgeUntilRelease &&
             ((dodgeButton.IsPressing && !dodgeButton.IsDelaying) || (run && dodgeButton.IsExtending));
         // 本次释放只解除屏蔽，不作为新的闪避；下一轮按压才能重新触发动作。
@@ -60,7 +73,7 @@ public abstract class PlayerInputInterface : UserInputInterface
     /// <summary>左右方向SmoothDamp平滑计算使用的速度引用，由平滑函数更新。</summary>
     protected float velocityRight;
 
-    /// <summary>背包开合请求的单帧聚合信号。本帧是否有背包开合相关请求，包含 Tab、Options 和 Esc。</summary>
+    /// <summary>本帧是否有主菜单开合或界面返回请求。</summary>
     [Header("背包输入请求（输入源采集，输入代理通过快照传递）")]
     public bool InventoryToggleRequest;
     /// <summary>输入源采集切换左手已配置武器/盾牌的单帧请求；输入代理只通过快照传递，实际换装留装备系统处理。</summary>
@@ -91,12 +104,16 @@ public abstract class PlayerInputInterface : UserInputInterface
     /// Unity兼容旧字段名twoHand；该字段只请求切换，不保存当前持械状态。</summary>
     [FormerlySerializedAs("twoHand")]
     public bool ToggleTwoHandRequest;
+    /// <summary>本帧请求切换左槽武器的双手持握。</summary>
+    public bool ToggleTwoHandLeftRequest;
 
-    /// <summary>Tab/Options来源的背包请求，不包含Esc；虽命名为Open，当前仍表示打开或关闭背包的单帧请求。</summary>
+    /// <summary>Esc 或 Options 发起的主菜单开关请求，由输入快照交给角色控制器。</summary>
+    public bool MainMenuRequested { get; protected set; }
+    /// <summary>背包直达请求，供已有输入调用读取。当前键盘菜单入口使用 Esc。</summary>
     public bool InventoryOpenRequested { get; protected set; }
-    /// <summary>键盘Esc的返回请求；先取消背包内操作，没有操作时关闭背包。</summary>
+    /// <summary>键盘 Q 或 Backspace 请求，在界面中返回上一层。</summary>
     public bool InventoryCloseRequested { get; protected set; }
-    /// <summary>手柄Circle只取消背包内菜单或选择，不打开或关闭背包。</summary>
+    /// <summary>手柄Circle返回当前界面的上一层；根主菜单或直达背包返回游戏。</summary>
     public bool InventoryCancelRequested { get; protected set; }
     /// <summary>原始输入源记录本次采集时游戏是否暂停；输入代理不能在同帧恢复游戏后转发暂停期旧动作。</summary>
     public bool InventoryRequestsCapturedWhilePaused { get; protected set; }

@@ -1,0 +1,38 @@
+新素材选型展示区
+场景：Assets/Scenes/Tests/GreatswordB5.unity
+角色和武器保持原始比例；超过单格尺寸的模型会缩小，并在下表标明比例。展品无战斗脚本或碰撞。
+E01 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Cursed_Knight/Prefabs/SKM_K24_Full.prefab | 展示缩放 1.000
+E02 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Cursed_Knight/Prefabs/SKM_K24_NoCloth.prefab | 展示缩放 1.000
+E03 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark Angel/Prefabs/SKM_k25_Full.prefab | 展示缩放 1.000
+E04 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark Angel/Prefabs/SKM_k25_NoCloth.prefab | 展示缩放 1.000
+E05 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark_Deadly_Berserker/Prefabs/SKM_k23.prefab | 展示缩放 1.000
+E06 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark_Deadly_Berserker/Prefabs/SKM_k23_NoCloack.prefab | 展示缩放 1.000
+E07 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark_Paladin/Prefabs/SKM_K22_Full.prefab | 展示缩放 1.000
+E08 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark_Paladin/Prefabs/SKM_K22_NoCloack.prefab | 展示缩放 1.000
+E09 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Old_Knight/Prefabs/SKM_K21.prefab | 展示缩放 1.000
+E10 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Old_Knight/Prefabs/SKM_K21_NoCloack.prefab | 展示缩放 1.000
+E11 Golem_A | Assets/ThirdParty/KlaudiaNaumann/Monsters/Golems/Golem_2/Prefab/Golem_2.prefab | 展示缩放 1.000
+E12 Golem_B | Assets/ThirdParty/KlaudiaNaumann/Monsters/Golems/Golem_2/Prefab/Golem_2.prefab | 展示缩放 1.000
+W01 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Arrow_Var1.prefab | 展示缩放 1.000
+W02 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Arrow_Var2.prefab | 展示缩放 1.000
+W03 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Axe.prefab | 展示缩放 1.000
+W04 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Bow.prefab | 展示缩放 1.000
+W05 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Crossbow.prefab | 展示缩放 0.031
+W06 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Dagger.prefab | 展示缩放 1.000
+W07 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Mace.prefab | 展示缩放 1.000
+W08 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Scythe.prefab | 展示缩放 1.000
+W09 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Shield_1.prefab | 展示缩放 1.000
+W10 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Shield_2.prefab | 展示缩放 0.040
+W11 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Shield_3.prefab | 展示缩放 1.000
+W12 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Spear.prefab | 展示缩放 1.000
+W13 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Staff.prefab | 展示缩放 1.000
+W14 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Sword_1.prefab | 展示缩放 1.000
+W15 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Sword_2.prefab | 展示缩放 0.033
+W16 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_Sword_3.prefab | 展示缩放 1.000
+W17 | Assets/ThirdParty/HIVEMIND/DarkFantasyWeapons/Weapons/HDRP/Prefabs/SM_ThrowingAxe.prefab | 展示缩放 0.049
+W18 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Common/Prefabs/SM_IronKnight_Sword.prefab | 展示缩放 1.000
+W19 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Common/Prefabs/SM_MorningStar.prefab | 展示缩放 1.000
+W20 | Assets/ThirdParty/IronSpear Content/Cursed_Legion/Dark_Paladin/Prefabs/SKM_K22_Weapon_Mace.prefab | 展示缩放 1.000
+完成：角色 12 个，武器 20 个。
+原场景有未保存改动，展示区已加入当前场景；请自行保存，未覆盖场景文件。
+只供外观选型；动画兼容、握持点和武器伤害范围尚未调整。

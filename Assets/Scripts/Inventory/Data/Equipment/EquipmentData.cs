@@ -32,6 +32,9 @@ public class EquipmentData : ItemData
     /// </summary>
     public string weaponName = string.Empty;
 
+    /// <summary>玩家护甲使用的套装编号，配合装备槽选择对应部件；其他装备留空。</summary>
+    public string armorKit = string.Empty;
+
     /// <summary>
     /// 为新实例提供装备分类和每格1件的默认配置；加载资产时恢复其已保存的值。
     /// 这里只赋普通字段，不调用Unity API。
@@ -56,7 +59,7 @@ public class EquipmentData : ItemData
         }
 
         // 判断传入的槽位是不是左手或右手。
-        bool isHandSlot = slot == EquipSlotType.WeaponL || slot == EquipSlotType.WeaponR;
+        bool isHandSlot = slot.Side() != null;
 
         // 武器和盾牌走手持装备的校验分支。
         if (handEquipmentType == HandEquipmentType.Weapon || handEquipmentType == HandEquipmentType.Shield)

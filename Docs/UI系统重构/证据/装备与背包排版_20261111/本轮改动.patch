@@ -1,0 +1,339 @@
+diff --git a/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs b/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
+index 60f2fb77..2b67ec25 100644
+--- a/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
++++ b/Assets/Scripts/Inventory/UI/InventoryPanelUI.cs
+@@ -259,8 +259,6 @@ private void OnEnable()
+     /// <summary>Unity每帧调用；库存区域能容纳的列数改变时，面板更新方向导航，保留当前焦点，不重新生成库存格。</summary>
+     private void LateUpdate()
+     {
+-        if (_referenceShade != null && !Mathf.Approximately(_referenceShade.sizeDelta.x, _referenceViewport.rect.width))
+-            _referenceShade.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _referenceViewport.rect.width);
+         RefreshReferenceHeadings();
+         if (_inventory == null || ShowingEquipment || GetInventoryColumns() == _navigationColumns) return;
+         // 等Unity完成新的排列，再让导航和滚动使用新位置；打开背包暂停游戏时仍可执行。
+@@ -271,6 +269,13 @@ private void LateUpdate()
+         if (selectedIndex >= 0) ScrollToInventorySlot((RectTransform)selected.transform);
+     }
+ 
++    /// <summary>画布尺寸改变时立即更新背景宽度，三栏保持原来的设计宽度和居中位置。</summary>
++    private void OnRectTransformDimensionsChange()
++    {
++        if (_referenceShade != null && !Mathf.Approximately(_referenceShade.sizeDelta.x, _referenceViewport.rect.width))
++            _referenceShade.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _referenceViewport.rect.width);
++    }
++
+ 
+     /// <summary>RebuildNavigation和LateUpdate调用本方法，按Content宽度计算每行能放下多少完整格子，使用与Unity原生Flexible布局相同的公式。</summary>
+     private int GetInventoryColumns()
+@@ -515,11 +520,12 @@ private void InitializePageAppearance()
+         InventoryPageStyle.CenterReferenceColumns((RectTransform)transform);
+         _referenceViewport = (RectTransform)transform.parent;
+         AddRecentCategoryButton();
+-        InventoryPageStyle.ReferenceRect(pageHeading.transform, 101f, 31f, 330f, 44f);
++        InventoryPageStyle.ReferenceRect(pageHeading.transform, 101f, 34f, 330f, 41f);
+         InventoryPageStyle.ReferenceText(pageHeading, 26f);
+         transform.Find("HeaderRule")?.gameObject.SetActive(false);
+         InventoryPageStyle.ReferenceRect(inventoryHeading.transform, 101f, 92f, 386f, 33f);
+         InventoryPageStyle.ReferenceText(inventoryHeading, 19f);
++        inventoryHeading.color = InventoryPageStyle.MutedText;
+         InventoryPageStyle.ReferenceRect(backButton.transform, -170f, -65f, 104f, 34f);
+         var backRect = (RectTransform)backButton.transform;
+         backRect.anchorMin = backRect.anchorMax = Vector2.right;
+@@ -555,6 +561,12 @@ private void InitializePageAppearance()
+         tabs.enabled = true;
+         tabs.color = new Color(0.07f, 0.065f, 0.05f, 0.44f);
+         tabs.transform.SetAsFirstSibling();
++        foreach (float y in new[] { 0f, 66f })
++        {
++            Image rule = InventoryPageStyle.AddIcon(tabs.transform, "CategoryRule", InventoryPageStyle.MenuBand, 0f, y, 490f, 1.5f);
++            rule.preserveAspect = false;
++            rule.color = new Color32(194, 175, 131, 121);
++        }
+         _categoryPreviousHint = AddCategoryHint(tabs.transform, "PreviousCategoryHint", 4f);
+         _categoryNextHint = AddCategoryHint(tabs.transform, "NextCategoryHint", 457f);
+         var marker = InventoryPageStyle.AddIcon(tabs.transform, "ActiveCategoryRule", InventoryPageStyle.MenuBand, 40f, 65f, 42f, 2.6f);
+@@ -596,6 +608,7 @@ private void InitializePageAppearance()
+         _equipmentHeading = equipmentArea.transform.Find("EquipmentTitle")?.GetComponent<TMP_Text>();
+         InventoryPageStyle.ReferenceRect(_equipmentHeading?.transform, 40f, 2f, 465f, 33f);
+         InventoryPageStyle.ReferenceText(_equipmentHeading, 19f);
++        if (_equipmentHeading != null) _equipmentHeading.color = InventoryPageStyle.MutedText;
+         _selectedItemHeading = transform.Find("InventorySubtitle")?.GetComponent<TMP_Text>();
+         InventoryPageStyle.ReferenceText(_selectedItemHeading, 19f);
+         if (_selectedItemHeading != null)
+diff --git a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+index 5c25a244..2a2791b3 100644
+--- a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
++++ b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+@@ -149,23 +149,25 @@ internal static void LayoutDetails(TooltipUI details, TMP_Text summary, TMP_Text
+             ReferenceRect(details.transform, 620f, 92f, 550f, equipment ? 705f : 518f);
+             var panel = details.title.transform.parent;
+             float descriptionTop = equipment ? 583f : 209f;
+-            ReferenceRect(panel.Find("DetailsHeading"), 3f, descriptionTop, 290f, 25f);
++            ReferenceRect(panel.Find("DetailsHeading"), 24f, descriptionTop, 290f, 25f);
+             if (panel.Find("DetailsHeading")?.GetComponent<TMP_Text>() is TMP_Text heading)
+             {
+                 heading.text = "物品说明";
+                 ReferenceText(heading, 19f);
+                 heading.color = MutedText;
+             }
+-            ReferenceRect(panel.Find("DetailsRule"), 12f, descriptionTop - 4f, 286f, 1f);
++            if (panel.Find("DetailsRule")?.GetComponent<Image>() is Image descriptionRule)
++                PlaceDivider(descriptionRule, 11f, descriptionTop + 22f, equipment ? 96f : 165f);
+             ReferenceRect(details.title.transform, 0f, 0f, 385f, 37f);
+             ReferenceRect(details.metadata.transform, 24f, 37f, 366f, 165f);
+-            ReferenceRect(details.icon.transform, 412f, 45f, 111f, 134f);
++            ReferenceRect(details.icon.transform, 411f, 47f, 112f, 130f);
+             Place(details.label.rectTransform, 24f / 550f, 0.035f, 0.96f,
+                 1f - (descriptionTop + 27f) / (equipment ? 705f : 518f));
+             ReferenceText(details.title, 24f);
+             details.title.textWrappingMode = TextWrappingModes.NoWrap;
+             details.title.overflowMode = TextOverflowModes.Ellipsis;
+             ReferenceText(details.metadata, 19f);
++            details.metadata.overflowMode = TextOverflowModes.Ellipsis;
+             ReferenceText(details.label, 19f);
+             details.metadata.color = Text;
+         }
+@@ -178,12 +180,18 @@ internal static void LayoutDetails(TooltipUI details, TMP_Text summary, TMP_Text
+         ReferenceText(summary, 19f);
+         ReferenceRect(load?.transform, 21f, 433f, 300f, 85f);
+         ReferenceText(load, 19f);
+-        ReferenceRect(area.Find("LoadRule"), 18f, 424f, 303f, 1f);
++        if (area.Find("LoadRule")?.GetComponent<Image>() is Image loadRule)
++        {
++            ReferenceRect(loadRule.transform, 21f, 425f, 297f, 1f);
++            loadRule.sprite = MenuBand;
++            loadRule.color = new Color32(194, 175, 131, 106);
++            loadRule.raycastTarget = false;
++        }
+         var note = area.Find("AttackNote")?.GetComponent<TMP_Text>();
+         ReferenceRect(note?.transform, 21f, 391f, 302f, 29f);
+         ReferenceText(note, 16f);
+         if (note != null) note.color = MutedText;
+-        ReferenceRect(area.Find("TopRule"), 18f, 30f, 303f, 1f);
++        area.Find("TopRule")?.gameObject.SetActive(false);
+     }
+ 
+     /// <summary>用连续暗底和暖灰雾带透出场景，分隔线仅标识信息组。</summary>
+@@ -205,12 +213,24 @@ internal static void ApplyPanel(Image backdrop, Image equipment, Image list, Too
+             backdrop.sprite = _panel;
+             backdrop.type = Image.Type.Simple;
+             backdrop.color = Color.white;
++            Sprite ruins = Resources.Load<Sprite>("EquipmentBackdropRuins");
++            if (ruins != null)
++            {
++                Image artwork = AddIcon(backdrop.transform, "EquipmentBackdropRuins", ruins, 0f, 0f, 1600f, 900f);
++                artwork.preserveAspect = false;
++                artwork.color = new Color(1f, 1f, 1f, 0.96f);
++                artwork.rectTransform.pivot = new Vector2(0.5f, 0.5f);
++                var fit = artwork.gameObject.AddComponent<AspectRatioFitter>();
++                fit.aspectRatio = ruins.rect.width / ruins.rect.height;
++                fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
++            }
+             Image band = AddIcon(backdrop.transform.parent, "HeaderBand", HeaderBand, 0f, 17f, 620f, 60f);
+             band.preserveAspect = false;
+             band.transform.SetSiblingIndex(1);
+         }
+         ApplySection(equipment, 0f);
+-        ApplySection(list, 0.37f);
++        ApplySection(list, 0.26f);
++        if (list != null) list.sprite = MenuBand;
+         if (details != null)
+         {
+             var body = details.title.transform.parent;
+@@ -226,11 +246,11 @@ internal static void ApplyPanel(Image backdrop, Image equipment, Image list, Too
+                 float value = 0.11f + 0.25f * rim + grain * 0.017f;
+                 return new Color(value, value * 0.95f, value * 0.81f, Mathf.Clamp01(edge * 95f) * 0.86f);
+             });
+-            Image frame = AddIcon(body, "DetailIconFrame", _detailFrame, 400f, 34f, 135f, 156f);
++            Image frame = AddIcon(body, "DetailIconFrame", _detailFrame, 402f, 38f, 130f, 151f);
+             frame.preserveAspect = false;
+             frame.transform.SetSiblingIndex(details.icon.transform.GetSiblingIndex());
+             details.SetIconFrame(frame);
+-            AddDivider(body, 11f, 38f, 187f);
++            AddDivider(body, 11f, 30f, 164f);
+             if (backdrop != null)
+             {
+                 var page = backdrop.transform.parent;
+@@ -243,17 +263,28 @@ internal static void ApplyPanel(Image backdrop, Image equipment, Image list, Too
+         {
+             var body = summary.transform.parent;
+             ApplySection(body.GetComponent<Image>(), 0f);
+-            AddDivider(body, 7f, 32f, 683f);
++            AddDivider(body, 7f, 29f, 671f);
+             AddIcon(body, "CharacterEmblem", Emblem(8), 1f, 1f, 21f, 25f);
+             summary.color = Text;
+         }
+     }
+ 
+     /// <summary>在文字组左侧添加细线，线条不接收鼠标事件。</summary>
+-    private static void AddDivider(Transform parent, float x, float y, float height)
++    internal static void AddDivider(Transform parent, float x, float y, float height)
++    {
++        Image line = AddIcon(parent, "SectionDivider", _divider, x, y, 1f, height);
++        PlaceDivider(line, x, y, height);
++    }
++
++    /// <summary>将分隔线旋转为竖线并对齐所属文字组的顶部。</summary>
++    private static void PlaceDivider(Image line, float x, float y, float height)
+     {
+-        Image line = AddIcon(parent, "SectionDivider", _divider, x, y + height, height, 2f);
++        ReferenceRect(line.transform, x, y + height, height, 1.5f);
++        line.sprite = _divider;
++        line.type = Image.Type.Simple;
++        line.color = Color.white;
+         line.preserveAspect = false;
++        line.raycastTarget = false;
+         line.rectTransform.localEulerAngles = new Vector3(0f, 0f, 90f);
+     }
+ 
+diff --git a/Assets/Scripts/Inventory/UI/TooltipUI.cs b/Assets/Scripts/Inventory/UI/TooltipUI.cs
+index 80d36510..a0238672 100644
+--- a/Assets/Scripts/Inventory/UI/TooltipUI.cs
++++ b/Assets/Scripts/Inventory/UI/TooltipUI.cs
+@@ -44,15 +44,24 @@ public class TooltipUI : MonoBehaviour, IScrollHandler
+     private Vector2 _readingAreaSize;
+     /// <summary>参考布局中大图后面的细边和暗底。</summary>
+     private Image _iconFrame;
+-    /// <summary>装备页的攻击力单独排版，切换到其他物品时清空。</summary>
++    /// <summary>参考布局中数量和重量的右对齐数值栏。</summary>
++    private TMP_Text _metadataValues;
++    /// <summary>装备页单独显示攻击力组的标题和属性名。</summary>
+     private TMP_Text _heldAttack;
++    /// <summary>装备页的攻击力值与上方重量使用同一右边缘。</summary>
++    private TMP_Text _heldAttackValue;
+ 
+     /// <summary>格子获得界面焦点或刷新内容时调用；空格显示选择提示，已有信息保持在详情区供阅读。</summary>
+     public void Show(ItemData item, long count)
+     {
+         if (_shownItem != item) label.pageToDisplay = 1;
+         _shownItem = item;
+-        if (_heldAttack != null) _heldAttack.enabled = false;
++        if (_heldAttack != null)
++        {
++            _heldAttack.gameObject.SetActive(false);
++            _heldAttackValue.enabled = false;
++        }
++        if (_metadataValues != null) _metadataValues.text = string.Empty;
+         icon.sprite = item != null ? item.icon : null;
+         icon.enabled = !ReadingMode && icon.sprite != null;
+         if (_iconFrame != null) _iconFrame.enabled = icon.enabled;
+@@ -76,9 +85,21 @@ public void Show(ItemData item, long count)
+             ItemCategory.Material => "材料",
+             _ => "其他"
+         };
+-        metadata.text = UsesReferenceLayout ? $"{category}\n数量  {count}" : $"{category}    数量 {count}";
+-        if (item is EquipmentData equipment)
+-            metadata.text += $"\n装备重量  {equipment.weight:0.##}";
++        if (_metadataValues != null)
++        {
++            metadata.text = $"{category}\n\n数量";
++            _metadataValues.text = $"\n\n{count}";
++            if (item is EquipmentData equipment)
++            {
++                metadata.text += "\n装备重量";
++                _metadataValues.text += $"\n{equipment.weight:0.##}";
++            }
++        }
++        else
++        {
++            metadata.text = $"{category}    数量 {count}";
++            if (item is EquipmentData equipment) metadata.text += $"\n装备重量  {equipment.weight:0.##}";
++        }
+     }
+ 
+     /// <summary>装备详情显示目标槽中武器自己的攻击力。</summary>
+@@ -86,9 +107,12 @@ internal void ShowHeldAttack(float? attack)
+     {
+         if (_shownItem is not EquipmentData item || attack == null) return;
+         string category = item.handEquipmentType == HandEquipmentType.Shield ? "盾牌" : "武器";
+-        metadata.text = $"{category}\n\n装备重量    {item.weight:0.##}";
+-        _heldAttack.text = $"<color=#D9C69E>攻击力</color>\n装备攻击力             {attack:0.##}";
+-        _heldAttack.enabled = true;
++        metadata.text = $"{category}\n\n\n\n\n\n装备重量";
++        _metadataValues.text = $"\n\n\n\n\n\n{item.weight:0.##}";
++        _heldAttack.text = "<color=#D9C69E>攻击力</color>\n装备攻击力";
++        _heldAttackValue.text = $"\n{attack:0.##}";
++        _heldAttack.gameObject.SetActive(true);
++        _heldAttackValue.enabled = true;
+     }
+ 
+     /// <summary>给大图配置背景，选择空槽或展开说明时同步隐藏。</summary>
+@@ -96,13 +120,25 @@ internal void SetIconFrame(Image frame)
+     {
+         _iconFrame = frame;
+         frame.enabled = icon.enabled;
+-        _heldAttack = Instantiate(metadata, metadata.transform.parent, false);
+-        _heldAttack.name = "EquipmentAttack";
+-        _heldAttack.raycastTarget = false;
++        _metadataValues = AddDetailText("ItemValues", 168f, 37f, 87f, 165f, TextAlignmentOptions.TopRight);
++        _heldAttack = AddDetailText("EquipmentAttack", 24f, 209f, 230f, 65f, TextAlignmentOptions.TopLeft);
++        _heldAttackValue = AddDetailText("EquipmentAttackValue", 168f, 209f, 87f, 65f, TextAlignmentOptions.TopRight);
+         _heldAttack.richText = true;
+-        _heldAttack.enabled = false;
+-        InventoryPageStyle.ReferenceRect(_heldAttack.transform, 3f, 209f, 370f, 65f);
+-        InventoryPageStyle.ReferenceText(_heldAttack, 19f);
++        InventoryPageStyle.AddDivider(_heldAttack.transform, -13f, 23f, 35f);
++        _heldAttack.gameObject.SetActive(false);
++        _heldAttackValue.enabled = false;
++    }
++
++    /// <summary>沿用属性文字的样式添加独立文本，保持标题、标签和数值的对齐方式。</summary>
++    private TMP_Text AddDetailText(string name, float x, float y, float width, float height, TextAlignmentOptions alignment)
++    {
++        var text = Instantiate(metadata, metadata.transform.parent, false);
++        text.name = name;
++        text.text = string.Empty;
++        text.raycastTarget = false;
++        InventoryPageStyle.ReferenceRect(text.transform, x, y, width, height);
++        InventoryPageStyle.ReferenceText(text, 19f, alignment);
++        return text;
+     }
+ 
+     /// <summary>对比单件重量。手持装备另外对比自身攻击力，空位或缺数据使用横线。</summary>
+@@ -110,6 +146,7 @@ internal void ShowEquipmentComparison(EquipmentData current, EquipmentData candi
+     {
+         string currentName = current == null ? "未装备" : current.itemName;
+         float currentWeight = current == null ? 0 : current.weight;
++        if (_metadataValues != null) _metadataValues.text = string.Empty;
+         metadata.text = $"当前：{currentName}\n重量：{currentWeight:0.##} → {candidate.weight:0.##}";
+         if (candidate.handEquipmentType != HandEquipmentType.None)
+             metadata.text += $"\n装备攻击力：{currentAttack?.ToString("0.##") ?? "—"} → {candidateAttack?.ToString("0.##") ?? "—"}";
+@@ -157,7 +194,7 @@ internal void SetReadingMode(bool reading)
+             _normalRaycastTarget = label.raycastTarget;
+             if (UsesReferenceLayout)
+             {
+-                InventoryPageStyle.ReferenceRect(_detailsHeading?.transform, 12f, 72f, 480f, 25f);
++                InventoryPageStyle.ReferenceRect(_detailsHeading?.transform, 24f, 72f, 480f, 25f);
+                 label.rectTransform.anchorMax = new Vector2(_normalAnchorMax.x, 0.79f);
+             }
+             else
+@@ -172,7 +209,7 @@ internal void SetReadingMode(bool reading)
+         {
+             if (_detailsHeading != null) _detailsHeading.text = _normalHeading;
+             if (UsesReferenceLayout)
+-                InventoryPageStyle.ReferenceRect(_detailsHeading?.transform, 3f, 209f, 290f, 25f);
++                InventoryPageStyle.ReferenceRect(_detailsHeading?.transform, 24f, 209f, 290f, 25f);
+             _detailsRule?.SetActive(true);
+             label.rectTransform.anchorMax = _normalAnchorMax;
+             label.fontSize = _normalFontSize;
+@@ -184,6 +221,7 @@ internal void SetReadingMode(bool reading)
+         icon.enabled = !reading && icon.sprite != null;
+         if (_iconFrame != null) _iconFrame.enabled = icon.enabled;
+         metadata.enabled = !reading;
++        if (_metadataValues != null) _metadataValues.enabled = !reading;
+         label.pageToDisplay = 1;
+         if (reading) RefreshReadingPages();
+     }
+diff --git a/Assets/Scripts/Inventory/UI/InventorySlotUI.cs b/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
+index 87441cb3..7053149e 100644
+--- a/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
++++ b/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
+@@ -156,7 +156,7 @@ public void Clear()
+         {
+             iconImage.sprite = ReferenceEmptyIcon != null ? ReferenceEmptyIcon : emptyIcon;
+             iconImage.enabled = iconImage.sprite != null;
+-            iconImage.color = ReferenceEmptyIcon != null ? new Color32(121, 119, 101, 153) : emptyIconColor;
++            iconImage.color = ReferenceEmptyIcon != null ? new Color32(111, 106, 91, 127) : emptyIconColor;
+         }
+ 
+         if (itemNameText != null) itemNameText.text = emptyLabel;

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -47,10 +48,14 @@ public class SaveGameManager : MonoBehaviour
     private SaveData _reloadData;
     /// <summary>当前玩家背包；登记库存与绑定变化监听，并在场景更换或销毁协调组件时取消监听。</summary>
     private InventoryManager _inventory;
+    /// <summary>本次游玩的背包获得记录，休息或复活时交给新玩家背包，退出游戏时随本组件释放。</summary>
+    private readonly InventoryAcquisitionHistory _acquisitionHistory = new();
     /// <summary>物品操作已经请求保存；事件中只设为true，不立即采集或写文件，同一批多次通知共用一次保存。</summary>
     private bool _saveRequested;
     /// <summary>已经启动显示提示和等待下一帧的保存协程时为true，防止LateUpdate重复启动保存。</summary>
     private bool _saveInProgress;
+    /// <summary>当前正在后台线程执行的磁盘读写任务；退出游戏时先等待它落盘再做同步兜底保存，避免并发写同一文件。</summary>
+    private Task _activeSaveIoTask;
     /// <summary>下一次定期保存的实际时间；每次保存尝试后重新按positionSaveInterval计算，失败不每帧重试。</summary>
     private float _nextPositionSaveTime;
     /// <summary>成功后结束正在保存提示的实际时间；0表示没有定时隐藏，失败原因保持到下次保存尝试。</summary>
@@ -109,6 +114,7 @@ public class SaveGameManager : MonoBehaviour
         // 每次加载都重新取这个引用，避免后面的恢复方法操作已经销毁的旧玩家。
         _player = GameManager.Instance.weaponManager.actorManager;
         _inventory = _player.inventoryManager;
+        _inventory.AcquisitionHistory = _acquisitionHistory;
         // 此时还没有恢复退出位置，记录的是场景里配置的初始出生位置。
         _sceneSpawnPoint = new CheckpointSaveData
         {
@@ -118,6 +124,7 @@ public class SaveGameManager : MonoBehaviour
         };
         // 库存与绑定变化只请求稍后保存；这里登记回调，不会立即写文件。
         _inventory.OnInventoryChanged += RequestSave;
+        _inventory.OnActiveHandChanged += RequestSave;
         _inventory.OnQuickbarChanged += HandleBindingChanged;
         _inputEnabledBeforeMenu = _player.actorController.PI.inputEnabled;
         // 只关闭普通输入，保持角色控制器启用，让GameManager.Start能够登记初始装备。
@@ -274,7 +281,22 @@ public class SaveGameManager : MonoBehaviour
         Cursor.visible = _cursorVisibleBeforeMenu;
         // 只有新游戏启动或整套恢复完成并进入游戏后，自动保存才可以使用当前状态。
         _hasEnteredGame = true;
+        GrantKnightArmor();
         _nextPositionSaveTime = Time.unscaledTime + positionSaveInterval;
+    }
+
+    /// <summary>新游戏及未领过护甲的旧存档各发放一次；装备或丢弃后读档不会重新发放。</summary>
+    private void GrantKnightArmor()
+    {
+        if (CurrentData.receivedKnightArmor) return;
+        foreach (var item in catalog.items)
+        {
+            if (item is not EquipmentData armor || armor.armorKit is not ("K21" or "K22" or "K23" or "K24")) continue;
+            if (_inventory.GetItemCount(armor) == 0 && _inventory.GetEquipped(armor.compatibleSlots[0]) != armor &&
+                _inventory.AddItem(armor, 1) != 1) return;
+        }
+        CurrentData.receivedKnightArmor = true;
+        RequestSave();
     }
 
     /// <summary>库存变化、绑定变化、新游戏启动、拉杆完成或检查点休息时调用；只登记需要保存，等整个玩法操作返回后再统一采集，不在本方法中写文件。</summary>
@@ -295,6 +317,7 @@ public class SaveGameManager : MonoBehaviour
         // 记录复活点的世界朝向，将来死亡复活时让玩家朝这个方向。
         CurrentData.checkpoint.rotation = spawnPoint.rotation;
         _player.stateManager.HP = _player.stateManager.MaxHP;
+        _player.stateManager.RestoreFullStamina();
         // 先保留玩家实际站立位置和全部物品进度，再重载场景；休息不会把玩家传送到RespawnPoint。
         CaptureCurrentData();
         StartCoroutine(ReloadCurrentGame(false));
@@ -404,30 +427,97 @@ public class SaveGameManager : MonoBehaviour
             StartCoroutine(SaveAfterFrame());
     }
 
-    /// <summary>LateUpdate启动本协程；先设置正在保存的文字，等待一帧让画面有机会显示提示，再采集数据并同步写入文件。</summary>
+    /// <summary>LateUpdate启动本协程；先显示提示并在主线程完成快速采集与序列化，再将耗时的磁盘读写放到后台线程执行，避免自动存档卡顿主画面。</summary>
     private IEnumerator SaveAfterFrame()
     {
         _saveInProgress = true;
         _statusHideTime = 0;
         saveStatusText.color = Color.white;
         saveStatusText.text = "正在保存……";
-        // 设置text只是修改文字内容，屏幕还没有立即绘制；先等待一帧，让玩家有机会看到“正在保存……”，再写文件。
+        // 设置text只是修改文字内容，屏幕还没有立即绘制；先等待一帧，让玩家有机会看到“正在保存……”，再采集和写文件。
         // yield return null让本协程暂停到下一帧，再从下一行继续；timeScale为0时也会继续。
         yield return null;
         // 等待期间可能已经开始死亡复活或休息重载，此时不能采集旧场景的临时状态。
-        if (CanSave)
+        if (!CanSave)
         {
-            if (SaveNow(out string message))
-                // 文件已经写入成功，保留提示0.75秒让玩家看得到，然后由LateUpdate清除。
-                _statusHideTime = Time.unscaledTime + 0.75f;
-            else
-            {
-                saveStatusText.color = new Color(1f, 0.45f, 0.35f);
-                saveStatusText.text = message;
-                Debug.LogError(message, this);
-            }
+            saveStatusText.text = string.Empty;
+            _saveInProgress = false;
+            yield break;
         }
-        else saveStatusText.text = string.Empty;
+
+        // 在主线程快速采集当前数据并转为 JSON 字节数组（纯内存操作，耗时极短），清除本次保存请求并推进下次定期保存时间。
+        _saveRequested = false;
+        CaptureCurrentData();
+        _nextPositionSaveTime = Time.unscaledTime + positionSaveInterval;
+
+        if (!SaveFile.TryPrepareSavePayload(
+                CurrentData,
+                out byte[] payloadBytes,
+                out string directoryPath,
+                out string tempPath,
+                out string savePath,
+                out string backupPath,
+                out string message))
+        {
+            saveStatusText.color = new Color(1f, 0.45f, 0.35f);
+            saveStatusText.text = message;
+            Debug.LogError(message, this);
+            _saveInProgress = false;
+            yield break;
+        }
+
+        // 第 1 段后台磁盘 I/O：读取现有正式档文本，避免同步读盘阻塞游戏主线程。
+        Task<(bool hasSave, string existingJson)> readTask = Task.Run(() =>
+        {
+            SaveFile.ReadExistingTextForBackup(savePath, out bool hasSave, out string existingJson);
+            return (hasSave, existingJson);
+        });
+        _activeSaveIoTask = readTask;
+        while (!readTask.IsCompleted)
+            yield return null;
+
+        // 回到主线程用 JsonUtility 校验旧档是否可作为备份（主线程安全且纯内存操作）。
+        var readResult = readTask.Result;
+        if (!SaveFile.TryCheckBackupEligibilityOnMainThread(readResult.existingJson, out bool backupCurrent, out message))
+        {
+            saveStatusText.color = new Color(1f, 0.45f, 0.35f);
+            saveStatusText.text = message;
+            Debug.LogError(message, this);
+            _activeSaveIoTask = null;
+            _saveInProgress = false;
+            yield break;
+        }
+
+        // 第 2 段后台磁盘 I/O：写临时文件、强制刷盘并原子替换正式档与备份，彻底避免 14ms 级主线程掉帧。
+        Task<(bool ok, string msg)> writeTask = Task.Run(() =>
+        {
+            bool ok = SaveFile.TryWritePreparedBytesOnWorker(
+                payloadBytes,
+                directoryPath,
+                tempPath,
+                savePath,
+                backupPath,
+                readResult.hasSave,
+                backupCurrent,
+                out string writeMessage);
+            return (ok, writeMessage);
+        });
+        _activeSaveIoTask = writeTask;
+        while (!writeTask.IsCompleted)
+            yield return null;
+
+        _activeSaveIoTask = null;
+        var writeResult = writeTask.Result;
+        if (writeResult.ok)
+            // 文件已经写入成功，保留提示0.75秒让玩家看得到，然后由LateUpdate清除。
+            _statusHideTime = Time.unscaledTime + 0.75f;
+        else
+        {
+            saveStatusText.color = new Color(1f, 0.45f, 0.35f);
+            saveStatusText.text = writeResult.msg;
+            Debug.LogError(writeResult.msg, this);
+        }
+
         _saveInProgress = false;
     }
 
@@ -453,9 +543,14 @@ public class SaveGameManager : MonoBehaviour
         _inventory.DropSave.Capture(CurrentData);
     }
 
-    /// <summary>正常退出或停止Play时同步保存；休息、死亡等待或恢复途中保存已经准备好的进度，普通游戏中才采集当前场景。</summary>
+    /// <summary>正常退出或停止Play时同步保存；先等待正在进行的后台写盘完成，再按原规则同步兜底写入。</summary>
     private void OnApplicationQuit()
     {
+        if (_activeSaveIoTask != null && !_activeSaveIoTask.IsCompleted)
+        {
+            try { _activeSaveIoTask.Wait(3000); }
+            catch { /* 后台任务若发生异常已在协程中记录，退出流程继续执行下方同步兜底保存。 */ }
+        }
         if (_reloadData != null)
         {
             // 不再读取旧尸体或半恢复的场景；死亡时这份记录已经指向满血复活位置。
@@ -475,6 +570,7 @@ public class SaveGameManager : MonoBehaviour
     {
         if (_inventory == null) return;
         _inventory.OnInventoryChanged -= RequestSave;
+        _inventory.OnActiveHandChanged -= RequestSave;
         _inventory.OnQuickbarChanged -= HandleBindingChanged;
     }
 

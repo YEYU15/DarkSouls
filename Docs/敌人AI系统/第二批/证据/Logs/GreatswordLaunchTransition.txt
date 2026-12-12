@@ -1,0 +1,52 @@
+编辑器骨骼采样，不包含刚体高度；用于检查挑斩末帧到空中等待的姿势差。
+Attack_Up_Floor_To_Air: bakeY=False keepY=False feet=True
+t=0.000 hips=0.68992 left=0.08312 right=0.08238
+t=0.250 hips=0.88465 left=0.08237 right=0.34900
+t=0.500 hips=0.69252 left=0.01605 right=0.34093
+t=0.750 hips=0.59547 left=0.01024 right=0.33481
+t=0.980 hips=0.52337 left=0.00413 right=0.24066
+Attack_Up_Floor_To_Air_AttackGrip: bakeY=False keepY=False feet=True
+t=0.000 hips=0.68992 left=0.08312 right=0.08238
+t=0.250 hips=0.88465 left=0.08237 right=0.34900
+t=0.500 hips=0.69252 left=0.01605 right=0.34093
+t=0.750 hips=0.59547 left=0.01024 right=0.33481
+t=0.980 hips=0.52337 left=0.00413 right=0.24066
+Jump_Combat_Loop_0_AttackGrip: bakeY=True keepY=True feet=False
+t=0.000 hips=1.01489 left=0.49637 right=0.73130
+t=0.083 hips=1.02199 left=0.50232 right=0.72023
+t=0.167 hips=1.02884 left=0.49473 right=0.71563
+t=0.250 hips=1.02155 left=0.48877 right=0.72671
+t=0.327 hips=1.01497 left=0.49570 right=0.73159
+Jump_Combat_End_0_ShoulderRecovery: bakeY=True keepY=True feet=False
+t=0.000 hips=1.01489 left=0.49637 right=0.73130
+t=0.146 hips=0.88138 left=0.09447 right=0.22252
+t=0.292 hips=0.45830 left=0.07402 right=0.09146
+t=0.438 hips=0.69553 left=0.07798 right=0.08449
+t=0.572 hips=0.69078 left=0.08313 right=0.08246
+临时挑斩：bakeY=True feet=False
+t=0.000 hips=0.68999 left=0.08319 right=0.08245
+t=0.250 hips=0.89216 left=0.08988 right=0.35652
+t=0.500 hips=3.27787 left=2.60140 right=2.92628
+t=0.750 hips=4.33848 left=3.75325 right=4.07782
+t=0.980 hips=4.55978 left=4.04054 right=4.27707
+临时挑斩：bakeY=False feet=False
+t=0.000 hips=-0.08132 left=-0.68812 right=-0.68885
+t=0.250 hips=-0.09387 left=-0.89615 right=-0.62952
+t=0.500 hips=-0.08118 left=-0.75765 right=-0.43276
+t=0.750 hips=-0.09200 left=-0.67723 right=-0.35266
+t=0.980 hips=-0.07521 left=-0.59445 right=-0.35792
+Animator 退出片段：Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=0 currentClipWeight=1.0000 correction=1.0000 hips=(-0.01550, 1.01489, -0.10949) state=-1641890008 time=0.98 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=1 currentClipWeight=0.9000 correction=0.9000 hips=(-0.01865, 1.01438, -0.10324) state=-1641890008 time=0.992 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=2 currentClipWeight=0.8000 correction=0.8000 hips=(-0.01907, 1.01442, -0.09694) state=-1641890008 time=1.004 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=3 currentClipWeight=0.7000 correction=0.7000 hips=(-0.01827, 1.01486, -0.09074) state=-1641890008 time=1.016 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=4 currentClipWeight=0.6000 correction=0.6000 hips=(-0.01741, 1.01559, -0.08474) state=-1641890008 time=1.028 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=5 currentClipWeight=0.5000 correction=0.5000 hips=(-0.01649, 1.01663, -0.07894) state=-1641890008 time=1.04 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=6 currentClipWeight=0.4000 correction=0.4000 hips=(-0.01551, 1.01800, -0.07336) state=-1641890008 time=1.052 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=7 currentClipWeight=0.3000 correction=0.3000 hips=(-0.01447, 1.01970, -0.06798) state=-1641890008 time=1.064 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=8 currentClipWeight=0.2000 correction=0.2000 hips=(-0.01337, 1.02168, -0.06278) state=-1641890008 time=1.076 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=9 currentClipWeight=0.1000 correction=0.1000 hips=(-0.01224, 1.02388, -0.05769) state=-1641890008 time=1.088 transitioning=True clips=Attack_Up_Floor_To_Air_AttackGrip
+Animator frame=10 currentClipWeight=1.0000 correction=0.0000 hips=(-0.01108, 1.02624, -0.05267) state=1432961145 time=0.3599999 transitioning=False clips=Jump_Combat_Loop_0_AttackGrip
+Animator frame=11 currentClipWeight=1.0000 correction=0.0000 hips=(-0.01091, 1.02733, -0.05328) state=1432961145 time=0.3959998 transitioning=False clips=Jump_Combat_Loop_0_AttackGrip
+Animator frame=12 currentClipWeight=1.0000 correction=0.0000 hips=(-0.01080, 1.02817, -0.05371) state=1432961145 time=0.4319998 transitioning=False clips=Jump_Combat_Loop_0_AttackGrip
+真实 Animator 挑斩接等待的竖直变动：修复前 0.504803，修复后 0.013283 模型单位；不包含刚体物理。

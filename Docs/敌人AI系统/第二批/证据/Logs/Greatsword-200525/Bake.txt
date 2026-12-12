@@ -1,0 +1,4 @@
+前置片段握剑检查：事件关闭，仅编辑器动画求值，不代表实战命中验证。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Start_AttackGrip.anim [0.000–0.350s]：刀尖/剑面每步最大 1.26°/0.70°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_Loop_AttackGrip.anim [0.000–0.325s]：刀尖/剑面每步最大 6.37°/0.26°，保留原事件、片长和武器变换外曲线。
+Assets/Art/Animator/Enemies/Greatsword/RecoveryPreview/Attack_Air_to_Floor_02_End.anim [0.000–0.550s]：刀尖/剑面每步最大 1.74°/1.75°，保留原事件、片长和武器变换外曲线。

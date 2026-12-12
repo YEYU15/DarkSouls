@@ -19,6 +19,8 @@ public sealed class InventoryStorage
 
     /// <summary>库存保存所有背包格子；readonly限制列表引用不能重新赋值，但仍允许添加、删除格子和修改格子内容。</summary>
     private readonly List<InventorySlot> _slots = new List<InventorySlot>();
+    /// <summary>本次游玩的获得记录。场景重载后由存档协调组件交回同一份记录。</summary>
+    internal InventoryAcquisitionHistory AcquisitionHistory { get; set; } = new();
     /// <summary>
     /// 库存一次添加、扣除、锁定、移动或装备转移尚未结束时为true，包含执行变化监听方法的期间。
     /// 例如添加材料A后正在通知监听方法，监听方法又要求添加材料B：库存拒绝第二次修改，第一次结束后才恢复为false。
@@ -50,13 +52,7 @@ public sealed class InventoryStorage
             throw new ArgumentOutOfRangeException(nameof(index));
         }
 
-        InventorySlot slot = _slots[index];
-        return new InventorySlot
-        {
-            item = slot.item,
-            count = slot.count,
-            locked = slot.locked
-        };
+        return _slots[index].CreateSnapshot();
     }
 
     /// <summary>
@@ -162,6 +158,7 @@ public sealed class InventoryStorage
             // 库存将新格插入普通区前面。
             _slots.InsertRange(insertIndex, newSlots);
 
+            AcquisitionHistory.Record(item.itemId);
             // 统一通知订阅者，避免它们看到一半完成的入库。
             NotifyChanges();
 

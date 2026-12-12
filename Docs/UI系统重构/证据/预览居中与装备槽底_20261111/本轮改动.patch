@@ -1,0 +1,198 @@
+diff --git a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+index 2a2791b3..f5fe2acb 100644
+--- a/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
++++ b/Assets/Scripts/Inventory/UI/InventoryPageStyle.cs
+@@ -15,6 +15,10 @@ internal static class InventoryPageStyle
+     private static Sprite _panel;
+     /// <summary>共享的格底材质。</summary>
+     private static Sprite _slot;
++    /// <summary>装备和主快捷栏编辑格使用的新版织纹与金属压边。</summary>
++    private static Sprite _equipmentSlotSurface;
++    /// <summary>装备和主快捷栏编辑格使用的新版空槽浮雕图集。</summary>
++    private static Sprite[] _equipmentReliefs;
+     /// <summary>共用图集中的九种空槽浮雕，运行时切成独立的图标。</summary>
+     private static Sprite[] _emptyReliefs;
+     /// <summary>一级菜单、背包分类和信息标题共用的九个原创徽记。</summary>
+@@ -39,6 +43,10 @@ internal static class InventoryPageStyle
+     /// <summary>返回装备、随身包及战斗格子共用的磨损底纹。</summary>
+     internal static Sprite SlotSurface => _slot != null ? _slot : _slot = LoadSlotSurface();
+ 
++    /// <summary>优先加载新版装备格底纹，资源缺失时使用原底纹。</summary>
++    private static Sprite EquipmentSlotSurface => _equipmentSlotSurface != null ? _equipmentSlotSurface
++        : _equipmentSlotSurface = Resources.Load<Sprite>("EquipmentSlotSurfaceV2") ?? SlotSurface;
++
+     /// <summary>返回一级菜单和物品操作菜单的渐隐行底。</summary>
+     internal static Sprite MenuBand => _menuBand != null ? _menuBand : _menuBand = CreateSprite(96, "Inventory Menu Band", (u, v, grain) =>
+     {
+@@ -160,7 +168,6 @@ internal static void LayoutDetails(TooltipUI details, TMP_Text summary, TMP_Text
+                 PlaceDivider(descriptionRule, 11f, descriptionTop + 22f, equipment ? 96f : 165f);
+             ReferenceRect(details.title.transform, 0f, 0f, 385f, 37f);
+             ReferenceRect(details.metadata.transform, 24f, 37f, 366f, 165f);
+-            ReferenceRect(details.icon.transform, 411f, 47f, 112f, 130f);
+             Place(details.label.rectTransform, 24f / 550f, 0.035f, 0.96f,
+                 1f - (descriptionTop + 27f) / (equipment ? 705f : 518f));
+             ReferenceText(details.title, 24f);
+@@ -298,14 +305,14 @@ private static void ApplySection(Image image, float opacity)
+         if (border != null) border.enabled = false;
+     }
+ 
+-    /// <summary>为库存和装备格设置相同的材质、自然图标比例与选中框。</summary>
+-    internal static void ApplySlot(InventorySlotUI view, Selectable selectable)
++    /// <summary>为库存和装备格设置各自的材质，沿用同一套图标比例和选中反馈。</summary>
++    private static void ApplySlot(InventorySlotUI view, Selectable selectable, Sprite slotSurface)
+     {
+         if (view.TryGetComponent<Image>(out var surface))
+         {
+-            surface.sprite = SlotSurface;
++            surface.sprite = slotSurface;
+             surface.type = Image.Type.Simple;
+-            surface.color = _slot != null ? Color.white : new Color32(44, 43, 37, 255);
++            surface.color = slotSurface != null ? Color.white : new Color32(44, 43, 37, 255);
+         }
+         if (view.iconImage != null) view.iconImage.preserveAspect = true;
+         if (view.itemNameText != null) view.itemNameText.color = Text;
+@@ -361,14 +368,14 @@ private static Sprite LoadSlotSurface()
+     internal static void LayoutEquipmentSlot(EquipmentSlotUI view, Vector2Int position)
+     {
+         ReferenceRect(view.transform, 40f + position.x * 100f, 68f + position.y * 105f, 94f, 98f);
+-        ApplySlot(view, view.GetComponent<Button>());
++        ApplySlot(view, view.GetComponent<Button>(), EquipmentSlotSurface);
+         int relief = view.slotId.Side() switch
+         {
+             "R" => 0,
+             "L" => 1,
+             _ => 2 + (int)view.slotId - (int)EquipSlotType.Head
+         };
+-        view.ReferenceEmptyIcon = EmptyRelief(relief);
++        SetEquipmentRelief(view, relief);
+         if (view.iconImage != null) Place(view.iconImage.rectTransform, 0.11f, 0.09f, 0.89f, 0.91f);
+ 
+         var marker = view.transform.Find("PositionLabel")?.GetComponent<TMP_Text>();
+@@ -386,9 +393,12 @@ internal static void LayoutEquipmentSlot(EquipmentSlotUI view, Vector2Int positi
+     /// <summary>物品格保留数量及角标，完整物品名显示在格子上方和中央详情。</summary>
+     internal static void LayoutInventorySlot(InventorySlotUI view, Selectable selectable)
+     {
+-        ApplySlot(view, selectable);
+-        if (view is QuickbarSlotUI quickbar)
+-            view.ReferenceEmptyIcon = EmptyRelief(quickbar.barType == QuickUseBarType.Main ? 7 : 8);
++        bool mainQuickbar = view is QuickbarSlotUI { barType: QuickUseBarType.Main };
++        ApplySlot(view, selectable, mainQuickbar ? EquipmentSlotSurface : SlotSurface);
++        if (mainQuickbar)
++            SetEquipmentRelief(view, 7);
++        else if (view is QuickbarSlotUI)
++            view.ReferenceEmptyIcon = EmptyRelief(8);
+         else if (view.TryGetComponent<Image>(out var surface))
+             surface.color = new Color(0.77f, 0.74f, 0.68f, 0.73f);
+         if (view.itemNameText != null) view.itemNameText.gameObject.SetActive(false);
+@@ -397,6 +407,14 @@ internal static void LayoutInventorySlot(InventorySlotUI view, Selectable select
+         if (view.countText != null) Place(view.countText.rectTransform, 0.51f, 0.045f, 0.94f, 0.28f);
+     }
+ 
++    /// <summary>选择相应部位的新版浮雕，保留可辨识的空位轮廓和透明度。</summary>
++    private static void SetEquipmentRelief(InventorySlotUI view, int index)
++    {
++        _equipmentReliefs ??= SliceAtlas("EquipmentSlotReliefsV2", "Equipment etched relief");
++        view.ReferenceEmptyIcon = _equipmentReliefs?[index] ?? EmptyRelief(index);
++        if (_equipmentReliefs != null) view.ReferenceEmptyIconColor = new Color(1f, 1f, 1f, 0.31f);
++    }
++
+     /// <summary>按从左到右、从上到下的顺序读取空槽浮雕图集。</summary>
+     internal static Sprite EmptyRelief(int index)
+     {
+diff --git a/Assets/Scripts/Inventory/UI/InventorySlotUI.cs b/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
+index 7053149e..3237072b 100644
+--- a/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
++++ b/Assets/Scripts/Inventory/UI/InventorySlotUI.cs
+@@ -27,6 +27,8 @@ public class InventorySlotUI : MonoBehaviour, IPointerMoveHandler, ISelectHandle
+     public Sprite emptyIcon;
+     /// <summary>装备与快捷道具格使用的浮雕轮廓，保留原有空位图供其他界面使用。</summary>
+     internal Sprite ReferenceEmptyIcon { get; set; }
++    /// <summary>用于保留空槽浮雕的层次，并与真实装备图标区分。</summary>
++    internal Color ReferenceEmptyIconColor { get; set; } = new Color32(111, 106, 91, 127);
+     /// <summary>空位置图标的颜色和透明度；装备轮廓可以略微提亮，快捷空位仍与真实物品区分。</summary>
+     public Color emptyIconColor = new Color(0.5f, 0.47f, 0.42f, 0.35f);
+     /// <summary>没有物品时显示的说明，例如未装备或未绑定；默认留空，保留普通战斗HUD的原有显示。</summary>
+@@ -156,7 +158,7 @@ public void Clear()
+         {
+             iconImage.sprite = ReferenceEmptyIcon != null ? ReferenceEmptyIcon : emptyIcon;
+             iconImage.enabled = iconImage.sprite != null;
+-            iconImage.color = ReferenceEmptyIcon != null ? new Color32(111, 106, 91, 127) : emptyIconColor;
++            iconImage.color = ReferenceEmptyIcon != null ? ReferenceEmptyIconColor : emptyIconColor;
+         }
+ 
+         if (itemNameText != null) itemNameText.text = emptyLabel;
+diff --git a/Assets/Scripts/Inventory/UI/TooltipUI.cs b/Assets/Scripts/Inventory/UI/TooltipUI.cs
+index a0238672..2b918309 100644
+--- a/Assets/Scripts/Inventory/UI/TooltipUI.cs
++++ b/Assets/Scripts/Inventory/UI/TooltipUI.cs
+@@ -44,6 +44,8 @@ public class TooltipUI : MonoBehaviour, IScrollHandler
+     private Vector2 _readingAreaSize;
+     /// <summary>参考布局中大图后面的细边和暗底。</summary>
+     private Image _iconFrame;
++    /// <summary>切换预览图标时复用，用于读取 Sprite 从可见轮廓生成的顶点。</summary>
++    private readonly System.Collections.Generic.List<Vector2> _iconOutline = new();
+     /// <summary>参考布局中数量和重量的右对齐数值栏。</summary>
+     private TMP_Text _metadataValues;
+     /// <summary>装备页单独显示攻击力组的标题和属性名。</summary>
+@@ -62,7 +64,12 @@ public void Show(ItemData item, long count)
+             _heldAttackValue.enabled = false;
+         }
+         if (_metadataValues != null) _metadataValues.text = string.Empty;
+-        icon.sprite = item != null ? item.icon : null;
++        Sprite nextIcon = item != null ? item.icon : null;
++        if (icon.sprite != nextIcon)
++        {
++            icon.sprite = nextIcon;
++            if (_iconFrame != null) CenterIcon();
++        }
+         icon.enabled = !ReadingMode && icon.sprite != null;
+         if (_iconFrame != null) _iconFrame.enabled = icon.enabled;
+         title.text = item != null ? item.itemName : "选择物品";
+@@ -120,6 +127,12 @@ internal void SetIconFrame(Image frame)
+     {
+         _iconFrame = frame;
+         frame.enabled = icon.enabled;
++        RectTransform preview = icon.rectTransform;
++        preview.SetParent(frame.transform, false);
++        preview.anchorMin = preview.anchorMax = preview.pivot = new Vector2(0.5f, 0.5f);
++        preview.sizeDelta = new Vector2(112f, 130f);
++        icon.raycastTarget = false;
++        CenterIcon();
+         _metadataValues = AddDetailText("ItemValues", 168f, 37f, 87f, 165f, TextAlignmentOptions.TopRight);
+         _heldAttack = AddDetailText("EquipmentAttack", 24f, 209f, 230f, 65f, TextAlignmentOptions.TopLeft);
+         _heldAttackValue = AddDetailText("EquipmentAttackValue", 168f, 209f, 87f, 65f, TextAlignmentOptions.TopRight);
+@@ -129,6 +142,34 @@ internal void SetIconFrame(Image frame)
+         _heldAttackValue.enabled = false;
+     }
+ 
++    /// <summary>让图标的可见轮廓居中。图标没有轮廓数据时，使用整张图的中心。</summary>
++    private void CenterIcon()
++    {
++        RectTransform preview = icon.rectTransform;
++        preview.anchoredPosition = Vector2.zero;
++        Sprite sprite = icon.sprite;
++        if (sprite == null) return;
++
++        Vector2 min = Vector2.positiveInfinity;
++        Vector2 max = Vector2.negativeInfinity;
++        int shapeCount = sprite.GetPhysicsShapeCount();
++        for (int shape = 0; shape < shapeCount; shape++)
++        {
++            sprite.GetPhysicsShape(shape, _iconOutline);
++            foreach (Vector2 point in _iconOutline)
++            {
++                min = Vector2.Min(min, point);
++                max = Vector2.Max(max, point);
++            }
++        }
++        if (min.x > max.x) return;
++
++        Vector2 spriteSize = sprite.rect.size;
++        float scale = Mathf.Min(preview.sizeDelta.x / spriteSize.x, preview.sizeDelta.y / spriteSize.y);
++        Vector2 visibleCenter = (min + max) * (0.5f * sprite.pixelsPerUnit) + sprite.pivot;
++        preview.anchoredPosition = (spriteSize * 0.5f - visibleCenter) * scale;
++    }
++
+     /// <summary>沿用属性文字的样式添加独立文本，保持标题、标签和数值的对齐方式。</summary>
+     private TMP_Text AddDetailText(string name, float x, float y, float width, float height, TextAlignmentOptions alignment)
+     {

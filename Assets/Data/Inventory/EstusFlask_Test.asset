@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: EstusFlask_Test
   m_EditorClassIdentifier: Assembly-CSharp::EstusFlaskData
   itemId: estus_flask_test
-  itemName: "\u539F\u7D20\u74F6\uFF08\u6D4B\u8BD5\uFF09"
-  description: "S1b-1\u5B66\u4E60\u6D4B\u8BD5\u8D44\u4EA7\u3002\u6CBB\u7597\u91CF5\u4EC5\u4E3A\u9A8C\u8BC1\u503C\uFF0C\u4E0D\u4EE3\u8868\u6B63\u5F0F\u73A9\u6CD5\u914D\u7F6E\u3002"
+  itemName: "原素瓶"
+  description: "盛有温暖篝火余烬的暗绿玻璃小瓶。\n饮下后可恢复生命值，在篝火处休息即可重新注满。\n\n自古便伴随不死人踏上旅途的器物，\n瓶中摇曳的微光始终未曾熄灭。"
   icon: {fileID: 21300002, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
   itemType: 0
   maxStack: 99

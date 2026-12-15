@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K23_Head
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k23_head
-  itemName: K23 头盔
-  description: K23 骑士套装的头盔，可与其他骑士护甲混搭。
-  icon: {fileID: 21300005, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黑棘骑士头盔"
+  description: "灰布破兜帽下掩映着尖喙铁面的异形头盔。\n五根参差的黑铁长刺自颅顶破布穿出，形如残酷王冠。\n\n据说穿戴此盔者早已舍弃了骑士的怜悯，\n只为在厮杀中令踏入视野的猎物胆寒。"
+  icon: {fileID: 21300008, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

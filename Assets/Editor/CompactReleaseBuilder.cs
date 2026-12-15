@@ -11,7 +11,10 @@ using Debug = UnityEngine.Debug;
 /// <summary>一键构建剔除废弃测试场景、开启无损高压缩率LZ4HC与网格顶点通道裁剪的精简正式发布包。</summary>
 public static class CompactReleaseBuilder
 {
-    /// <summary>正式游戏唯一使用的完整主关卡路径；排除旧测试场景Cemetery_Nave（约564MB）与SampleScene（约10MB）。</summary>
+    /// <summary>独立开始标题场景路径，作为正式发布包的第0号启动入口场景。</summary>
+    private const string TitleReleaseScenePath = "Assets/Scenes/TitleScreen.unity";
+
+    /// <summary>正式游戏使用的完整主关卡路径；排除旧测试场景Cemetery_Nave（约564MB）与SampleScene（约10MB）。</summary>
     private const string MainReleaseScenePath = "Assets/Scenes/Levels/Cemetery_Of_Ash.unity";
 
     /// <summary>精简正式包相对于工程根目录的可执行文件输出路径。</summary>
@@ -27,7 +30,9 @@ public static class CompactReleaseBuilder
     private static readonly string[] UncompressedTextureCheckFolders =
     {
         "Assets/Art/Textures/Inventory",
-        "Assets/Art/Textures/Effects"
+        "Assets/Art/Textures/Effects",
+        "Assets/Art/Textures/UI",
+        "Assets/Art/Textures/Environment/Bonfire"
     };
 
     /// <summary>执行包体瘦身配置并构建Windows 64位精简正式包到Builds/Release_Compact/DarkSouls.exe。</summary>
@@ -70,10 +75,13 @@ public static class CompactReleaseBuilder
             Directory.CreateDirectory(outputDir);
         }
 
-        // 5. 仅打包唯一正式关卡Cemetery_Of_Ash，关闭Development调试开销并开启LZ4HC高压缩率块压缩。
+        // 5. 打包独立开始界面TitleScreen与正式主关卡Cemetery_Of_Ash，关闭Development调试开销并开启LZ4HC高压缩率块压缩。
+        string[] releaseScenes = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), TitleReleaseScenePath))
+            ? new[] { TitleReleaseScenePath, MainReleaseScenePath }
+            : new[] { MainReleaseScenePath };
         BuildPlayerOptions buildOptions = new BuildPlayerOptions
         {
-            scenes = new[] { MainReleaseScenePath },
+            scenes = releaseScenes,
             locationPathName = fullExePath,
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.CompressWithLz4HC

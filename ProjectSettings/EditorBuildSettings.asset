@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/TitleScreen.unity
+    guid: c0f2f95d68a9b814e83f7a9c16a34d0f
+  - enabled: 1
     path: Assets/Scenes/Levels/Cemetery_Of_Ash.unity
     guid: f27842ea551071545bab8885427105af
   - enabled: 1

@@ -15,9 +15,8 @@ internal static class HotUpdateChecker
     /// <summary>本机演示服务公开的最新清单地址。</summary>
     private const string ManifestUrl = "http://127.0.0.1:18765/manifest.json";
 
-    /// <summary>进入首个场景前先加载本地可用内容，然后异步检查服务器。</summary>
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static async void CheckOnStartup()
+    /// <summary>热更新课程演示入口；正式运行默认关闭自动启动钩子，使原素瓶保持物品原始图标与说明。</summary>
+    internal static async void CheckOnStartup()
     {
         // 只在 Windows 平台执行；其它平台直接跳过
         if (Application.platform != RuntimePlatform.WindowsEditor && Application.platform != RuntimePlatform.WindowsPlayer) return;

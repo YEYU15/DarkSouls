@@ -34,6 +34,20 @@ public class SaveData
     public List<string> activatedLeverIds = new List<string>();
     /// <summary>仍留在地面的玩家丢弃物品；退出后保留场景、数量和位置，拾回后从记录中移除。</summary>
     public List<DroppedItemSaveData> droppedItems = new List<DroppedItemSaveData>();
+    /// <summary>本存档累计处于非暂停游玩状态的总秒数，供多存档读取界面显示游玩时长；旧存档无此字段时从0开始累加。</summary>
+    public float playTimeSeconds;
+    /// <summary>最近一次保存时玩家角色的最大生命值，供标题读取界面展示生命值上限；旧存档为0时按当前生命值兜底显示。</summary>
+    public float maxHp;
+    /// <summary>最近一次保存时玩家角色的基础攻击力，供标题读取界面右侧摘要展示。</summary>
+    public float baseAttack = 10f;
+    /// <summary>最近一次保存时玩家角色的装备负重上限，供标题读取界面计算负重百分比与档位。</summary>
+    public float equipLoadMax = 30f;
+    /// <summary>最近一次成功保存的本地时间文本（格式yyyy-MM-dd HH:mm）；旧存档为空时回退读取磁盘文件修改时间。</summary>
+    public string lastSavedTimeText = string.Empty;
+    /// <summary>玩家最近一次点燃、休息或传送抵达的篝火固定编号，供多存档读取界面显示最近篝火名称。</summary>
+    public string lastBonfireId = string.Empty;
+    /// <summary>本存档已经点燃的篝火固定编号列表，读档时据此恢复篝火燃烧状态并筛选可传送目标。</summary>
+    public List<string> litBonfireIds = new List<string>();
 }
 
 /// <summary>继续游戏需要恢复的玩家状态；动画、攻击过程和速度不写入存档。</summary>

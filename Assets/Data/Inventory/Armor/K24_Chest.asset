@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K24_Chest
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k24_chest
-  itemName: K24 胸甲
-  description: K24 骑士套装的胸甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300006, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "流亡者铠甲"
+  description: "残破灰麻披风裹住的旧式横片铁胸甲。\n腹前仅靠一条磨损的棕色皮带勉强束紧。\n\n铁甲上斑驳的锈迹与撕裂的衣摆，\n记录着流亡者一路颠沛求生的岁月。"
+  icon: {fileID: 21300013, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

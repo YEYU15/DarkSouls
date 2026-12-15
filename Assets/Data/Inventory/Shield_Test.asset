@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Shield_Test
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: shield_test
-  itemName: "\u76FE\u724C\uFF08\u6D4B\u8BD5\uFF09"
+  itemName: "鸢形盾"
   description: "木板与铁箍上留着旧日战斗的痕迹。\n举起它，挡住迎面而来的攻击。"
   icon: {fileID: 21300001, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
   itemType: 1

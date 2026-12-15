@@ -25,22 +25,6 @@ public class TooltipUI : MonoBehaviour, IScrollHandler
     /// <summary>上次传给详情的格内数量，更新途中玩家保持选中时用于刷新说明。</summary>
     private long _shownCount;
 
-    /// <summary>面板打开时订阅内容切换，并补上面板隐藏期间发生的更新。</summary>
-    private void OnEnable()
-    {
-        FlaskDetailContent.Changed += RefreshFlask;
-        RefreshFlask();
-    }
-
-    /// <summary>面板关闭后取消订阅，防止内容系统继续持有已销毁的界面。</summary>
-    private void OnDisable() => FlaskDetailContent.Changed -= RefreshFlask;
-
-    /// <summary>只刷新当前已选中的原素瓶，沿用格子的数量、焦点和阅读位置。</summary>
-    private void RefreshFlask()
-    {
-        if (_shownItem != null && _shownItem.itemId == "estus_flask_test") Show(_shownItem, _shownCount);
-    }
-
     /// <summary>简易布局使用的物品名称，沿用完整详情的字体和颜色。</summary>
     private TMP_Text _compactTitle;
     /// <summary>固定详情原来的区域标题，阅读时借用它显示当前页码。</summary>
@@ -86,7 +70,6 @@ public class TooltipUI : MonoBehaviour, IScrollHandler
         if (_metadataValues != null) _metadataValues.text = string.Empty;
         Sprite nextIcon = item != null ? item.icon : null;
         string description = item != null ? item.description : "指向物品，或使用方向键选择，\n在这里查看说明。";
-        FlaskDetailContent.Apply(item, count, ref nextIcon, ref description);
         if (icon.sprite != nextIcon)
         {
             icon.sprite = nextIcon;

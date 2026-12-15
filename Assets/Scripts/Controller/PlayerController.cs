@@ -215,15 +215,26 @@ public class PlayerController : ActorController
         InventoryManager inventory = actorManager == null ? null : actorManager.inventoryManager;
         if (inputManager == null || inventory == null) return false;
 
-        // 背包刚开关过：角色控制器丢弃本帧重复请求，不再执行普通动作。
-        if (inventory.LastVisibilityChangeFrame == Time.frameCount)
+        // 背包或篝火菜单刚开关过：角色控制器丢弃本帧重复请求，不再执行普通动作。
+        if (inventory.LastVisibilityChangeFrame == Time.frameCount ||
+            (BonfireMenuUI.Instance != null && BonfireMenuUI.Instance.LastToggleFrame == Time.frameCount))
         {
             inputManager.DiscardInventorySnapshot();
             return true;
         }
 
+        bool bonfireMenuOpen = BonfireMenuUI.Instance != null && BonfireMenuUI.Instance.IsOpen;
         if (inputManager.TryConsumeInventorySnapshot(out InventoryInputSnapshot snapshot))
         {
+            if (bonfireMenuOpen)
+            {
+                if (snapshot.HasRequest(InventoryInputRequest.ToggleMainMenu | InventoryInputRequest.ToggleMainMenuFromKeyboard))
+                    BonfireMenuUI.Instance.CloseMenu();
+                else if (snapshot.HasRequest(InventoryInputRequest.CloseInventory | InventoryInputRequest.CancelInventoryAction))
+                    BonfireMenuUI.Instance.HandleBackRequest();
+                return true;
+            }
+
             // Esc 和 Options 共用一级菜单开关。Q、Backspace 和圆圈负责返回。
             if (snapshot.HasRequest(InventoryInputRequest.ToggleMainMenu | InventoryInputRequest.ToggleMainMenuFromKeyboard))
                 inventory.ToggleMainMenu();
@@ -305,8 +316,8 @@ public class PlayerController : ActorController
             // 用户已取消道具动作缓冲；当前动作受限时直接结束这次使用请求，不在动作结束后补用。
         }
 
-        // 背包已打开或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
-        return inventory.IsOpen || inventory.LastVisibilityChangeFrame == Time.frameCount;
+        // 背包或篝火菜单已打开、或本帧刚关闭：角色控制器停止后面的攻击、交互、移动和转向处理。
+        return bonfireMenuOpen || inventory.IsOpen || inventory.LastVisibilityChangeFrame == Time.frameCount;
     }
 
     /// <summary>游戏输入和调试按钮共用的背包开合入口；打开受状态限制，已打开时允许关闭。</summary>

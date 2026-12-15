@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K24_Legs
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k24_legs
-  itemName: K24 腿甲
-  description: K24 骑士套装的腿甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300008, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "流亡者腿甲"
+  description: "残破灰麻腰裙下裹着紧实绑腿与棱角铁靴的腿甲。\n腰侧仍残留着半掩在麻布下的旧锁甲与铁刺。\n\n轻便耐磨的绑腿适合在荒芜墓园间长途跋涉，\n陪伴无归之人走向旅途尽头。"
+  icon: {fileID: 21300015, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

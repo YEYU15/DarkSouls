@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K21_Legs
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k21_legs
-  itemName: K21 腿甲
-  description: K21 骑士套装的腿甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300008, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "荆冠骑士腿甲"
+  description: "细密锁子甲与棱纹银钢护胫结合的骑士腿甲。\n膝甲两侧带有古朴的翼状护片。\n\n踏过无数灰烬与碎石的铁靴，\n至今仍保持着巡礼骑士端正的步履。"
+  icon: {fileID: 21300003, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

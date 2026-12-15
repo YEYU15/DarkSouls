@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K23_Gloves
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k23_gloves
-  itemName: K23 手套
-  description: K23 骑士套装的手套，可与其他骑士护甲混搭。
-  icon: {fileID: 21300007, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黑棘骑士臂甲"
+  description: "由尖锐黑铁鳞片层叠铆接而成的倒刺臂甲。\n五指末端锻造成细长如针的铁爪。\n\n它不单用于握持兵刃，\n本身便是足以撕裂血肉的凶器。"
+  icon: {fileID: 21300010, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

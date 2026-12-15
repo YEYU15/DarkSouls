@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K21_Gloves
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k21_gloves
-  itemName: K21 手套
-  description: K21 骑士套装的手套，可与其他骑士护甲混搭。
-  icon: {fileID: 21300007, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "荆冠骑士臂甲"
+  description: "镌满藤蔓浮雕的修长白银板甲臂铠。\n腕口铸有十字星徽，指节延伸出锋利的钢爪。\n\n即便握剑的双手早已麻木，\n紧扣剑柄的铁指也未曾松开分毫。"
+  icon: {fileID: 21300002, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

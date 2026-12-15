@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K22_Gloves
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k22_gloves
-  itemName: K22 手套
-  description: K22 骑士套装的手套，可与其他骑士护甲混搭。
-  icon: {fileID: 21300007, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黯钢圣骑臂甲"
+  description: "镶有古铜雕花腕箍的乌黑板甲臂铠。\n肘部护片如刃般高耸，指节活动严丝合缝。\n\n腕间的铜箍是受封圣骑的旧证，\n历经岁月摩挲仍泛着微暗的金属光泽。"
+  icon: {fileID: 21300006, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

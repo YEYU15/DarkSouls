@@ -82,8 +82,9 @@ public class ActorManager : MonoBehaviour
     public void DoAction()
     {
         if (!actorController.CanProcessActions() || !actorController.IsInGroundState() || directorManager.IsPlaying()) return;
-        // 背包打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆、检查点休息或处决。
+        // 背包、主菜单或篝火菜单打开或本帧刚开关：角色管理器不执行拾取、开箱、拉杆、篝火休息或处决。
         if (inventoryManager != null && (inventoryManager.IsOpen || inventoryManager.LastVisibilityChangeFrame == Time.frameCount)) return;
+        if (BonfireMenuUI.Instance != null && (BonfireMenuUI.Instance.IsOpen || BonfireMenuUI.Instance.LastToggleFrame == Time.frameCount)) return;
 
         // 所有DoAction调用共用上面的地面许可，过渡到攻击或受击时也不能开始交互。
         if (interactionManager == null) return;
@@ -137,8 +138,20 @@ public class ActorManager : MonoBehaviour
         }
         else if (evt.EventName == "Checkpoint")
         {
-            // 玩家按E或△选中检查点后，把固定复活位置交给存档协调组件；检查点保持可交互，之后仍可再次休息。
-            SaveGameManager.Instance.RestAtCheckpoint(evt.checkpointSpawnPoint);
+            // 带有bonfireId的实体篝火：首次交互先点燃篝火并写入存档，随后打开篝火休息与传送菜单；普通无编号检查点保持直接休息。
+            if (!string.IsNullOrEmpty(evt.bonfireId))
+            {
+                if (SaveGameManager.Instance != null && !SaveGameManager.Instance.IsBonfireLit(evt.bonfireId))
+                    SaveGameManager.Instance.LightBonfire(evt);
+                if (BonfireMenuUI.Instance != null)
+                    BonfireMenuUI.Instance.OpenForBonfire(evt);
+                else if (SaveGameManager.Instance != null)
+                    SaveGameManager.Instance.RestAtBonfire(evt.bonfireId, evt.checkpointSpawnPoint);
+            }
+            else if (SaveGameManager.Instance != null)
+            {
+                SaveGameManager.Instance.RestAtCheckpoint(evt.checkpointSpawnPoint);
+            }
         }
         else if (evt.EventName == "Pickup")
         {

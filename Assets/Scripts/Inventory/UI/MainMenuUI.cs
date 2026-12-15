@@ -5,31 +5,42 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-/// <summary>主菜单显示已有功能入口和随身包摘要；确认后进入原背包，暂停由InventoryManager统一管理。</summary>
+/// <summary>局内暂停一级主菜单：左侧提供装备、背包、脱离卡死、返回标题画面与返回游戏五项入口，右上显示六格随身包摘要。</summary>
 public class MainMenuUI : MonoBehaviour
 {
-    /// <summary>左侧装备、背包和返回游戏按钮。</summary>
+    /// <summary>左侧装备、背包、脱离卡死、返回标题画面和返回游戏五个按钮。</summary>
     public Button[] menuButtons;
-    /// <summary>右侧六个随身包入口，确认后选中背包里的对应编辑位置。</summary>
+
+    /// <summary>右侧六个随身包入口，确认后进入背包里的对应编辑位置。</summary>
     public Button[] pouchButtons;
-    /// <summary>随身包真实物品图标；空绑定时隐藏。</summary>
+
+    /// <summary>随身包真实物品图标；空绑定时显示空槽浮雕。</summary>
     public Image[] pouchIcons;
-    /// <summary>每格的名称和库存数量。</summary>
+
+    /// <summary>每格随身包的当前库存数量文本。</summary>
     public TMP_Text[] pouchLabels;
-    /// <summary>底部显示当前入口的说明和最近使用设备的按键。</summary>
+
+    /// <summary>右下角显示当前聚焦入口说明与最近使用设备按键提示的文本。</summary>
     public TMP_Text helpText;
-    /// <summary>当前玩家的库存与界面管理器，由打开入口传入。</summary>
+
+    /// <summary>当前玩家的库存与暂停会话管理器，由打开入口传入。</summary>
     private InventoryManager _inventory;
-    /// <summary>进入背包前的主菜单选择，返回时恢复。</summary>
+
+    /// <summary>进入二级页面前记录的主菜单按钮焦点，返回一级菜单时恢复。</summary>
     private GameObject _lastSelected;
 
-    /// <summary>为现有按钮登记一次确认回调；按钮方向导航使用预制体中的显式关系。</summary>
+    /// <summary>补齐旧预制体缺失的脱离卡死与返回标题按钮，布置视觉样式并登记按钮确认回调。</summary>
     private void Awake()
     {
+        EnsureFiveMenuButtons();
         ApplyAppearance();
+
         menuButtons[0].onClick.AddListener(OpenEquipment);
         menuButtons[1].onClick.AddListener(OpenInventory);
-        menuButtons[2].onClick.AddListener(CloseMenu);
+        menuButtons[2].onClick.AddListener(ExecuteUnstuck);
+        menuButtons[3].onClick.AddListener(ReturnToTitleScreen);
+        menuButtons[4].onClick.AddListener(CloseMenu);
+
         for (int i = 0; i < pouchButtons.Length; i++)
         {
             int index = i;
@@ -37,7 +48,44 @@ public class MainMenuUI : MonoBehaviour
         }
     }
 
-    /// <summary>用原有按钮布置左侧入口和右上六格随身包，中央保留游戏画面。</summary>
+    /// <summary>兼容仅序列化了三项按钮的现有场景实例或预制体，在运行时自动补齐“脱离卡死”与“返回标题画面”两项按钮并重建方向键导航。</summary>
+    private void EnsureFiveMenuButtons()
+    {
+        if (menuButtons == null || menuButtons.Length == 5 || menuButtons.Length < 3)
+            return;
+
+        Button equipBtn = menuButtons[0];
+        Button invBtn = menuButtons[1];
+        Button returnGameBtn = menuButtons[2];
+        Transform parent = equipBtn.transform.parent;
+
+        Button unstuckBtn = CloneMenuEntryButton(invBtn, parent, "Entry_Unstuck", "脱离卡死");
+        Button returnTitleBtn = CloneMenuEntryButton(invBtn, parent, "Entry_ReturnTitle", "返回标题画面");
+        returnGameBtn.transform.SetAsLastSibling();
+
+        menuButtons = new[] { equipBtn, invBtn, unstuckBtn, returnTitleBtn, returnGameBtn };
+    }
+
+    /// <summary>从现有主菜单按钮复制出干净的新条目按钮并清空旧持久化监听。</summary>
+    private static Button CloneMenuEntryButton(Button template, Transform parent, string objectName, string titleText)
+    {
+        GameObject cloneObj = Instantiate(template.gameObject, parent, false);
+        cloneObj.name = objectName;
+        // 清理可能随模板复制过来的重复子图标，随后由ApplyAppearance统一布置。
+        Transform oldFrame = cloneObj.transform.Find("EmblemFrame");
+        if (oldFrame != null) DestroyImmediate(oldFrame.gameObject);
+        Transform oldEmblem = cloneObj.transform.Find("Emblem");
+        if (oldEmblem != null) DestroyImmediate(oldEmblem.gameObject);
+
+        TMP_Text title = cloneObj.transform.Find("Title")?.GetComponent<TMP_Text>();
+        if (title != null) title.text = titleText;
+
+        Button btn = cloneObj.GetComponent<Button>();
+        btn.onClick = new Button.ButtonClickedEvent();
+        return btn;
+    }
+
+    /// <summary>按1600×900参考坐标布置左侧五项入口与右上六格随身包，中央保留游戏实机画面，并建立完整的双向键盘手柄导航。</summary>
     private void ApplyAppearance()
     {
         InventoryPageStyle.StyleMainMenuShade(transform.Find("Shade").GetComponent<Image>());
@@ -50,30 +98,41 @@ public class MainMenuUI : MonoBehaviour
             image.color = Color.clear;
             image.raycastTarget = false;
         }
-        entries.Find("Heading").gameObject.SetActive(false);
-        entries.Find("Rule").gameObject.SetActive(false);
-        pouch.Find("Rule").gameObject.SetActive(false);
-        pouch.Find("PouchNote").gameObject.SetActive(false);
-        InventoryPageStyle.ReferenceRect(entries, 43f, 180f, 240f, 240f);
+
+        entries.Find("Heading")?.gameObject.SetActive(false);
+        entries.Find("Rule")?.gameObject.SetActive(false);
+        pouch.Find("Rule")?.gameObject.SetActive(false);
+        pouch.Find("PouchNote")?.gameObject.SetActive(false);
+
+        InventoryPageStyle.ReferenceRect(entries, 43f, 156f, 254f, 396f);
         InventoryPageStyle.ReferenceRect(pouch, -200f, 178f, 177f, 255f);
         var pouchRect = (RectTransform)pouch;
         pouchRect.anchorMin = pouchRect.anchorMax = Vector2.one;
-        InventoryPageStyle.ReferenceRect(footer, -575f, -103f, 535f, 69f);
+
+        InventoryPageStyle.ReferenceRect(footer, -595f, -103f, 555f, 72f);
         var footerRect = (RectTransform)footer;
         footerRect.anchorMin = footerRect.anchorMax = Vector2.right;
-        InventoryPageStyle.ReferenceRect(helpText.transform, 0f, 0f, 535f, 69f);
+        InventoryPageStyle.ReferenceRect(helpText.transform, 0f, 0f, 555f, 72f);
         InventoryPageStyle.ReferenceText(helpText, 18f, TextAlignmentOptions.TopRight);
+
+        int[] emblemMap = { 0, 1, 6, 7, 2 };
+        string[] expectedTitles = { "装备", "背包", "脱离卡死", "返回标题画面", "返回游戏" };
 
         for (int i = 0; i < menuButtons.Length; i++)
         {
             var button = menuButtons[i];
-            InventoryPageStyle.ReferenceRect(button.transform, 0f, i * 80f, 236f, 60f);
+            InventoryPageStyle.ReferenceRect(button.transform, 0f, i * 78f, 250f, 60f);
             var title = button.transform.Find("Title").GetComponent<TMP_Text>();
-            InventoryPageStyle.ReferenceRect(title.transform, 73f, 0f, 159f, 60f);
+            if (i < expectedTitles.Length)
+                title.text = expectedTitles[i];
+            InventoryPageStyle.ReferenceRect(title.transform, 73f, 0f, 174f, 60f);
             InventoryPageStyle.ReferenceText(title, 22f, TextAlignmentOptions.MidlineLeft);
-            button.transform.Find("Description").gameObject.SetActive(false);
+            button.transform.Find("Description")?.gameObject.SetActive(false);
+
+            int emblemIdx = i < emblemMap.Length ? emblemMap[i] : 2;
             InventoryPageStyle.AddIcon(button.transform, "EmblemFrame", InventoryPageStyle.SlotSurface, 0f, 0f, 60f, 60f);
-            InventoryPageStyle.AddIcon(button.transform, "Emblem", InventoryPageStyle.Emblem(i), -4f, -4f, 68f, 68f);
+            InventoryPageStyle.AddIcon(button.transform, "Emblem", InventoryPageStyle.Emblem(emblemIdx), -4f, -4f, 68f, 68f);
+
             button.image.sprite = InventoryPageStyle.HeaderBand;
             button.image.type = Image.Type.Simple;
             var colors = button.colors;
@@ -90,6 +149,7 @@ public class MainMenuUI : MonoBehaviour
         InventoryPageStyle.ReferenceRect(heading.transform, 27f, 0f, 146f, 26f);
         InventoryPageStyle.ReferenceText(heading, 20f);
         InventoryPageStyle.AddIcon(pouch, "PouchEmblem", InventoryPageStyle.Emblem(1), 3f, 1f, 23f, 23f);
+
         for (int i = 0; i < pouchButtons.Length; i++)
         {
             var button = pouchButtons[i];
@@ -111,9 +171,54 @@ public class MainMenuUI : MonoBehaviour
             direction.color = InventoryPageStyle.MutedText;
             FocusOnPointerEnter(button);
         }
+
+        RebuildExplicitNavigation();
     }
 
-    /// <summary>鼠标主动移入时同步焦点，停着的指针不会抢走键盘或手柄焦点。</summary>
+    /// <summary>重新连接左侧五项功能按钮与右侧六格随身包之间的上下左右显式导航目标。</summary>
+    private void RebuildExplicitNavigation()
+    {
+        if (menuButtons == null || pouchButtons == null || pouchButtons.Length < 6) return;
+
+        for (int i = 0; i < menuButtons.Length; i++)
+        {
+            int pouchRow = Mathf.Clamp(i, 0, 2);
+            SetNavigation(
+                menuButtons[i],
+                up: i > 0 ? menuButtons[i - 1] : null,
+                down: i < menuButtons.Length - 1 ? menuButtons[i + 1] : null,
+                left: null,
+                right: pouchButtons[pouchRow * 2]);
+        }
+
+        int[] leftMenuTargets = { 0, 2, 4 };
+        for (int i = 0; i < 6; i++)
+        {
+            int row = i / 2;
+            int leftTargetIndex = Mathf.Min(leftMenuTargets[row], menuButtons.Length - 1);
+            SetNavigation(
+                pouchButtons[i],
+                up: i >= 2 ? pouchButtons[i - 2] : null,
+                down: i < 4 ? pouchButtons[i + 2] : null,
+                left: (i % 2 == 0) ? menuButtons[leftTargetIndex] : pouchButtons[i - 1],
+                right: (i % 2 == 0) ? pouchButtons[i + 1] : null);
+        }
+    }
+
+    /// <summary>将单个按钮的导航模式设为Explicit并绑定四个方向的目标控件。</summary>
+    private static void SetNavigation(Button button, Selectable up, Selectable down, Selectable left, Selectable right)
+    {
+        button.navigation = new Navigation
+        {
+            mode = Navigation.Mode.Explicit,
+            selectOnUp = up,
+            selectOnDown = down,
+            selectOnLeft = left,
+            selectOnRight = right
+        };
+    }
+
+    /// <summary>鼠标主动移动滑入按钮时同步界面焦点，静止的光标不抢夺键盘或手柄焦点。</summary>
     private static void FocusOnPointerEnter(Button button)
     {
         var trigger = button.gameObject.AddComponent<EventTrigger>();
@@ -126,7 +231,7 @@ public class MainMenuUI : MonoBehaviour
         trigger.triggers.Add(enter);
     }
 
-    /// <summary>读取真实随身包绑定后显示菜单；不使用物品，不修改库存。</summary>
+    /// <summary>读取真实随身包绑定后显示一级主菜单，不消耗物品、不改变库存。</summary>
     public void Show(InventoryManager inventory)
     {
         _inventory = inventory;
@@ -142,19 +247,31 @@ public class MainMenuUI : MonoBehaviour
         EventSystem.current.SetSelectedGameObject(_lastSelected != null ? _lastSelected : menuButtons[0].gameObject);
     }
 
-    /// <summary>记录当前菜单焦点，并按最近使用的设备更新底部按键提示。</summary>
+    /// <summary>记录当前主菜单按钮焦点，并按聚焦功能项与最近使用设备刷新右下角说明文字。</summary>
     private void LateUpdate()
     {
+        if (_inventory == null) return;
+
         GameObject selected = EventSystem.current.currentSelectedGameObject;
         if (selected != null && selected.transform.IsChildOf(transform)) _lastSelected = selected;
+
         int pouch = System.Array.FindIndex(pouchButtons, button => button.gameObject == selected);
         bool gamepad = _inventory.panelUI.quickbarHUD.input.UIPromptSource == InputSource.Gamepad;
-        string slot = pouch >= 0 ? (_inventory.GetPouchSlot(pouch)?.itemName ?? "未绑定") + " · 编辑随身包\n" : string.Empty;
-        helpText.text = slot + (gamepad ? "十字键 / 摇杆 选择    × 确认    ○ 返回    Options 关闭"
+
+        string contextNote = string.Empty;
+        if (pouch >= 0)
+            contextNote = (_inventory.GetPouchSlot(pouch)?.itemName ?? "未绑定") + " · 编辑随身包\n";
+        else if (menuButtons.Length >= 5 && selected == menuButtons[2].gameObject)
+            contextNote = "<color=#D9C69E>搜索附近净空地面并恢复角色行动</color>\n";
+        else if (menuButtons.Length >= 5 && selected == menuButtons[3].gameObject)
+            contextNote = "<color=#D9C69E>保存当前存档进度并返回开始界面</color>\n";
+
+        helpText.text = contextNote + (gamepad
+            ? "十字键 / 摇杆 选择    × 确认    ○ 返回    Options 关闭"
             : "方向键 选择    E / Enter / 左键 确认    Q / Esc 关闭");
     }
 
-    /// <summary>装备入口显示装备页，并把焦点交给第一个装备位置。</summary>
+    /// <summary>装备入口打开装备页并将焦点交给第一个装备槽。</summary>
     private void OpenEquipment()
     {
         _inventory.EnterInventory(equipment: true);
@@ -162,14 +279,32 @@ public class MainMenuUI : MonoBehaviour
         EventSystem.current.SetSelectedGameObject(_inventory.panelUI.equipmentSlots[0].gameObject);
     }
 
-    /// <summary>背包入口进入已有分类和物品列表。</summary>
+    /// <summary>背包入口打开已有分类与物品列表。</summary>
     private void OpenInventory()
     {
         _inventory.EnterInventory();
         _lastSelected = menuButtons[1].gameObject;
     }
 
-    /// <summary>随身包入口进入原快捷编辑区域；主菜单中不直接使用或解绑物品。</summary>
+    /// <summary>脱离卡死入口：先关闭主菜单解除游戏暂停，再将玩家安全移至附近净空导航地面并恢复站立状态。</summary>
+    private void ExecuteUnstuck()
+    {
+        _lastSelected = menuButtons[0].gameObject;
+        _inventory.Close();
+        QuickTravelHUD.UnstuckCurrentPlayer();
+    }
+
+    /// <summary>返回标题画面入口：同步保存当前激活存档槽位的进度并切回《又是类魂》独立开始界面。</summary>
+    private void ReturnToTitleScreen()
+    {
+        _lastSelected = menuButtons[0].gameObject;
+        if (SaveGameManager.Instance != null)
+            SaveGameManager.Instance.SaveAndReturnToTitle();
+        else
+            _inventory.Close();
+    }
+
+    /// <summary>随身包入口进入原快捷绑定编辑区域。</summary>
     private void OpenPouch(int index)
     {
         _inventory.EnterInventory();
@@ -177,13 +312,13 @@ public class MainMenuUI : MonoBehaviour
         _inventory.panelUI.quickbarHUD.FocusPouchEditor(index);
     }
 
-    /// <summary>返回游戏按钮复用管理器的关闭入口，恢复时间和鼠标状态。</summary>
+    /// <summary>返回游戏按钮复用背包管理器的关闭入口，恢复时间流速与光标状态。</summary>
     private void CloseMenu()
     {
         _inventory.Close();
     }
 
-    /// <summary>隐藏时清理本菜单的焦点，避免不可见按钮继续接收确认。</summary>
+    /// <summary>隐藏一级主菜单时清理焦点，防止隐藏后的按钮继续接收确认提交。</summary>
     private void OnDisable()
     {
         if (EventSystem.current == null) return;

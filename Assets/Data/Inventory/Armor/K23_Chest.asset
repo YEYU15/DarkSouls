@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K23_Chest
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k23_chest
-  itemName: K23 胸甲
-  description: K23 骑士套装的胸甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300006, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黑棘骑士铠甲"
+  description: "遍布倒刺与锯齿叠片的黑铁胸甲，斜披残破灰布。\n向外翻卷的肩甲尖刺拒绝着一切靠近之人。\n\n沉重的黑铁早已被干涸的暗痕浸染，\n诉说着穿戴者永无止境的恶战。"
+  icon: {fileID: 21300009, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

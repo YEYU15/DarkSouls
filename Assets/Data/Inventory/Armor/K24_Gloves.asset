@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K24_Gloves
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k24_gloves
-  itemName: K24 手套
-  description: K24 骑士套装的手套，可与其他骑士护甲混搭。
-  icon: {fileID: 21300007, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "流亡者护手"
+  description: "灰布绷带层层缠裹前臂、腕端扣着带刺铁环的护手。\n手背与五指覆有白骨般棱角分明的钢爪。\n\n粗糙的麻布吸尽了汗水与血污，\n铁环上的尖刺则是流亡留下的枷锁印记。"
+  icon: {fileID: 21300014, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

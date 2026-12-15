@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K21_Head
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k21_head
-  itemName: K21 头盔
-  description: K21 骑士套装的头盔，可与其他骑士护甲混搭。
-  icon: {fileID: 21300005, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "荆冠骑士头盔"
+  description: "缠绕着枯死荆棘的古旧白银骑士头盔。\n盔面錾刻着早已失传的繁复花叶纹章。\n\n昔日守护圣堂的骑士在漫长守望中枯槁，\n唯有额前的荆棘冠冕仍在提醒未竟的誓言。"
+  icon: {fileID: 21300000, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

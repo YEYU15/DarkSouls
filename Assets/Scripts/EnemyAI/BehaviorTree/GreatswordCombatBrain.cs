@@ -207,10 +207,11 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
         tree.enabled = automatic;
     }
 
-    /// <summary>ReadGreatswordCombat 在行为树每轮开始时调用本方法，更新动作许可、目标站位、冷却和抽签结果，供各条件节点共用。</summary>
+    /// <summary>ReadGreatswordCombat 在行为树每轮开始时调用本方法，统一检查角色能不能行动、目标位置、障碍遮挡、招式冷却和概率抽签，写入 Facts 给本轮所有条件节点共用。</summary>
     public void ReadCombatFacts()
     {
-        // 先确认大剑兵能否选择新动作，以及玩家引用是否有效且仍存活。
+        // 阶段 1：先检查大剑兵现在能不能做新动作，以及玩家是不是还活着。
+        // 半血强化期间禁止行为树提交新行动；CanChooseAirAction 为 true 表示自动起跳已经稳住，可以接空中招式。
         var facts = new GreatswordDecisionTree.CombatFacts
         {
             CanChooseAction = controller.IsReadyForMove && !controller.IsEnraging,
@@ -224,16 +225,17 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
         {
             targetInAir = !target.actorController.animator.GetBool("IsGround");
             Vector3 position = target.transform.position;
-            // 地面和空中选招都读水平距离、竖直高度差及模型朝向。
+            // 计算水平距离、竖直高度差和正面朝向夹角，地面和空中选招都会用到这组数据。
             Vector3 delta = position - transform.position;
             towardTarget = new Vector3(delta.x, 0f, delta.z);
             facts.HorizontalDistance = towardTarget.magnitude;
-            // 进入近距离时结束远追击，避免把上一次追击的起跳机会带进贴身交战。
+            // 已经追进贴身起跳的距离范围时，结束远距离追击状态，防止把上一次远距离追击留下的起跳机会带进贴身交战。
             if (facts.HorizontalDistance <= GreatswordDecisionTree.StationaryJumpAttackDistance)
                 chasingForJump = false;
 
             facts.HeightDifference = delta.y;
             facts.FacingAngle = Vector3.Angle(controller.PlayerModel.transform.forward, towardTarget);
+            // 如果配置了首次发现玩家的距离（engageDistance），只有玩家走进这个距离内才标记为已开战；一旦开战就持续追击，不会因为拉开距离停止战斗。
             if (engageDistance > 0f && !hasEngaged)
             {
                 if (facts.HorizontalDistance <= engageDistance) hasEngaged = true;
@@ -241,11 +243,12 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             }
         }
 
-        // 回到地面后先留出反打时间，行为树随后才能选择新行动。
+        // 阶段 2：处理收招后给玩家留出的反打时间，以及受击侧闪的有效时间。
+        // 招式结束回到稳定地面后，如果还在反打停顿时间内，主动把 CanChooseAction 改成 false，让行为树进入等待分支，给玩家留出反击机会。
         bool recovering = facts.CanChooseAction && facts.HasValidTarget && IsGroundRecovering;
         if (recovering) facts.CanChooseAction = false;
 
-        // 请求在硬直和收招停顿中保留。能够重新行动后，才开始留出转向及选择安全侧面的时间。
+        // 受击时抽中的侧闪请求在硬直和收招停顿期间会先保留、不扣时间；等大剑兵恢复行动且距离受击满 0.15 秒后，才开始倒计时 1.2 秒，超时就作废。
         if (!float.IsNegativeInfinity(hitDashRolledAt))
         {
             if (!facts.HasValidTarget || controller.IsEnraging || strafeChance <= 0f)
@@ -259,12 +262,14 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             }
         }
 
-        // 每轮先清空调整方向，避免这次寻路失败后继续使用上一轮的结果。
+        // 阶段 3：判断玩家是否连续后退、是否处于近战范围，以及被障碍物挡住时寻找绕路方向。
+        // 每轮先清空绕路方向，避免本轮寻路失败时沿用上一轮的旧方向。
         repositionDirection = Vector3.zero;
         bool inLongMeleePosition = false;
         if (facts.HasValidTarget)
         {
-            // 用大剑兵的同一个当前位置比较玩家移动前后的距离，排除大剑兵横移或后退造成的假后撤。
+            // 用大剑兵当前的同一位置去对比玩家“上一轮位置”和“本轮位置”的距离，排除大剑兵自己横移或后退造成的假后退。
+            // 只要有一轮不满足后退步长就清零，连续满足才累加，用来决定是否使用奔袭斩追击。
             Vector3 previousOffset = previousTargetPosition - transform.position;
             previousOffset.y = 0f;
             retreatSamples = GreatswordDecisionTree.IsRetreatSample(previousDistance, facts.HorizontalDistance,
@@ -273,11 +278,11 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             previousDistance = facts.HorizontalDistance;
             previousTargetPosition = target.transform.position;
             facts.ConsecutiveRetreatSamples = retreatSamples;
-            // 先把上一轮的近战状态交给本轮分支，再用进入和退出距离更新下一轮的记录。
+            // 近战范围把“进入距离”和“退出距离”分开判断：先把上一轮的结果交给本轮分支，再更新给下一轮，防止玩家踩在边界来回晃动导致状态反复切换。
             facts.WasInMeleeRange = wasInMeleeRange;
             wasInMeleeRange = GreatswordDecisionTree.IsInMeleeRange(facts.HorizontalDistance, wasInMeleeRange);
 
-            // 收招期间继续观察近身站位。短暂跳起时仍计作贴在正面，真正出长招时再检查高度。
+            // 收招期间也持续记录玩家是否贴在正面近身，用来判断玩家是否长时间贴脸、从而开放地面长连招；玩家短暂跳起时不打断计时，真正出长连招时再检查高度差。
             bool inFrontMeleeRange = facts.HorizontalDistance <= 1.5f &&
                 !GreatswordDecisionTree.NeedsToFaceTarget(facts);
             if (facts.CanChooseAction || facts.CanChooseAirAction || inFrontMeleeRange)
@@ -288,16 +293,16 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             {
                 Vector3 position = target.transform.position;
 
-                // 身体连线检查物理遮挡（射线判断两人之间有没有墙）。
-                // 导航直线把双方投到导航网格上，再检查中间有无导航阻挡；放宽起点采样半径以兼容教堂长椅边缘或起身退步后的站位。
+                // 上面的 HasClearAttackPath 负责检查两人之间有没有实体墙；这里再调用 NavMesh.Raycast 检查导航网格上能不能直线走过去。
+                // 起点采样半径放宽到 2.6 米，兼容教堂长椅边缘或起身退步后短暂偏离导航网格边缘的情况。
                 facts.HasDirectNavigationPath = NavMesh.SamplePosition(transform.position, out var start, 2.6f, NavMesh.AllAreas) &&
                     NavMesh.SamplePosition(position, out var end, 2.0f, NavMesh.AllAreas) &&
                     !NavMesh.Raycast(start.position, end.position, out _, NavMesh.AllAreas);
 
-                // 路线受阻才重新找站位。目标短暂离地时仍可以沿地面追踪。
+                // 只有被实体墙或导航障碍挡住时才计算绕路方向，按三层保底方案避免大剑兵卡死在原地等待：
+                // ① 先找带拐点的完整绕路路径；② 找不到就放宽到部分可达路径；③ 还找不到就探测左右两侧斜前方走出障碍边缘。
                 if (GreatswordDecisionTree.IsAttackPathBlocked(facts))
                 {
-                    // 在目标位置附近寻找可达导航点；若矮长椅挡住射线但导航网格直接连通而无多余拐点，也允许沿导航或侧向绕出，避免永久停在Wait。
                     repositionDirection = FindDirection(position, 2.0f, !facts.HasClearAttackPath);
                     if (repositionDirection == Vector3.zero)
                         repositionDirection = FindDirection(position, 2.6f, requireDetour: false, allowPartialPath: true);
@@ -310,14 +315,14 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
                             : (-side + towardTarget.normalized * 0.45f).normalized;
                     }
 
-                    // 找到非零方向才算有更好的位置。
+                    // 只有算出有效的绕路方向，条件节点 HasBetterPosition 才返回 Success。
                     facts.CanReachBetterPosition = repositionDirection != Vector3.zero;
                 }
             }
         }
         else
         {
-            // 目标失效后清空距离、抽签和追击记录。重新接战时使用新样本。
+            // 目标死亡或还没有进入发现距离时，清空历史距离、侧闪请求、空中抽签和远距离追击标记，防止旧战况带入下一次战斗。
             hitDashRolledAt = float.NegativeInfinity;
             preferAirAttack = null;
             chasingForJump = false;
@@ -326,7 +331,7 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             wasInMeleeRange = false;
         }
 
-        // 把上一次成功提交的招式和本轮冷却结果一起交给各条件节点。
+        // 阶段 4：检查上次出过的招式、三组基础招式的冷却时间，以及在空中时能否继续接复杂空中招式。
         facts.LastAcceptedMoveId = lastMove;
         facts.SingleSlashReady = Time.time >= singleReadyAt;
         facts.TwoHitComboReady = Time.time >= comboReadyAt;
@@ -335,18 +340,21 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
         {
             facts.HasPlannedAirMove = controller.PlannedAirMove != null;
             bool launchedWithSlash = controller.StartedWithLaunchSlash;
-            // 远距离起跳和已经出手的上挑使用预选攻击。其余起跳可按当前站位选择空中后续。
+            // 如果是远距离突进起跳，或者这一次起跳已经打过空中上挑，就不再选复杂空中招式，直接接起跳前预选的下劈；
+            // 其余起跳按“玩家在空中”或“preferAirFollowup 交替开关”开放复杂空中招式，避免每次跳起来都打同一套动作。
             facts.AirFollowupOpportunity = !controller.HasCommittedAirApproach && !controller.UsedAirUppercut &&
                 (targetInAir || preferAirFollowup);
             bool canUseUppercut = facts.AirFollowupOpportunity && (targetInAir || launchedWithSlash);
             facts.AirUppercutOpportunity = canUseUppercut &&
                 ((targetInAir && launchedWithSlash) || Random.value < 0.35f);
         }
-        // 横移、跟踪和强化可以继续使用水平站位。武器的命中高度由各攻击条件检查。
+
+        // 阶段 5：在地面站稳、没有遮挡且已经面向玩家时，统一抽取本轮各招式的随机概率。
+        // 在采样阶段先抽完写进 Facts，保证本轮行为树从左到右检查多个分支时拿到的是同一份抽签结果。
         bool hasGroundOpening = facts.CanChooseAction && facts.HasValidTarget &&
             !GreatswordDecisionTree.IsAttackPathBlocked(facts) &&
             !GreatswordDecisionTree.NeedsToFaceTarget(facts);
-        // 记录玩家第一次在正面近身且未被挡住的时间。玩家绕开、拉远或被挡住后，下次要重新计时。
+        // 记录玩家持续站在正面近身且没有遮挡的开始时间；一旦走开或被挡住就重置，用于触发地面长连招。
         if (!inLongMeleePosition)
             longMeleeOpeningSince = -1f;
         else if (longMeleeOpeningSince < 0f)
@@ -354,18 +362,19 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
 
         if (hasGroundOpening)
         {
-            // 侧闪分支只读取已抽中的受击请求，确认玩家还在附近且侧面能走。
+            // 受击侧闪：读取 OnPlayerHit 留下的待执行请求，确认玩家还在附近且至少有一侧可以横移。
             facts.StrafeOpportunity = ReadStrafeOpportunity(facts.HorizontalDistance);
-            // 2.60 米内且上一招没有用奔袭二时，按 50% 抽取奔袭二的机会。是否可以奔袭仍由条件节点检查。
+            // 奔袭斩二：距离在 2.6 米以内且上一招不是奔袭斩二时，按 50% 概率抽签（具体能不能出奔袭斩仍由条件节点检查）。
             facts.RushVariantOpportunity = facts.HorizontalDistance <= 2.6f &&
                 lastMove != GreatswordDecisionTree.RushSlashTwo && Random.value < 0.5f;
-            // 1.30 米内且上一招没有用地面上挑时，按 35% 抽取地面上挑的机会。它与单刀共用冷却。
+            // 地面上挑：距离在 1.3 米以内且上一招不是地面上挑时，按 35% 概率抽签（和单刀共用冷却时间）。
             facts.UppercutOpportunity = facts.HorizontalDistance <= 1.3f &&
                 lastMove != GreatswordDecisionTree.GroundUppercut && Random.value < 0.35f;
-            // 玩家持续在正面近身至少 0.55 秒，且地面长招冷却结束，才允许尝试四连斩或旋风斩。
+            // 地面长连招（四连斩或旋风斩）：玩家在正面近身站满 0.55 秒、高度差合适且 9 秒冷却结束时开放。
             facts.LongMeleeOpportunity = inLongMeleePosition && !GreatswordDecisionTree.IsTargetTooHighOrLow(facts) &&
                 GreatswordDecisionTree.HasLongMeleeOpening(Time.time - longMeleeOpeningSince, Time.time >= longMeleeReadyAt);
-            // 追进射程后优先完成跳攻。普通交战继续按每次进攻机会抽签，0 表示停用自动空中攻击。
+            // 起跳攻击机会：如果是从远处追进射程的（chasingForJump 为 true）就直接起跳；
+            // 普通交战时把抽签结果缓存进 preferAirAttack，直到真正成功提交一次地面或空中招式才清空重抽，避免每 0.15 秒重抽一次把 30% 概率刷成必跳。
             if (airAttackChance > 0f && Time.time >= jumpReadyAt &&
                 facts.HorizontalDistance <= GreatswordDecisionTree.MaxJumpAttackDistance &&
                 !GreatswordDecisionTree.IsTargetTooHighOrLow(facts) && !targetInAir)
@@ -380,26 +389,29 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
 
             }
         }
-        // GreatswordCondition 读取发布后的战况。同一轮检查多个分支时共用这一轮的抽签结果。
+        // 把本轮汇总好的战况写入 Facts，后面的所有 GreatswordCondition 节点只读这份数据，不再重复做射线检测或抽签。
         Facts = facts;
     }
 
-    /// <summary>行动节点配置了多个招式时，从随机位置开始检查候选，优先选择未用过或最久没有使用的招式。</summary>
+    /// <summary>行动节点配置了多个候选招式时调用，随机选一个起点再遍历候选池，优先选未用过或最久没用过的招式以减少机械复读。</summary>
     public string PickMove(string[] options)
     {
+        // 随机起点用来打散“同为未使用（order == 0）”招式之间的先后顺序，避免每场战斗开局总是固定出数组第 0 招。
         return PickMoveFrom(options, moveOrder, Random.Range(0, options.Length));
     }
 
-    /// <summary>从传入的起点循环检查候选，返回使用顺序最早的一招。记录相同时保留先遇到的候选。</summary>
+    /// <summary>从指定起点环形遍历候选招式，结合历史序号字典返回最久未使用的一招；序号相同时保留先遇到的候选。</summary>
     public static string PickMoveFrom(string[] options, Dictionary<string, int> history, int start)
     {
         string selected = options[start];
         int oldest = int.MaxValue;
         for (int i = 0; i < options.Length; i++)
         {
+            // 通过取模实现从 start 出发绕候选数组一整圈，保证每个候选都会被检查且不越界。
             string option = options[(start + i) % options.Length];
-            // 没有使用记录时，order 为 0，优先于已登记的使用顺序。相同顺序保留第一个候选。
+            // TryGetValue 查不到记录时输出 order = 0，而用过的招式序号从 1 起递增，因此没用过的招式天然最优先。
             history.TryGetValue(option, out int order);
+            // 只有严格更旧（序号更小）才替换，序号并列时保留先遇到的那一个（配合随机起点实现随机打散）。
             if (order >= oldest) continue;
             selected = option;
             oldest = order;
@@ -469,18 +481,19 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
             !NavMesh.Raycast(start.position, edge.position, out _, NavMesh.AllAreas);
     }
 
-    /// <summary>接收 ApplyGreatswordIntent 选出的行动并交给动作控制器。攻击和起跳请求被接受后才记录冷却。</summary>
+    /// <summary>接收 ApplyGreatswordIntent 选出的行动意图并转交给动作控制器；只有在控制器真正接受请求后才消耗机会、登记出招历史并写入冷却。</summary>
     public void ApplyIntent(GreatswordDecisionTree.Action action, string reason, string moveId)
     {
-        // reason 来自行动节点的显示名，验收面板用它显示本轮选中的分支。
+        // 记录本轮选中的节点显示名，供验收面板实时查看行为树决策结果。
         LastIntent = reason;
-        // 原地转向和横移可以持续多帧。行为树切换到别的行动时，清除不再使用的标记。
+        // 原地转向和侧闪方向只在本轮仍选中对应分支时保持；一旦行为树切到其他分支立即复位，防止残留影响新动作。
         turningOnGround = action == GreatswordDecisionTree.Action.FaceTarget;
         if (action != GreatswordDecisionTree.Action.Strafe) strafeSide = 0;
+
         switch (action)
         {
             case GreatswordDecisionTree.Action.Strafe:
-                // 控制器接受侧闪后才消耗请求，避免本轮被拒绝时丢掉已经抽中的机会。
+                // 受击后侧闪：先转向玩家再请求起步；只有控制器真正接受侧闪，才消费本次抽签并进入 5 秒侧闪冷却。
                 LastIntent = strafeSide < 0 ? "受击后向左闪身" : "受击后向右闪身";
                 FaceTarget();
                 if (controller.TryStartDash(strafeSide))
@@ -491,14 +504,16 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
                 else
                     LastIntent += "（动作控制器拒绝，等待下一轮）";
                 break;
+
             case GreatswordDecisionTree.Action.Jump:
+                // 战斗起跳：起跳瞬间面向目标，并按当前水平距离从“远距离跳跃攻击”或“空中下劈”候选池里挑一招最久没用过的招式提前记好。
                 FaceTarget();
                 string[] options = Facts.HorizontalDistance > GreatswordDecisionTree.StationaryJumpAttackDistance
                     ? GreatswordDecisionTree.LongJumpAttacks
                     : GreatswordDecisionTree.LeapingDiveMoves;
                 if (controller.TryStartPlannedJump(PickMove(options), false, target.transform.position, target))
                 {
-                    // 起跳时已选好一招。落地后给玩家留出反打时间，再开启下一次进攻机会。
+                    // 起跳请求被控制器接受后，才清除远距离追击标记、写入 10 秒起跳冷却、登记落地后的反打停顿，并清空空中概率抽签缓存。
                     if (chasingForJump) LastIntent = "追入距离后起跳";
                     chasingForJump = false;
                     jumpReadyAt = Time.time + JumpCooldownSeconds;
@@ -507,40 +522,49 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
                 }
                 else LastIntent += "（动作控制器拒绝，等待下一轮）";
                 break;
+
             case GreatswordDecisionTree.Action.Land:
-                // 目标失效或本次没有可执行的空中攻击时，退出空中等待并落地。
+                // 空中兜底分支：目标失效或没有可执行的预选招式时，请求控制器退出滞空状态并落地。
                 if (!controller.TryLand()) LastIntent += "（动作控制器拒绝，等待下一轮）";
                 break;
+
             case GreatswordDecisionTree.Action.Reposition:
-                // 沿采样时找到的路线跑向可攻击的站位。
+                // 路线受阻分支：沿 ReadCombatFacts 阶段算出的绕路方向跑步离开障碍，直到重新获得清晰的攻击路线。
                 controller.SetMovement(repositionDirection, run: true);
                 break;
+
             case GreatswordDecisionTree.Action.Approach:
-                // 从跳攻范围外开始追赶后，保留这次跳攻机会。继续使用导航路径的下一拐点；若紧贴碎木椅边缘暂时无完整路径但视线无遮挡，则直接朝目标追近。
+                // 追击分支：优先沿 NavMesh 下一拐点跑向目标；如果紧贴碎木椅边缘暂时算不出完整路径但视线没有被墙挡住，就直接朝玩家方向补齐移动。
                 Vector3 direction = FindDirection(target.transform.position, 2.0f);
                 if (direction == Vector3.zero && Facts.HasClearAttackPath && towardTarget.sqrMagnitude > 0.01f)
                     direction = towardTarget.normalized;
+                // 如果是在最大起跳攻击距离之外开始追赶，记下 chasingForJump，等追进距离范围后优先完成一次起跳攻击。
                 if (direction != Vector3.zero && Facts.HorizontalDistance > GreatswordDecisionTree.MaxJumpAttackDistance)
                     chasingForJump = true;
 
                 controller.SetMovement(direction, run: true);
                 break;
+
             case GreatswordDecisionTree.Action.AttackPlannedAirMove:
-                // 预选攻击使用起跳时锁定的位置。玩家可以绕背、侧移或拉远躲开。
+                // 空中下劈分支：执行起跳前已登记在控制器里的 PlannedAirMove（锁定起跳时目标位置，允许玩家走位躲开）。
                 if (controller.UsedAirUppercut) LastIntent = "出招：空中上挑接下劈";
                 else if (controller.HasCommittedAirApproach) LastIntent = "出招：远距离预选空中攻击";
                 string planned = controller.PlannedAirMove;
+                // 只有控制器真正接受出招，才调用 RecordMove 写入使用顺序、冷却与落地后反打停顿。
                 if (planned != null && controller.TryStartMove(planned, comboTarget: target)) RecordMove(planned, true);
                 else LastIntent += "（动作控制器拒绝，等待下一轮）";
                 break;
+
             case GreatswordDecisionTree.Action.FaceTarget:
-                // 先停步，由 Update 逐帧转向。下一轮按实际朝向判断出招许可。
+                // 原地转向分支：先停下位移，由 Update 每帧按 turnSpeed 平滑转向，下一轮行为树再按新朝向决定是否出招。
                 controller.SetMovement(Vector3.zero);
                 break;
+
             case GreatswordDecisionTree.Action.Attack:
-                // 先停止普通移动并面向目标，再用行动节点配置的招式标识符请求出招。
+                // 普通出招分支（地面招式或空中即时招式）：先停步并把模型对准目标，再按招式类型分流提交给控制器。
                 controller.SetMovement(Vector3.zero);
                 FaceTarget();
+                // 挑斩起跳（LaunchSlash）会顺带预选一招空中下劈走 TryStartPlannedJump；其余招式走 TryStartMove（空中上挑额外传目标坐标）。
                 bool started = moveId == GreatswordDecisionTree.LaunchSlash
                     ? controller.TryStartPlannedJump(PickMove(GreatswordDecisionTree.LeapingDiveMoves), true,
                         target.transform.position, target)
@@ -548,13 +572,14 @@ public sealed class GreatswordCombatBrain : MonoBehaviour
                         moveId == GreatswordDecisionTree.AirUppercut ? target.transform.position : null, comboTarget: target);
                 if (started)
                 {
-                    // 控制器接受请求后才记录上一招，并更新对应招式下次可选的时间。
+                    // 关键保护：只有控制器真正接受本次出招，才记录 lastMove/moveOrder 与冷却，避免被拒绝却白白进冷却。
                     RecordMove(moveId, Facts.CanChooseAirAction);
                 }
                 else LastIntent += "（动作控制器拒绝，等待下一轮）";
                 break;
+
             default:
-                // 等待分支会清除上一轮留下的移动请求。
+                // 等待分支（Wait）：清零普通移动输入，并按当前实际所处状态更新面板提示（半血强化 / 侧闪中 / 收招停顿）。
                 if (controller.IsEnraging)
                     LastIntent = "半血强化";
                 else if (controller.IsSidestepping)

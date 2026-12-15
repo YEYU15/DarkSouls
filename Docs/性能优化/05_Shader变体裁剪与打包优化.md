@@ -1,6 +1,6 @@
 # 05. Shader 变体裁剪（IPreprocessShaders）与 URP 未用管线特性精简
 
-- **更新时间**：2026-12-11 13:50:45
+- **更新时间**：2026-12-14 19:51:39
 - **对应问题**：[00_优化前性能问题诊断报告.md](00_优化前性能问题诊断报告.md#问题-5首次打包-shader-变体编译耗时过长)
 - **涉及脚本与资产**：
   - [Step5ShaderVariantOptimizer.cs](file:///d:/UnityProjects/DarkSouls-main-8a58218a/Assets/Editor/Step5ShaderVariantOptimizer.cs)
@@ -34,8 +34,8 @@
 | 统计指标 | 本次打包实测数值 |
 | :--- | :--- |
 | 输出包路径 | `D:/UnityProjects/DarkSouls-main-8a58218a/Builds/Release_Compact/DarkSouls.exe` |
-| 本次完整打包总耗时 | **`72.1 秒`**（首次未裁剪且无缓存基线曾超 10 分钟） |
-| Unity/URP 内置预裁剪后传入变体总数 | `5,365` |
+| 本次完整打包总耗时 | **`77.4 秒`**（首次未裁剪且无缓存基线曾超 10 分钟） |
+| Unity/URP 内置预裁剪后传入变体总数 | `5,389` |
 | 本脚本额外精准剔除废变体数 | **`-0`**（额外再减 **`0.0%`**） |
-| 最终实际保留进入包体的变体数 | **`5,365`** |
+| 最终实际保留进入包体的变体数 | **`5,389`** |
 

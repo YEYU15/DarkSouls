@@ -15,7 +15,7 @@ public static class MainMenuSetup
         if (menus.Length == 0) throw new System.InvalidOperationException("请先打开SampleScene。");
         foreach (var menu in menus)
         {
-            if (menu.menuButtons.Length != 3 || menu.pouchButtons.Length != 6 || menu.pouchLabels.Length != 6 || menu.pouchIcons.Length != 6)
+            if ((menu.menuButtons.Length != 3 && menu.menuButtons.Length != 5) || menu.pouchButtons.Length != 6 || menu.pouchLabels.Length != 6 || menu.pouchIcons.Length != 6)
                 throw new System.InvalidOperationException("菜单入口或随身包引用不完整。");
             var visited = new System.Collections.Generic.HashSet<Selectable>();
             var pending = new System.Collections.Generic.Queue<Selectable>();
@@ -29,7 +29,8 @@ public static class MainMenuSetup
                 foreach (var next in new[] { nav.selectOnUp, nav.selectOnDown, nav.selectOnLeft, nav.selectOnRight })
                     if (next != null) pending.Enqueue(next);
             }
-            if (visited.Count != 9) throw new System.InvalidOperationException("存在方向键无法到达的菜单入口。");
+            int expectedReachable = menu.menuButtons.Length + menu.pouchButtons.Length;
+            if (visited.Count != expectedReachable) throw new System.InvalidOperationException("存在方向键无法到达的菜单入口。");
         }
         var filter = typeof(InventoryInputBuffer).GetMethod("FilterRequests", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         var menuRequests = InventoryInputRequest.ToggleMainMenu | InventoryInputRequest.ToggleMainMenuFromKeyboard;

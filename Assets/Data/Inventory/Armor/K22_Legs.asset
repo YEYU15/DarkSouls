@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K22_Legs
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k22_legs
-  itemName: K22 腿甲
-  description: K22 骑士套装的腿甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300008, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黯钢圣骑腿甲"
+  description: "腰间覆有残破皮围与锁甲的乌黑哥特式腿甲。\n护腿与尖顶护膝上满布繁复的暗刻纹饰。\n\n厚重的黑钢足以支撑持盾屹立的身躯，\n在强敌面前寸步不退。"
+  icon: {fileID: 21300007, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

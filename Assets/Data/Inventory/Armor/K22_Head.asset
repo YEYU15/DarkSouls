@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K22_Head
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k22_head
-  itemName: K22 头盔
-  description: K22 骑士套装的头盔，可与其他骑士护甲混搭。
-  icon: {fileID: 21300005, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黯钢圣骑头盔"
+  description: "通体乌黑的尖脊封闭式重装大盔。\n正面不留视缝，唯在暗钢表面蚀刻着细密卷草纹。\n\n圣堂骑士为断绝迷惘而封起双目，\n仅凭信仰与耳畔的风声迎向刀锋。"
+  icon: {fileID: 21300004, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

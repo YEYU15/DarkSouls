@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K22_Chest
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k22_chest
-  itemName: K22 胸甲
-  description: K22 骑士套装的胸甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300006, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黯钢圣骑铠甲"
+  description: "锻造精良的乌黑哥特式棱线板甲，颈间围着暗褐粗布。\n层叠的肩铠与收腰甲片兼具防护与威仪。\n\n暗沉的钢面不再映出圣堂的烛火，\n却依然沉稳如昔。"
+  icon: {fileID: 21300005, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

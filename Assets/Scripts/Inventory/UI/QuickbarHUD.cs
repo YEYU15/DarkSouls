@@ -75,7 +75,7 @@ public class QuickbarHUD : MonoBehaviour
         RefreshAll();
         RefreshHands();
         RefreshVisibility();
-        QuickTravelHUD.EnsureCreated(this);
+        BonfireMenuUI.EnsureCreated(this);
     }
 
     /// <summary>HUD停用时取消监听，避免停用的画面继续接收数据更新。</summary>
@@ -342,18 +342,19 @@ public class QuickbarHUD : MonoBehaviour
             if (child != controlsHint.transform) child.gameObject.SetActive(visible);
     }
 
-    /// <summary>打开背包时显示绑定编辑区域；关闭背包时，按长按状态显示普通四向区域或随身包四向区域。</summary>
+    /// <summary>打开背包或篝火菜单时切换显示：背包编辑显示绑定编辑区，篝火菜单隐藏左下四向格并保留左上血耐条。</summary>
     internal void RefreshVisibility()
     {
         bool editing = inventory.IsInventoryVisible;
-        bool showPouch = !inventory.IsOpen && input.PouchMode;
+        bool bonfireOpen = BonfireMenuUI.Instance != null && BonfireMenuUI.Instance.IsOpen;
+        bool showPouch = !inventory.IsOpen && !bonfireOpen && input.PouchMode;
         bindingEditor.SetActive(editing);
-        gameplayDisplay.SetActive(!inventory.IsOpen && !showPouch);
+        gameplayDisplay.SetActive(!inventory.IsOpen && !bonfireOpen && !showPouch);
         pouchDisplay.SetActive(showPouch);
         if (_playerStatusGroup != null)
         {
             _playerStatusGroup.SetActive(!editing);
-            if (bindingFeedback != null) bindingFeedback.enabled = !inventory.IsOpen;
+            if (bindingFeedback != null) bindingFeedback.enabled = !inventory.IsOpen && !bonfireOpen;
         }
     }
 

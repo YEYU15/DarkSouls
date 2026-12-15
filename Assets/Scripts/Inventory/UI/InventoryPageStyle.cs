@@ -48,8 +48,18 @@ internal static class InventoryPageStyle
     internal static Sprite SlotSurface => _slot != null ? _slot : _slot = LoadSlotSurface();
 
     /// <summary>优先加载新版装备格底纹，资源缺失时使用原底纹。</summary>
-    private static Sprite EquipmentSlotSurface => _equipmentSlotSurface != null ? _equipmentSlotSurface
+    internal static Sprite EquipmentSlotSurface => _equipmentSlotSurface != null ? _equipmentSlotSurface
         : _equipmentSlotSurface = LoadEquipmentSlotSurface();
+
+    /// <summary>返回全屏二级页面共用的暗色雾带背景贴图。</summary>
+    internal static Sprite PanelBackdrop => _panel != null ? _panel : _panel = CreatePanelBackdrop();
+
+    /// <summary>返回栏目分隔使用的局部渐隐细线贴图。</summary>
+    internal static Sprite DividerSprite => _divider != null ? _divider : _divider = CreateSprite(64, "Inventory Divider",
+        (u, v, grain) => new Color(0.80f, 0.75f, 0.60f, Mathf.Sin(u * Mathf.PI) * (1f - v) * 0.52f));
+
+    /// <summary>返回页头徽记与中央大图预览共用的双层细压边暗框贴图。</summary>
+    internal static Sprite DetailFrame => _detailFrame != null ? _detailFrame : _detailFrame = CreateDetailFrame();
 
     /// <summary>返回一级菜单和物品操作菜单的渐隐行底。</summary>
     internal static Sprite MenuBand => _menuBand != null ? _menuBand : _menuBand = CreateSprite(96, "Inventory Menu Band", (u, v, grain) =>
@@ -205,10 +215,10 @@ internal static class InventoryPageStyle
         area.Find("TopRule")?.gameObject.SetActive(false);
     }
 
-    /// <summary>用连续暗底和暖灰雾带透出场景，分隔线仅标识信息组。</summary>
-    internal static void ApplyPanel(Image backdrop, Image equipment, Image list, TooltipUI details, TMP_Text summary)
+    /// <summary>生成全屏二级页面共用的连续暗底与暖灰雾带贴图。</summary>
+    private static Sprite CreatePanelBackdrop()
     {
-        if (_panel == null) _panel = CreateSprite(192, "Inventory Panel", (u, v, grain) =>
+        return CreateSprite(192, "Inventory Panel", (u, v, grain) =>
         {
             float center = 1f - Mathf.Abs(u * 2f - 1f);
             float haze = Mathf.Exp(-Mathf.Pow((v - 0.15f) * 5.6f, 2f)) * (0.14f + 0.16f * center);
@@ -217,8 +227,27 @@ internal static class InventoryPageStyle
             return new Color(0.095f + wear + haze, 0.091f + wear + haze * 0.97f,
                 0.070f + wear + haze * 0.70f, Mathf.Lerp(0.78f, 0.93f, Mathf.Abs(v - 0.44f) * 1.8f));
         });
-        if (_divider == null) _divider = CreateSprite(64, "Inventory Divider", (u, v, grain) =>
-            new Color(0.80f, 0.75f, 0.60f, Mathf.Sin(u * Mathf.PI) * (1f - v) * 0.52f));
+    }
+
+    /// <summary>生成页头徽记与大图预览共用的双层压边暗框贴图。</summary>
+    private static Sprite CreateDetailFrame()
+    {
+        return CreateSprite(128, "Inventory Detail Frame", (u, v, grain) =>
+        {
+            float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+            float rim = Mathf.Exp(-Mathf.Pow((edge - 0.037f) / 0.014f, 2f)) +
+                0.57f * Mathf.Exp(-Mathf.Pow((edge - 0.067f) / 0.010f, 2f));
+            float value = 0.092f + 0.245f * rim + grain * 0.015f;
+            float opacity = Mathf.SmoothStep(0f, 0.86f, edge / 0.045f);
+            return new Color(value, value * 0.95f, value * 0.80f, opacity);
+        });
+    }
+
+    /// <summary>用连续暗底和暖灰雾带透出场景，分隔线仅标识信息组。</summary>
+    internal static void ApplyPanel(Image backdrop, Image equipment, Image list, TooltipUI details, TMP_Text summary)
+    {
+        _ = PanelBackdrop;
+        _ = DividerSprite;
         if (backdrop != null)
         {
             backdrop.sprite = _panel;
@@ -249,15 +278,7 @@ internal static class InventoryPageStyle
             details.title.color = Text;
             details.label.color = Text;
             details.icon.preserveAspect = true;
-            if (_detailFrame == null) _detailFrame = CreateSprite(128, "Inventory Detail Frame", (u, v, grain) =>
-            {
-                float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
-                float rim = Mathf.Exp(-Mathf.Pow((edge - 0.037f) / 0.014f, 2f)) +
-                    0.57f * Mathf.Exp(-Mathf.Pow((edge - 0.067f) / 0.010f, 2f));
-                float value = 0.092f + 0.245f * rim + grain * 0.015f;
-                float opacity = Mathf.SmoothStep(0f, 0.86f, edge / 0.045f);
-                return new Color(value, value * 0.95f, value * 0.80f, opacity);
-            });
+            _ = DetailFrame;
             Image frame = AddIcon(body, "DetailIconFrame", _detailFrame, 402f, 38f, 130f, 151f);
             frame.preserveAspect = false;
             frame.transform.SetSiblingIndex(details.icon.transform.GetSiblingIndex());
@@ -426,11 +447,17 @@ internal static class InventoryPageStyle
         if (view.countText != null) Place(view.countText.rectTransform, 0.51f, 0.045f, 0.94f, 0.28f);
     }
 
+    /// <summary>按部位编号返回新版装备空槽浮雕贴图，资源缺失时回退原空槽浮雕。</summary>
+    internal static Sprite EquipmentRelief(int index)
+    {
+        _equipmentReliefs ??= SliceAtlas("EquipmentSlotReliefsV2", "Equipment etched relief");
+        return _equipmentReliefs?[index] ?? EmptyRelief(index);
+    }
+
     /// <summary>选择相应部位的新版浮雕，保留可辨识的空位轮廓和透明度。</summary>
     private static void SetEquipmentRelief(InventorySlotUI view, int index)
     {
-        _equipmentReliefs ??= SliceAtlas("EquipmentSlotReliefsV2", "Equipment etched relief");
-        view.ReferenceEmptyIcon = _equipmentReliefs?[index] ?? EmptyRelief(index);
+        view.ReferenceEmptyIcon = EquipmentRelief(index);
         if (_equipmentReliefs != null) view.ReferenceEmptyIconColor = new Color(1f, 1f, 1f, 0.31f);
     }
 

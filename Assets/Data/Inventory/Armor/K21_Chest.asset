@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K21_Chest
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k21_chest
-  itemName: K21 胸甲
-  description: K21 骑士套装的胸甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300006, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "荆冠骑士铠甲"
+  description: "披着褪色褐色旅斗篷的棱纹白银胸甲。\n下摆的细密锁子甲已在连年征战中残破不堪。\n\n斗篷浸透了墓地的风尘与冷雨，\n却仍为磨损的甲胄留存着最后一丝体面。"
+  icon: {fileID: 21300001, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0

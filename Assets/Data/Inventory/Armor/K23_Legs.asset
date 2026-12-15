@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: K23_Legs
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   itemId: armor_k23_legs
-  itemName: K23 腿甲
-  description: K23 骑士套装的腿甲，可与其他骑士护甲混搭。
-  icon: {fileID: 21300008, guid: 1d4f3f1086834af8856d1fdede10282f, type: 3}
+  itemName: "黑棘骑士腿甲"
+  description: "腰侧与胫前皆生有锋利倒刺的黑铁叠片腿甲。\n层层咬合的暗钢甲叶随步伐发出冷硬的摩擦声。\n\n踏入战场的黑棘骑士从不后撤，\n直至将眼前的阻碍尽数踏碎。"
+  icon: {fileID: 21300011, guid: 7c8e4b2a9d154f63a8c0e5129b4d7f3e, type: 3}
   itemType: 1
   maxStack: 1
   handEquipmentType: 0
